@@ -8,22 +8,36 @@ import { AvisoErrorUrl, FormularioLogin } from "./formulario";
 export const metadata: Metadata = { title: "Iniciar sesión" };
 
 /** Opciones del selector: solo el cargo y un código anónimo (sin nombres ni usuarios). */
-async function usuariosLogin(): Promise<{ clave: string; cargo: string }[]> {
-  "use cache";
-  cacheLife("minutes");
+async function usuariosLogin(): Promise<{ usuarios: { clave: string; cargo: string }[]; problema?: string }> {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "";
+  const llave = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ?? "";
+  if (!url || !llave) return { usuarios: [], problema: "Faltan NEXT_PUBLIC_SUPABASE_URL o NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY en .env.local" };
+  if (!/^https:\/\/[a-z0-9]+\.supabase\.co\/?$/.test(url)) {
+    return { usuarios: [], problema: `NEXT_PUBLIC_SUPABASE_URL debe ser https://<id-del-proyecto>.supabase.co (no la dirección del panel de Supabase)` };
+  }
   try {
-    const sb = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!, {
-      auth: { persistSession: false },
-    });
-    const { data } = await sb.rpc("seg_cargos_login");
-    return data ?? [];
-  } catch {
-    return [];
+    return { usuarios: await cargosCacheados(url, llave) };
+  } catch (e) {
+    // El error no queda en caché: al corregir .env.local y reiniciar, vuelve a intentarlo
+    const problema = e instanceof Error ? e.message : String(e);
+    console.error("[login] No se pudo leer la lista de usuarios desde Supabase:", problema);
+    return { usuarios: [], problema };
   }
 }
 
+async function cargosCacheados(url: string, llave: string): Promise<{ clave: string; cargo: string }[]> {
+  "use cache";
+  cacheLife("minutes");
+  const sb = createClient(url, llave, { auth: { persistSession: false } });
+  const { data, error } = await sb.rpc("seg_cargos_login");
+  // Lanzar (en vez de devolver vacío) evita guardar en caché una lista vacía por un error
+  if (error) throw new Error(`${error.code ?? ""} ${error.message}`.trim());
+  if (!data?.length) throw new Error("La base respondió, pero no hay usuarios activos (¿se ejecutó database/02_seed.sql?)");
+  return data;
+}
+
 export default async function PaginaLogin() {
-  const usuarios = await usuariosLogin();
+  const { usuarios, problema } = await usuariosLogin();
 
   return (
     <main className="relative grid h-dvh place-items-center overflow-y-auto overflow-x-hidden bg-[#060d18] px-4 py-6 bajo:py-3">
@@ -56,6 +70,17 @@ export default async function PaginaLogin() {
         <Suspense fallback={null}>
           <AvisoErrorUrl />
         </Suspense>
+        {problema && (
+          <div role="alert" className="mx-8 mt-6 rounded-xl border border-peligro/30 bg-peligro-suave px-4 py-3 text-[13px] text-peligro">
+            <p className="font-semibold">No se pudo cargar la lista de usuarios.</p>
+            {/* El detalle técnico solo se muestra al programar en local */}
+            {process.env.NODE_ENV === "development" ? (
+              <p className="mt-1 break-words">{problema}. Revise .env.local, reinicie con «npm run dev» o ejecute «npm run revisar».</p>
+            ) : (
+              <p className="mt-1">Recargue la página en un momento. Si continúa, avise al administrador.</p>
+            )}
+          </div>
+        )}
         <FormularioLogin usuarios={usuarios} />
 
         <footer className="px-8 pb-5 pt-1">

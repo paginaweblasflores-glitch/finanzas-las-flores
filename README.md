@@ -66,6 +66,15 @@ NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_xxxx
 
 Nunca poner la clave `sb_secret` en el proyecto ni en Vercel.
 
+Para comprobar la conexión (si el login no muestra usuarios):
+
+```
+npm run revisar
+```
+
+Indica si falta `.env.local`, si la URL o la clave están mal, o si la base no tiene usuarios.
+Después de corregir `.env.local`, siempre detener y volver a iniciar `npm run dev`.
+
 ### 3. Ejecutar en local
 
 ```
