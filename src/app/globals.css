@@ -188,6 +188,9 @@ textarea:hover:not(:focus, :disabled) {
   20% { width: 55%; opacity: 1; }
   100% { width: 92%; opacity: 1; }
 }
+/* Aviso «Cargando…» que solo aparece si la espera pasa de medio segundo */
+.aparecer-tarde { opacity: 0; animation: aparecer-tarde 300ms ease-out 600ms forwards; }
+@keyframes aparecer-tarde { to { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) {
   .barra-progreso { animation: none; opacity: 1; width: 100%; }
 }

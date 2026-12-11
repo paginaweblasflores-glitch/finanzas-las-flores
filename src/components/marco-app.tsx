@@ -113,6 +113,7 @@ export function MarcoApp({ perfil, negocios, negocioElegido, notificaciones, chi
                     <li key={i.href}>
                       <Link
                         href={i.href}
+                        prefetch
                         aria-current={activo ? "page" : undefined}
                         className={cx(
                           "group relative flex min-h-9 items-center gap-3 rounded-lg px-3 py-2 text-[13.5px] font-medium transition",
@@ -142,6 +143,7 @@ export function MarcoApp({ perfil, negocios, negocioElegido, notificaciones, chi
         <div className="flex items-center gap-1">
           <Link
             href="/perfil"
+            prefetch
             onClick={() => setAbierto(false)}
             title="Mi perfil"
             aria-current={ruta === "/perfil" ? "page" : undefined}

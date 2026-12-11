@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { LoaderCircle } from "lucide-react";
 import { MarcoApp, type Notificacion } from "@/components/marco-app";
 import { negocioElegido, obtenerSesion, puede } from "@/lib/sesion";
 import { leerAccesos, leerCatalogos, leerEntregasPendientes, leerNotificacionesVistas } from "@/lib/cache";
@@ -57,14 +58,29 @@ async function Marco({ children }: { children: React.ReactNode }) {
       negocioElegido={negocio}
       notificaciones={notificaciones}
     >
-      {children}
+      {/* Primera carga (al iniciar sesión o recargar): barra arriba mientras llega la pantalla.
+          Al navegar con el menú no aparece: la pantalla anterior se queda hasta que la nueva esté lista. */}
+      <Suspense fallback={<CargandoPantalla />}>{children}</Suspense>
     </MarcoApp>
+  );
+}
+
+function CargandoPantalla() {
+  return (
+    <>
+      <div className="barra-progreso no-imprimir" role="progressbar" aria-label="Cargando la pantalla" />
+      <div className="aparecer-tarde flex min-h-[50vh] items-center justify-center gap-2.5 text-sm text-tinta-3">
+        <LoaderCircle className="size-5 animate-spin text-primario" aria-hidden />
+        Cargando…
+      </div>
+    </>
   );
 }
 
 function MarcoEsqueleto() {
   return (
     <div className="flex min-h-screen">
+      <div className="barra-progreso no-imprimir" role="progressbar" aria-label="Cargando" />
       <aside className="hidden w-56 shrink-0 bg-lateral lg:block" />
       <div className="flex-1">
         <div className="h-16 border-b border-borde bg-superficie" />
