@@ -81,6 +81,10 @@ Abrir http://localhost:3000 y entrar con los usuarios del archivo 02.
 2. En *Settings → Environment Variables* cargar las dos variables del paso 2.
 3. En Supabase → *Authentication → URL Configuration*, poner la dirección de Vercel como *Site URL*.
 
+Las funciones de Vercel corren en `pdx1` (Oregón), la misma región que la base de Supabase (`us-west-2`),
+fijado en `vercel.json`. Si la base se cambia de región, cambiar también `regions` a la equivalente;
+si no coinciden, cada consulta cruza el continente y las pantallas se vuelven lentas.
+
 ### 5. Antes de subir cambios
 
 ```

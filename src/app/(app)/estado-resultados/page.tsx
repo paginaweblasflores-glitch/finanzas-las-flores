@@ -1,13 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Suspense } from "react";
 import { Printer } from "lucide-react";
 import { GraficoBarras } from "@/components/graficos/barras";
 import { GraficoDona } from "@/components/graficos/dona";
 import { SERIES } from "@/components/graficos/paleta";
 import { SelectorCorte } from "@/components/selector-corte";
 import { TablaPyg } from "@/components/tabla-pyg";
-import { CargandoPagina, claseBoton, EncabezadoPagina, Tarjeta, TituloTarjeta } from "@/components/ui";
+import { claseBoton, EncabezadoPagina, Tarjeta, TituloTarjeta } from "@/components/ui";
 import { leerAnios, leerCatalogos, leerDetallePyg, leerPyg } from "@/lib/cache";
 import { leerCorte } from "@/lib/corte";
 import { calcularResultado, gastoPorRubro, recortar } from "@/lib/pyg";
@@ -18,9 +17,7 @@ export const metadata: Metadata = { title: "Estado de resultados" };
 
 export default function PaginaEstadoResultados({ searchParams }: PageProps<"/estado-resultados">) {
   return (
-    <Suspense fallback={<CargandoPagina />}>
-      <Contenido searchParams={searchParams} />
-    </Suspense>
+    <Contenido searchParams={searchParams} />
   );
 }
 

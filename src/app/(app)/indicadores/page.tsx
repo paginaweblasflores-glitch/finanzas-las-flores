@@ -1,11 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Suspense } from "react";
 import { ArrowDownRight, ArrowUpRight, BadgeDollarSign, Crosshair, Gauge, LineChart, Settings2, Target } from "lucide-react";
 import { GraficoLineas } from "@/components/graficos/lineas";
 import { SERIES } from "@/components/graficos/paleta";
 import { SelectorCorte } from "@/components/selector-corte";
-import { CargandoPagina, EncabezadoPagina, Insignia, Semaforo, Tarjeta, TarjetaKpi, TituloTarjeta } from "@/components/ui";
+import { EncabezadoPagina, Insignia, Semaforo, Tarjeta, TarjetaKpi, TituloTarjeta } from "@/components/ui";
 import { leerAnios, leerCatalogos, leerPyg } from "@/lib/cache";
 import { leerCorte } from "@/lib/corte";
 import { calcularResultado, indicadores, puntoEquilibrio, ratio, recortar, semaforo, total, type Resultado } from "@/lib/pyg";
@@ -16,9 +15,7 @@ export const metadata: Metadata = { title: "Tablero gerencial" };
 
 export default function PaginaIndicadores({ searchParams }: PageProps<"/indicadores">) {
   return (
-    <Suspense fallback={<CargandoPagina />}>
-      <Contenido searchParams={searchParams} />
-    </Suspense>
+    <Contenido searchParams={searchParams} />
   );
 }
 

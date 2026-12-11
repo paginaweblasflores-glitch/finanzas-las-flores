@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Suspense } from "react";
 import { Banknote, Clock, Landmark, Send, Wallet, type LucideIcon } from "lucide-react";
 import { GraficoBarras } from "@/components/graficos/barras";
 import { COLOR_EGRESO, COLOR_INGRESO, SERIES } from "@/components/graficos/paleta";
@@ -8,7 +7,7 @@ import { FiltrosMovimientos } from "@/components/movimientos/controles";
 import type { ContextoFormulario } from "@/components/movimientos/formulario-movimiento";
 import { TablaMovimientos } from "@/components/movimientos/tabla-movimientos";
 import { SelectorCorte } from "@/components/selector-corte";
-import { CargandoPagina, EncabezadoPagina, EstadoVacio, Tarjeta, TarjetaKpi, TituloTarjeta } from "@/components/ui";
+import { EncabezadoPagina, EstadoVacio, Tarjeta, TarjetaKpi, TituloTarjeta } from "@/components/ui";
 import {
   leerAnios, leerCatalogos, leerEntregasPendientes, leerMovimientos, leerResumenAnual, leerSaldos, leerSerieDiaria,
 } from "@/lib/cache";
@@ -22,9 +21,7 @@ export const metadata: Metadata = { title: "Caja y bancos" };
 
 export default function PaginaCajaBancos({ searchParams }: PageProps<"/caja-bancos">) {
   return (
-    <Suspense fallback={<CargandoPagina />}>
-      <Contenido searchParams={searchParams} />
-    </Suspense>
+    <Contenido searchParams={searchParams} />
   );
 }
 

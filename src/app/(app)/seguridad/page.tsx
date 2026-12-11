@@ -1,9 +1,8 @@
 import type { Metadata } from "next";
-import { Suspense } from "react";
 import { Laptop, ShieldAlert, ShieldCheck, Smartphone, Tablet } from "lucide-react";
 import { BotonMarcarVistos } from "./boton-vistos";
 import { TablaPaginada } from "@/components/paginacion";
-import { CargandoPagina, EncabezadoPagina, EstadoVacio, Insignia, Tarjeta, TarjetaKpi, TituloTarjeta } from "@/components/ui";
+import { EncabezadoPagina, EstadoVacio, Insignia, Tarjeta, TarjetaKpi, TituloTarjeta } from "@/components/ui";
 import { leerAccesos, leerCatalogos } from "@/lib/cache";
 import { exigirModulo } from "@/lib/sesion";
 import { cx, fechaHora } from "@/lib/utils";
@@ -12,9 +11,7 @@ export const metadata: Metadata = { title: "Seguridad y accesos" };
 
 export default function PaginaSeguridad() {
   return (
-    <Suspense fallback={<CargandoPagina />}>
-      <Contenido />
-    </Suspense>
+    <Contenido />
   );
 }
 

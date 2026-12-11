@@ -1,13 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Suspense } from "react";
 import { Wallet } from "lucide-react";
 import { BotonNuevoMovimiento, FiltrosMovimientos } from "@/components/movimientos/controles";
 import { EntregasPendientes } from "@/components/movimientos/entregas-pendientes";
 import type { ContextoFormulario } from "@/components/movimientos/formulario-movimiento";
 import { TablaExcel } from "@/components/movimientos/tabla-excel";
 import { SelectorPeriodo } from "@/components/selector-periodo";
-import { CargandoPagina, EncabezadoPagina, EstadoVacio, Tarjeta } from "@/components/ui";
+import { EncabezadoPagina, EstadoVacio, Tarjeta } from "@/components/ui";
 import { leerCatalogos, leerEntregasPendientes, leerMovimientos, leerSaldos, leerSaldosAl } from "@/lib/cache";
 import { armarDiccionarios, conSaldo } from "@/lib/movimientos";
 import { exigirModulo, soloLectura } from "@/lib/sesion";
@@ -17,9 +16,7 @@ export const metadata: Metadata = { title: "Flujo menor" };
 
 export default function PaginaFlujoMenor({ searchParams }: PageProps<"/flujo-menor">) {
   return (
-    <Suspense fallback={<CargandoPagina />}>
-      <Contenido searchParams={searchParams} />
-    </Suspense>
+    <Contenido searchParams={searchParams} />
   );
 }
 

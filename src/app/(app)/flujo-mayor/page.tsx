@@ -1,11 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Suspense } from "react";
 import { BotonNuevoMovimiento, FiltrosMovimientos } from "@/components/movimientos/controles";
 import { TablaExcel } from "@/components/movimientos/tabla-excel";
 import type { ContextoFormulario } from "@/components/movimientos/formulario-movimiento";
 import { SelectorPeriodo } from "@/components/selector-periodo";
-import { CargandoPagina, EncabezadoPagina, Tarjeta } from "@/components/ui";
+import { EncabezadoPagina, Tarjeta } from "@/components/ui";
 import { leerCatalogos, leerMovimientos, leerSaldos, leerSaldosAl } from "@/lib/cache";
 import { armarDiccionarios, conSaldo } from "@/lib/movimientos";
 import { exigirModulo, negocioElegido, soloLectura } from "@/lib/sesion";
@@ -15,9 +14,7 @@ export const metadata: Metadata = { title: "Flujo mayor" };
 
 export default function PaginaFlujoMayor({ searchParams }: PageProps<"/flujo-mayor">) {
   return (
-    <Suspense fallback={<CargandoPagina />}>
-      <Contenido searchParams={searchParams} />
-    </Suspense>
+    <Contenido searchParams={searchParams} />
   );
 }
 

@@ -11,6 +11,7 @@ import {
 import { descartarNotificaciones, elegirNegocio } from "@/app/(app)/actions";
 import { cerrarSesion } from "@/app/login/actions";
 import { Avisos } from "@/components/avisos";
+import { BarraProgreso } from "@/components/barra-progreso";
 import type { Negocio, Perfil, Rol } from "@/lib/tipos";
 import { cx, iniciales } from "@/lib/utils";
 
@@ -158,6 +159,7 @@ export function MarcoApp({ perfil, negocios, negocioElegido, notificaciones, chi
 
   return (
     <div className="min-h-screen lg:pl-56">
+      <BarraProgreso />
       {/* Barra lateral fija en escritorio */}
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-56 border-r border-lateral-borde bg-lateral lg:block">{lateral}</aside>
 

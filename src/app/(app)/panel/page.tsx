@@ -1,13 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { Suspense } from "react";
 import { ArrowDownRight, ArrowRight, ArrowUpRight, Send, Table2, Wallet } from "lucide-react";
 import { ListaRecientes } from "@/components/lista-recientes";
 import { BotonNuevoMovimiento } from "@/components/movimientos/controles";
 import { EntregasPendientes } from "@/components/movimientos/entregas-pendientes";
 import type { ContextoFormulario } from "@/components/movimientos/formulario-movimiento";
-import { CargandoPagina, EstadoVacio, Tarjeta } from "@/components/ui";
+import { EstadoVacio, Tarjeta } from "@/components/ui";
 import { leerCatalogos, leerEntregasPendientes, leerMovimientos, leerSaldos } from "@/lib/cache";
 import { armarDiccionarios, totales } from "@/lib/movimientos";
 import { INICIO, negocioElegido, obtenerSesion } from "@/lib/sesion";
@@ -18,9 +17,7 @@ export const metadata: Metadata = { title: "Inicio" };
 
 export default function PaginaPanel() {
   return (
-    <Suspense fallback={<CargandoPagina />}>
-      <Contenido />
-    </Suspense>
+    <Contenido />
   );
 }
 

@@ -23,10 +23,14 @@ export const obtenerSesion = cache(async (): Promise<Perfil> => {
   return perfil;
 });
 
+/** Negocio que gerencia ve al entrar, mientras no elija otro en el selector. */
+const NEGOCIO_INICIAL_GERENCIA = "las-flores";
+
 /** Código del negocio elegido en el selector (null = todos). */
 export async function negocioElegido(): Promise<string | null> {
   const valor = (await cookies()).get(COOKIE_NEGOCIO)?.value;
-  return valor && valor !== "todos" ? valor : null;
+  if (!valor) return (await obtenerSesion()).rol === "gerente" ? NEGOCIO_INICIAL_GERENCIA : null;
+  return valor !== "todos" ? valor : null;
 }
 
 // ---------------------------------------------------------------------

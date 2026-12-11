@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Suspense } from "react";
 import { ChevronRight, Table2 } from "lucide-react";
 import { GraficoBarras } from "@/components/graficos/barras";
 import { GraficoDona } from "@/components/graficos/dona";
@@ -8,7 +7,7 @@ import { COLOR_EGRESO, COLOR_INGRESO } from "@/components/graficos/paleta";
 import { SelectorAnio } from "@/components/selector-anio";
 import { SelectorCorte } from "@/components/selector-corte";
 import { SelectorPeriodo } from "@/components/selector-periodo";
-import { CargandoPagina, EncabezadoPagina, EstadoVacio, Tarjeta, TituloTarjeta } from "@/components/ui";
+import { EncabezadoPagina, EstadoVacio, Tarjeta, TituloTarjeta } from "@/components/ui";
 import { leerAnios, leerCatalogos, leerResumenAnual, leerResumenConceptos, leerSerieDiaria, type FilaConcepto } from "@/lib/cache";
 import { leerCorte, type Corte } from "@/lib/corte";
 import { exigirModulo, negocioElegido } from "@/lib/sesion";
@@ -19,9 +18,7 @@ export const metadata: Metadata = { title: "Resumen por conceptos" };
 
 export default function PaginaResumen({ searchParams }: PageProps<"/resumen">) {
   return (
-    <Suspense fallback={<CargandoPagina />}>
-      <Contenido searchParams={searchParams} />
-    </Suspense>
+    <Contenido searchParams={searchParams} />
   );
 }
 

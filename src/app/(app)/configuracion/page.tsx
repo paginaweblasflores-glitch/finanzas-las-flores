@@ -1,8 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Suspense } from "react";
 import { CalendarCheck, Landmark, ListTree, Target, Users } from "lucide-react";
-import { CargandoPagina, EncabezadoPagina, Insignia, Tarjeta } from "@/components/ui";
+import { EncabezadoPagina, Insignia, Tarjeta } from "@/components/ui";
 import { leerCatalogos, leerCierres, leerSaldos } from "@/lib/cache";
 import { exigirModulo, NOMBRE_ROL } from "@/lib/sesion";
 import { cx, hoyLima, iniciales, moverPeriodo, periodoDe } from "@/lib/utils";
@@ -20,9 +19,7 @@ const PESTANAS = [
 
 export default function PaginaConfiguracion({ searchParams }: PageProps<"/configuracion">) {
   return (
-    <Suspense fallback={<CargandoPagina />}>
-      <Contenido searchParams={searchParams} />
-    </Suspense>
+    <Contenido searchParams={searchParams} />
   );
 }
 
