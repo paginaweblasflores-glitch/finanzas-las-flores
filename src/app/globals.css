@@ -1,0 +1,176 @@
+@import "tailwindcss";
+
+/* Pantallas de poca altura (laptops con barra de favoritos, celulares acostados) */
+@custom-variant bajo (@media (max-height: 720px));
+
+/*
+  Sistema visual · Gestión financiera Las Flores
+  - Barra lateral azul marino profundo, claramente separada del área de trabajo clara.
+  - Color principal: azul cobalto. Ingresos/egresos con ícono además del color.
+  - Gráficos: paleta categórica validada para daltonismo (orden fijo).
+*/
+@theme {
+  --font-sans: var(--font-jakarta), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: ui-monospace, "SFMono-Regular", Menlo, monospace;
+
+  /* Barra lateral */
+  --color-lateral: #0d1b2e;
+  --color-lateral-2: #13243b;
+  --color-lateral-3: #1b3150;
+  --color-lateral-borde: #1f3554;
+  --color-lateral-texto: #b8c6da;
+  --color-lateral-tenue: #7389a8;
+
+  /* Superficies */
+  /* Fondo un tono más frío que las tarjetas, para que cada tarjeta se despegue */
+  --color-fondo: #ebeff5;
+  --color-superficie: #ffffff;
+  --color-superficie-2: #f5f7fb;
+  --color-borde: #dbe2ec;
+  /* Borde de campos y controles: visible sin ser pesado (≥3:1 contra el blanco no aplica a bordes decorativos) */
+  --color-borde-fuerte: #bfcad8;
+  /* Cabecera de tablas: banda clara pero inconfundible */
+  --color-cabecera: #e8edf4;
+  --color-borde-cabecera: #cdd6e2;
+
+  /* Texto */
+  --color-tinta: #0f172a;
+  --color-tinta-2: #475569;
+  --color-tinta-3: #5b6b81;
+
+  /* Marca */
+  --color-primario: #2459d6;
+  --color-primario-oscuro: #1b46ad;
+  --color-primario-suave: #e8effd;
+  --color-acento: #f2a600;
+
+  /* Estados (siempre con ícono y texto) */
+  --color-exito: #0b7a26;
+  --color-exito-suave: #e6f5ea;
+  --color-aviso: #9a6400;
+  --color-aviso-suave: #fff4dc;
+  --color-peligro: #c42b2c;
+  --color-peligro-suave: #fdecec;
+  --color-info: #1f63c6;
+  --color-info-suave: #e7f0fd;
+
+  /* Series de gráficos (orden fijo, validado) */
+  --color-serie-1: #257de0;
+  --color-serie-2: #f47230;
+  --color-serie-3: #00b894;
+  --color-serie-4: #f2a600;
+  --color-serie-5: #ee7fac;
+  --color-serie-6: #008a17;
+  --color-serie-7: #6a4ce2;
+  --color-serie-8: #ec4647;
+
+  --shadow-tarjeta: 0 1px 2px rgb(15 23 42 / 0.06), 0 2px 8px -2px rgb(15 23 42 / 0.08);
+  --shadow-flotante: 0 12px 32px -8px rgb(15 23 42 / 0.22), 0 4px 10px -4px rgb(15 23 42 / 0.12);
+}
+
+html {
+  color-scheme: light;
+}
+
+body {
+  background: var(--color-fondo);
+  color: var(--color-tinta);
+  font-feature-settings: "tnum" 0, "cv11" 1;
+}
+
+/* Cifras alineadas en tablas y tarjetas */
+.cifra {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+}
+
+/* Campos: hundidos un poco y con borde que se oscurece al pasar el mouse.
+   Sin capa (@layer) a propósito, pero nunca en foco: ahí manda el anillo azul. */
+input:not([type="checkbox"], [type="radio"], [type="range"], [type="hidden"]):not(:focus),
+select:not(:focus),
+textarea:not(:focus) {
+  box-shadow: inset 0 1px 2px rgb(15 23 42 / 0.06);
+}
+input:not([type="checkbox"], [type="radio"], [type="range"]):hover:not(:focus, :disabled),
+select:hover:not(:focus, :disabled),
+textarea:hover:not(:focus, :disabled) {
+  border-color: #94a3b8;
+}
+
+::selection {
+  background: #cfe0fb;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-primario);
+  outline-offset: 2px;
+}
+
+/* Barra de desplazamiento discreta */
+/* Contenedor con scroll de las tablas: relativo para que los textos sr-only (absolutos) queden dentro
+   y no alarguen toda la página hacia la derecha */
+.desplazable {
+  position: relative;
+}
+.desplazable::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+.desplazable::-webkit-scrollbar-thumb {
+  background: #b4c0cf;
+  border-radius: 8px;
+}
+.lateral-desplazable::-webkit-scrollbar {
+  width: 6px;
+}
+.lateral-desplazable::-webkit-scrollbar-thumb {
+  background: #243c5f;
+  border-radius: 6px;
+}
+
+@keyframes aparecer {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes deslizar {
+  from { transform: translateX(24px); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+.animar-aparecer {
+  animation: aparecer 0.18s ease-out;
+}
+.animar-deslizar {
+  animation: deslizar 0.2s ease-out;
+}
+/* Fila recién registrada en la tabla tipo Excel: se ilumina y se apaga sola */
+@keyframes fila-nueva {
+  0%, 70% { background: #fde68a; }
+  100% { background: transparent; }
+}
+.fila-nueva > td {
+  animation: fila-nueva 6s ease-out;
+}
+
+/* Fondo del login: manchas de luz con los colores de los 3 negocios */
+@keyframes flotar-a {
+  0%, 100% { transform: translate(0, 0) scale(1); }
+  50% { transform: translate(6vw, 4vh) scale(1.08); }
+}
+@keyframes flotar-b {
+  0%, 100% { transform: translate(0, 0) scale(1); }
+  50% { transform: translate(-5vw, -5vh) scale(1.12); }
+}
+.luz-a { animation: flotar-a 22s ease-in-out infinite; }
+.luz-b { animation: flotar-b 26s ease-in-out infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+@media print {
+  body { background: #fff; }
+  .no-imprimir { display: none !important; }
+}

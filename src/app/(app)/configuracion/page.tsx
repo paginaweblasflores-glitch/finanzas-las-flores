@@ -1,0 +1,90 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { Suspense } from "react";
+import { CalendarCheck, Landmark, ListTree, Target, Users } from "lucide-react";
+import { CargandoPagina, EncabezadoPagina, Insignia, Tarjeta } from "@/components/ui";
+import { leerCatalogos, leerCierres, leerSaldos } from "@/lib/cache";
+import { exigirModulo, NOMBRE_ROL } from "@/lib/sesion";
+import { cx, hoyLima, iniciales, moverPeriodo, periodoDe } from "@/lib/utils";
+import { PanelCierres, PanelConceptos, PanelCuentas, PanelMetas } from "./paneles";
+
+export const metadata: Metadata = { title: "Configuración" };
+
+const PESTANAS = [
+  { id: "conceptos", texto: "Conceptos y detalles", icono: ListTree },
+  { id: "cuentas", texto: "Cajas y bancos", icono: Landmark },
+  { id: "metas", texto: "Metas de KPIs", icono: Target },
+  { id: "cierres", texto: "Cierre de meses", icono: CalendarCheck },
+  { id: "usuarios", texto: "Usuarios", icono: Users },
+] as const;
+
+export default function PaginaConfiguracion({ searchParams }: PageProps<"/configuracion">) {
+  return (
+    <Suspense fallback={<CargandoPagina />}>
+      <Contenido searchParams={searchParams} />
+    </Suspense>
+  );
+}
+
+async function Contenido({ searchParams }: { searchParams: PageProps<"/configuracion">["searchParams"] }) {
+  await exigirModulo("configuracion");
+  const sp = (await searchParams) as Record<string, string | undefined>;
+  const pestana = PESTANAS.find((p) => p.id === sp.pestana)?.id ?? "conceptos";
+  const [cat, saldos, cierres] = await Promise.all([leerCatalogos(), leerSaldos(), leerCierres()]);
+  const actual = periodoDe(hoyLima());
+
+  return (
+    <div className="space-y-6">
+      <EncabezadoPagina titulo="Configuración" descripcion="Conceptos del flujo de caja, cuentas, metas y cierres. Solo gerencia." />
+
+      <nav className="flex flex-wrap gap-2" aria-label="Secciones de configuración">
+        {PESTANAS.map((p) => (
+          <Link
+            key={p.id}
+            href={`/configuracion?pestana=${p.id}`}
+            scroll={false}
+            className={cx(
+              "flex h-10 items-center gap-2 rounded-xl border px-4 text-sm font-semibold transition",
+              pestana === p.id ? "border-primario bg-primario text-white shadow-tarjeta" : "border-borde-fuerte bg-superficie text-tinta-2 hover:bg-superficie-2",
+            )}
+          >
+            <p.icono className="size-4" aria-hidden /> {p.texto}
+          </Link>
+        ))}
+      </nav>
+
+      <Tarjeta className="overflow-hidden">
+        {pestana === "conceptos" && <PanelConceptos categorias={cat.categorias} lineas={cat.lineas} />}
+        {pestana === "cuentas" && (
+          <PanelCuentas cuentas={cat.cuentas} negocios={cat.negocios} perfiles={cat.perfiles} saldos={Object.fromEntries(saldos.map((s) => [s.cuenta_id, s.saldo]))} />
+        )}
+        {pestana === "metas" && <PanelMetas parametros={cat.listaParametros} />}
+        {pestana === "cierres" && (
+          <PanelCierres
+            periodos={Array.from({ length: 12 }, (_, i) => moverPeriodo(actual, -i))}
+            cerrados={cierres.map((c) => `${c.flujo}-${c.anio}-${String(c.mes).padStart(2, "0")}`)}
+          />
+        )}
+        {pestana === "usuarios" && (
+          <div>
+            <ul className="divide-y divide-borde">
+              {cat.perfiles.map((p) => (
+                <li key={p.id} className="flex items-center gap-4 px-5 py-4">
+                  <span className="grid size-10 place-items-center rounded-full bg-primario-suave text-sm font-semibold text-primario">{iniciales(p.nombre)}</span>
+                  <div className="flex-1">
+                    <p className="font-medium">{p.nombre}</p>
+                    <p className="text-sm text-tinta-3">{p.cargo}</p>
+                  </div>
+                  <Insignia tono={p.rol === "gerente" ? "primario" : "neutro"}>{NOMBRE_ROL[p.rol]}</Insignia>
+                </li>
+              ))}
+            </ul>
+            <p className="border-t border-borde bg-superficie-2 px-5 py-3 text-sm text-tinta-3">
+              Los usuarios y contraseñas se administran desde la base de datos (archivo de usuarios). Cada rol solo ve lo que le corresponde.
+            </p>
+          </div>
+        )}
+      </Tarjeta>
+    </div>
+  );
+}

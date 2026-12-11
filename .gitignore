@@ -1,0 +1,54 @@
+# dependencias
+/node_modules
+/.pnp
+.pnp.*
+
+# next.js
+/.next/
+/out/
+/build
+next-env.d.ts
+*.tsbuildinfo
+.vercel
+
+# variables de entorno (solo se sube el ejemplo)
+.env*
+!.env.example
+
+# base de datos
+# 02: usuarios y contraseñas · 04: movimientos reales de junio y P&G 2024 sacados de los Excel
+database/02_seed.sql
+database/04_datos_prueba.sql
+*.dump
+*.backup
+respaldos/
+
+# documentos internos, Excel de las contadoras, entrevistas y notas de trabajo
+doc/
+docs/
+notas/
+capturas/
+qa-*/
+*.xlsx
+*.xls
+*.xlsm
+*.csv
+*.pdf
+*.docx
+credenciales*
+*.local.md
+INDICACIONES.md
+interaccion_agentes.md
+
+# archivos de trabajo del asistente y del editor
+CLAUDE.md
+AGENTS.md
+.claude/
+.vscode/
+.idea/
+
+# varios
+*.log
+.DS_Store
+Thumbs.db
+*.pem
