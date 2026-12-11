@@ -139,14 +139,25 @@ export function MarcoApp({ perfil, negocios, negocioElegido, notificaciones, chi
 
       {/* Usuario */}
       <div className="px-3 pb-2 pt-1">
-        <div className="flex items-center gap-3 rounded-xl px-2 py-1">
-          <span className="grid size-9 shrink-0 place-items-center rounded-full bg-[#2b4a75] text-sm font-semibold text-white">
-            {iniciales(perfil.nombre)}
-          </span>
-          <div className="min-w-0 flex-1">
-            <p className="truncate text-sm font-semibold text-white">{perfil.nombre}</p>
-            <p className="truncate text-xs text-lateral-tenue">{perfil.cargo}</p>
-          </div>
+        <div className="flex items-center gap-1">
+          <Link
+            href="/perfil"
+            onClick={() => setAbierto(false)}
+            title="Mi perfil"
+            aria-current={ruta === "/perfil" ? "page" : undefined}
+            className={cx(
+              "flex min-w-0 flex-1 items-center gap-3 rounded-xl px-2 py-1.5 transition",
+              ruta === "/perfil" ? "bg-lateral-3" : "hover:bg-lateral-2",
+            )}
+          >
+            <span className="grid size-9 shrink-0 place-items-center rounded-full bg-[#2b4a75] text-sm font-semibold text-white">
+              {iniciales(perfil.nombre)}
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-sm font-semibold text-white">{perfil.nombre}</span>
+              <span className="block truncate text-xs text-lateral-tenue">{perfil.cargo}</span>
+            </span>
+          </Link>
           <form action={cerrarSesion}>
             <button type="submit" title="Cerrar sesión" aria-label="Cerrar sesión" className="grid size-9 place-items-center rounded-lg text-lateral-texto transition hover:bg-lateral-3 hover:text-white">
               <LogOut className="size-[18px]" />
@@ -177,7 +188,7 @@ export function MarcoApp({ perfil, negocios, negocioElegido, notificaciones, chi
           <Menu className="size-5" />
           {notificaciones.length > 0 && <span className="absolute right-1 top-1 size-2 rounded-full bg-peligro ring-2 ring-superficie" aria-hidden />}
         </button>
-        <span className="truncate font-semibold text-tinta">{actual?.etiqueta ?? "Inicio"}</span>
+        <span className="truncate font-semibold text-tinta">{ruta === "/perfil" ? "Mi perfil" : actual?.etiqueta ?? "Inicio"}</span>
       </header>
 
       <main className="mx-auto w-full max-w-[1480px] px-4 py-6 sm:px-6 lg:px-8 lg:py-8">{children}</main>

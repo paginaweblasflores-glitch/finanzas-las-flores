@@ -9,6 +9,7 @@ import { guardarMovimiento } from "@/app/(app)/movimientos/actions";
 import { avisar } from "@/components/avisos";
 import type { Categoria, Cuenta, MedioPago, Movimiento, Negocio, TipoMovimiento, Flujo } from "@/lib/tipos";
 import { cx, soles } from "@/lib/utils";
+import { Desplegable } from "@/components/desplegable";
 
 export interface ContextoFormulario {
   flujo: Flujo;
@@ -82,7 +83,8 @@ export function FormularioMovimiento({ ctx, movimiento, tipoInicial, onCerrar }:
   const comision = esVenta && medio === "tarjeta" && conComision && montoNum > 0 ? Math.round(montoNum * ctx.tasaComision * 100) / 100 : 0;
 
   useEffect(() => {
-    const cerrarConEsc = (e: KeyboardEvent) => e.key === "Escape" && onCerrar();
+    // Si el Esc cerró un desplegable abierto (defaultPrevented), no cierra el formulario
+    const cerrarConEsc = (e: KeyboardEvent) => e.key === "Escape" && !e.defaultPrevented && onCerrar();
     window.addEventListener("keydown", cerrarConEsc);
     return () => window.removeEventListener("keydown", cerrarConEsc);
   }, [onCerrar]);
@@ -220,17 +222,14 @@ export function FormularioMovimiento({ ctx, movimiento, tipoInicial, onCerrar }:
             </div>
             <div>
               <label htmlFor="cuenta" className={etiqueta}>{tipo === "transferencia" ? "Sale de" : ctx.flujo === "menor" ? "Caja" : "Cuenta"}</label>
-              <select
+              <Desplegable
                 id="cuenta"
-                value={cuentaId ?? ""}
+                valor={cuentaId ? String(cuentaId) : ""}
                 disabled={ctx.cuentasOrigen.length === 1}
-                onChange={(e) => setCuentaId(Number(e.target.value) || null)}
+                alCambiar={(v) => setCuentaId(Number(v) || null)}
+                opciones={ctx.cuentasOrigen.map((c) => ({ valor: String(c.id), texto: c.nombre }))}
                 className={campo}
-              >
-                {ctx.cuentasOrigen.map((c) => (
-                  <option key={c.id} value={c.id}>{c.nombre}</option>
-                ))}
-              </select>
+              />
             </div>
           </div>
 
@@ -262,19 +261,17 @@ export function FormularioMovimiento({ ctx, movimiento, tipoInicial, onCerrar }:
           {tipo === "transferencia" ? (
             <div>
               <label htmlFor="destino" className={etiqueta}>Va a</label>
-              <select id="destino" value={destinoId ?? ""} onChange={(e) => setDestinoId(Number(e.target.value) || null)} className={campo}>
-                <option value="">Elige la cuenta o caja de destino…</option>
-                <optgroup label="Cajas menores (entregas)">
-                  {ctx.cuentasDestino.filter((c) => c.tipo === "caja_menor").map((c) => (
-                    <option key={c.id} value={c.id} disabled={c.id === cuentaId}>{c.nombre}</option>
-                  ))}
-                </optgroup>
-                <optgroup label="Efectivo y bancos">
-                  {ctx.cuentasDestino.filter((c) => c.tipo !== "caja_menor").map((c) => (
-                    <option key={c.id} value={c.id} disabled={c.id === cuentaId}>{c.nombre}</option>
-                  ))}
-                </optgroup>
-              </select>
+              <Desplegable
+                id="destino"
+                valor={destinoId ? String(destinoId) : ""}
+                alCambiar={(v) => setDestinoId(Number(v) || null)}
+                marcador="Elige la cuenta o caja de destino…"
+                opciones={[
+                  ...ctx.cuentasDestino.filter((c) => c.tipo === "caja_menor").map((c) => ({ valor: String(c.id), texto: c.nombre, grupo: "Cajas menores (entregas)", deshabilitada: c.id === cuentaId })),
+                  ...ctx.cuentasDestino.filter((c) => c.tipo !== "caja_menor").map((c) => ({ valor: String(c.id), texto: c.nombre, grupo: "Efectivo y bancos", deshabilitada: c.id === cuentaId })),
+                ]}
+                className={campo}
+              />
               {destino?.tipo === "caja_menor" && destino.responsable_id && (
                 <p className="mt-2 flex gap-2 rounded-xl bg-info-suave px-3 py-2 text-[13px] text-info">
                   <Info className="mt-0.5 size-4 shrink-0" aria-hidden />
@@ -286,27 +283,25 @@ export function FormularioMovimiento({ ctx, movimiento, tipoInicial, onCerrar }:
             <div className="grid gap-3 sm:grid-cols-2">
               <div>
                 <label htmlFor="concepto" className={etiqueta}>Concepto</label>
-                <select id="concepto" value={categoriaId ?? ""} onChange={(e) => cambiarCategoria(Number(e.target.value) || null)} className={campo}>
-                  <option value="">Elige…</option>
-                  {categorias.map((c) => (
-                    <option key={c.id} value={c.id}>{c.nombre}</option>
-                  ))}
-                </select>
+                <Desplegable
+                  id="concepto"
+                  valor={categoriaId ? String(categoriaId) : ""}
+                  alCambiar={(v) => cambiarCategoria(Number(v) || null)}
+                  opciones={categorias.map((c) => ({ valor: String(c.id), texto: c.nombre }))}
+                  className={campo}
+                />
               </div>
               <div>
                 <label htmlFor="detalle" className={etiqueta}>Detalle</label>
-                <select
+                <Desplegable
                   id="detalle"
-                  value={subId ?? ""}
+                  valor={subId ? String(subId) : ""}
                   disabled={!categoria}
-                  onChange={(e) => setSubId(Number(e.target.value) || null)}
+                  alCambiar={(v) => setSubId(Number(v) || null)}
+                  marcador={categoria ? "Elige…" : "Primero el concepto"}
+                  opciones={detalles.map((s) => ({ valor: String(s.id), texto: s.nombre }))}
                   className={campo}
-                >
-                  <option value="">{categoria ? "Elige…" : "Primero el concepto"}</option>
-                  {detalles.map((s) => (
-                    <option key={s.id} value={s.id}>{s.nombre}</option>
-                  ))}
-                </select>
+                />
               </div>
             </div>
           )}

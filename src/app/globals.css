@@ -88,11 +88,13 @@ body {
    Sin capa (@layer) a propósito, pero nunca en foco: ahí manda el anillo azul. */
 input:not([type="checkbox"], [type="radio"], [type="range"], [type="hidden"]):not(:focus),
 select:not(:focus),
+.desplegable:not(:focus, [aria-expanded="true"]),
 textarea:not(:focus) {
   box-shadow: inset 0 1px 2px rgb(15 23 42 / 0.06);
 }
 input:not([type="checkbox"], [type="radio"], [type="range"]):hover:not(:focus, :disabled),
 select:hover:not(:focus, :disabled),
+.desplegable:hover:not(:focus, :disabled, [aria-expanded="true"]),
 textarea:hover:not(:focus, :disabled) {
   border-color: #94a3b8;
 }

@@ -7,6 +7,7 @@ import { claseBoton } from "@/components/ui";
 import type { TipoMovimiento } from "@/lib/tipos";
 import { cx } from "@/lib/utils";
 import { FormularioMovimiento, type ContextoFormulario } from "./formulario-movimiento";
+import { Desplegable } from "@/components/desplegable";
 
 export function BotonNuevoMovimiento({
   ctx, texto = "Nuevo movimiento", tipo, className, children,
@@ -52,7 +53,7 @@ export function FiltrosMovimientos({
   // Si la cuenta se elige con pestañas (fuera de estos filtros), «Limpiar» la conserva
   const fijos = mostrarCuenta ? ["periodo", "caja"] : ["periodo", "caja", "cuenta"];
   const hayFiltros = ["tipo", "categoria", "q", ...(mostrarCuenta ? ["cuenta"] : [])].some((k) => params.get(k));
-  const select = "h-10 rounded-xl border border-borde-fuerte bg-white pl-3 pr-8 text-sm text-tinta outline-none focus:border-primario focus:ring-4 focus:ring-primario/15";
+  const select = "h-10 rounded-xl border border-borde-fuerte bg-white pl-3 pr-2.5 text-sm text-tinta outline-none focus:border-primario focus:ring-4 focus:ring-primario/15";
 
   return (
     <div className="flex flex-wrap items-center gap-2 border-b border-borde px-5 py-3">
@@ -73,19 +74,13 @@ export function FiltrosMovimientos({
           className="h-10 w-full rounded-xl border border-borde-fuerte bg-white pl-9 pr-3 text-sm outline-none focus:border-primario focus:ring-4 focus:ring-primario/15"
         />
       </form>
-      <select aria-label="Tipo" value={params.get("tipo") ?? ""} onChange={(e) => poner("tipo", e.target.value)} className={select}>
-        <option value="">Todos los tipos</option>
-        {tipos.map((o) => <option key={o.valor} value={o.valor}>{o.texto}</option>)}
-      </select>
-      <select aria-label="Concepto" value={params.get("categoria") ?? ""} onChange={(e) => poner("categoria", e.target.value)} className={cx(select, "max-w-[200px]")}>
-        <option value="">Todos los conceptos</option>
-        {categorias.map((o) => <option key={o.valor} value={o.valor}>{o.texto}</option>)}
-      </select>
+      <Desplegable aria-label="Tipo" valor={params.get("tipo") ?? ""} alCambiar={(v) => poner("tipo", v)} className={cx(select, "min-w-[170px]")}
+        opciones={[{ valor: "", texto: "Todos los tipos" }, ...tipos]} />
+      <Desplegable aria-label="Concepto" valor={params.get("categoria") ?? ""} alCambiar={(v) => poner("categoria", v)} className={cx(select, "w-[200px]")}
+        opciones={[{ valor: "", texto: "Todos los conceptos" }, ...categorias]} />
       {mostrarCuenta && (
-        <select aria-label="Cuenta" value={params.get("cuenta") ?? ""} onChange={(e) => poner("cuenta", e.target.value)} className={cx(select, "max-w-[220px]")}>
-          <option value="">Todas las cuentas</option>
-          {cuentas.map((o) => <option key={o.valor} value={o.valor}>{o.texto}</option>)}
-        </select>
+        <Desplegable aria-label="Cuenta" valor={params.get("cuenta") ?? ""} alCambiar={(v) => poner("cuenta", v)} className={cx(select, "w-[220px]")}
+          opciones={[{ valor: "", texto: "Todas las cuentas" }, ...cuentas]} />
       )}
       {hayFiltros && (
         <button

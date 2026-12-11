@@ -2,8 +2,9 @@
 
 import { useActionState, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { ChevronDown, CircleAlert, Eye, EyeOff, LoaderCircle, LockKeyhole, LogIn, UserRound } from "lucide-react";
+import { CircleAlert, Eye, EyeOff, LoaderCircle, LockKeyhole, LogIn, UserRound } from "lucide-react";
 import { iniciarSesion, type EstadoLogin } from "./actions";
+import { Desplegable } from "@/components/desplegable";
 
 interface Props {
   usuarios: { clave: string; cargo: string }[];
@@ -19,26 +20,14 @@ export function FormularioLogin({ usuarios }: Props) {
         <label htmlFor="usuario" className="mb-1.5 flex items-center gap-1.5 text-sm font-medium text-tinta">
           <UserRound className="size-4 text-tinta-3" aria-hidden /> Usuario
         </label>
-        <div className="relative">
-          <select
-            id="usuario"
-            name="usuario"
-            required
-            defaultValue={estado.usuario ?? ""}
-            className="h-12 w-full appearance-none rounded-md border border-borde-fuerte bg-white pl-4 pr-10 text-[15px] text-tinta outline-none transition focus:border-primario focus:ring-4 focus:ring-primario/15 invalid:text-tinta-3"
-          >
-            {/* Solo se ve en el campo cerrado; no aparece dentro de la lista */}
-            <option value="" disabled hidden>
-              Selecciona tu usuario…
-            </option>
-            {usuarios.map((u) => (
-              <option key={u.clave} value={u.clave}>
-                {u.cargo}
-              </option>
-            ))}
-          </select>
-          <ChevronDown className="pointer-events-none absolute right-3.5 top-1/2 size-4 -translate-y-1/2 text-tinta-3" aria-hidden />
-        </div>
+        <Desplegable
+          id="usuario"
+          name="usuario"
+          valorInicial={estado.usuario ?? ""}
+          marcador="Selecciona tu usuario…"
+          opciones={usuarios.map((u) => ({ valor: u.clave, texto: u.cargo }))}
+          className="h-12 w-full rounded-xl border border-borde-fuerte bg-white pl-4 pr-3.5 text-[15px] text-tinta outline-none transition focus:border-primario focus:ring-4 focus:ring-primario/15"
+        />
       </div>
 
       <div>

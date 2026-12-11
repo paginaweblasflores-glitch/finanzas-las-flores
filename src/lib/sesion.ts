@@ -38,13 +38,13 @@ export async function negocioElegido(): Promise<string | null> {
 // ---------------------------------------------------------------------
 export type Modulo =
   | "panel" | "flujo-mayor" | "flujo-menor" | "caja-bancos" | "resumen" | "estado-resultados"
-  | "indicadores" | "configuracion" | "seguridad";
+  | "indicadores" | "configuracion" | "seguridad" | "perfil";
 
 const PERMISOS: Record<Rol, Modulo[]> = {
   // Gerencia no usa los módulos de trabajo de las contadoras: ve todo consolidado en los suyos
-  gerente: ["indicadores", "estado-resultados", "caja-bancos", "seguridad", "configuracion"],
-  flujo_mayor: ["panel", "flujo-mayor", "resumen"],
-  flujo_menor: ["panel", "flujo-menor", "resumen"],
+  gerente: ["indicadores", "estado-resultados", "caja-bancos", "seguridad", "configuracion", "perfil"],
+  flujo_mayor: ["panel", "flujo-mayor", "resumen", "perfil"],
+  flujo_menor: ["panel", "flujo-menor", "resumen", "perfil"],
 };
 
 /** Primera pantalla de cada rol: lo más importante para su trabajo. */

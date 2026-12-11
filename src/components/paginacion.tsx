@@ -3,6 +3,7 @@
 import { useRef, useState, type ReactNode } from "react";
 import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight } from "lucide-react";
 import { cx } from "@/lib/utils";
+import { Desplegable } from "@/components/desplegable";
 
 export const TAMANOS = [25, 50, 100, 200, 500] as const;
 const POR_DEFECTO = 25;
@@ -87,16 +88,16 @@ export function Paginacion<T>({ estado, nombre = "registros" }: { estado: Estado
           Mostrando <b className="cifra text-tinta">{desde.toLocaleString("es-PE")}–{hasta.toLocaleString("es-PE")}</b> de{" "}
           <b className="cifra text-tinta">{total.toLocaleString("es-PE")}</b> {nombre}
         </span>
-        <label className="flex items-center gap-2">
-          Filas por página
-          <select
-            value={porPagina}
-            onChange={(e) => cambiarTamano(Number(e.target.value))}
-            className="h-9 rounded-lg border border-borde-fuerte bg-white pl-2.5 pr-7 text-sm font-semibold text-tinta outline-none focus:border-primario focus:ring-4 focus:ring-primario/15"
-          >
-            {TAMANOS.map((n) => <option key={n} value={n}>{n}</option>)}
-          </select>
-        </label>
+        <div className="flex items-center gap-2">
+          <span aria-hidden>Filas por página</span>
+          <Desplegable
+            aria-label="Filas por página"
+            valor={String(porPagina)}
+            alCambiar={(v) => cambiarTamano(Number(v))}
+            opciones={TAMANOS.map((n) => ({ valor: String(n), texto: String(n) }))}
+            className="h-9 min-w-[72px] rounded-lg border border-borde-fuerte bg-white pl-2.5 pr-2 text-sm font-semibold text-tinta outline-none focus:border-primario focus:ring-4 focus:ring-primario/15"
+          />
+        </div>
       </div>
       <div className="flex items-center gap-1">
         <button onClick={() => irA(1)} disabled={pagina === 1} className={cx(boton, "text-tinta-2 hover:bg-fondo")} aria-label="Primera página">

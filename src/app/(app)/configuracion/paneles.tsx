@@ -8,6 +8,7 @@ import { Insignia } from "@/components/ui";
 import type { Categoria, Cuenta, LineaPyg, Negocio, Parametro, Perfil, ResultadoAccion } from "@/lib/tipos";
 import { cx, MESES, soles } from "@/lib/utils";
 import { alternarCierre, guardarCategoria, guardarCuenta, guardarDetalle, guardarParametros } from "./actions";
+import { Desplegable } from "@/components/desplegable";
 
 const campo = "h-10 w-full rounded-xl border border-borde-fuerte bg-white px-3 text-sm outline-none focus:border-primario focus:ring-4 focus:ring-primario/15";
 
@@ -89,6 +90,7 @@ export function PanelConceptos({ categorias, lineas }: { categorias: Categoria[]
 function DetallesCategoria({ categoria, lineas }: { categoria: Categoria; lineas: LineaPyg[] }) {
   const { pendiente, ejecutar } = useAccion();
   const [nuevo, setNuevo] = useState({ nombre: "", linea: categoria.subcategorias[0]?.linea_pyg ?? lineas[0]?.codigo ?? "" });
+  const opcionesLineas = lineas.map((l) => ({ valor: l.codigo, texto: l.nombre }));
   const [nombreCat, setNombreCat] = useState(categoria.nombre);
 
   return (
@@ -123,15 +125,14 @@ function DetallesCategoria({ categoria, lineas }: { categoria: Categoria; lineas
             <tr key={s.id} className="border-t border-borde/60">
               <td className={cx("py-2 pr-3", !s.activo && "text-tinta-3 line-through")}>{s.nombre}</td>
               <td className="py-2 pr-3">
-                <select
-                  defaultValue={s.linea_pyg}
+                <Desplegable
+                  valorInicial={s.linea_pyg}
                   disabled={pendiente}
-                  onChange={(e) => ejecutar(() => guardarDetalle({ id: s.id, categoria_id: categoria.id, nombre: s.nombre, linea_pyg: e.target.value, activo: s.activo }))}
+                  alCambiar={(v) => ejecutar(() => guardarDetalle({ id: s.id, categoria_id: categoria.id, nombre: s.nombre, linea_pyg: v, activo: s.activo }))}
+                  opciones={opcionesLineas}
                   className={cx(campo, "h-9 max-w-xs")}
                   aria-label={`Línea del P&G para ${s.nombre}`}
-                >
-                  {lineas.map((l) => <option key={l.codigo} value={l.codigo}>{l.nombre}</option>)}
-                </select>
+                />
               </td>
               <td className="py-2 text-right">
                 <button
@@ -148,9 +149,7 @@ function DetallesCategoria({ categoria, lineas }: { categoria: Categoria; lineas
       </table>
       <div className="mt-3 flex flex-wrap gap-2">
         <input value={nuevo.nombre} onChange={(e) => setNuevo({ ...nuevo, nombre: e.target.value })} placeholder="Nuevo detalle" className={cx(campo, "max-w-[220px]")} />
-        <select value={nuevo.linea} onChange={(e) => setNuevo({ ...nuevo, linea: e.target.value })} className={cx(campo, "max-w-xs")} aria-label="Línea del P&G">
-          {lineas.map((l) => <option key={l.codigo} value={l.codigo}>{l.nombre}</option>)}
-        </select>
+        <Desplegable valor={nuevo.linea} alCambiar={(v) => setNuevo({ ...nuevo, linea: v })} opciones={opcionesLineas} className={cx(campo, "max-w-xs")} aria-label="Línea del P&G" />
         <button
           disabled={pendiente || !nuevo.nombre.trim()}
           onClick={() => ejecutar(() => guardarDetalle({ id: null, categoria_id: categoria.id, nombre: nuevo.nombre, linea_pyg: nuevo.linea, activo: true }), () => setNuevo({ ...nuevo, nombre: "" }))}
@@ -222,29 +221,25 @@ export function PanelCuentas({ cuentas, negocios, perfiles, saldos }: { cuentas:
                 <input value={editando.nombre} onChange={(e) => setEditando({ ...editando, nombre: e.target.value })} className={cx(campo, "mt-1")} />
               </label>
               <label className="text-sm font-medium">Tipo
-                <select value={editando.tipo} onChange={(e) => setEditando({ ...editando, tipo: e.target.value as Cuenta["tipo"] })} className={cx(campo, "mt-1")}>
-                  {Object.entries(tipos).map(([v, t]) => <option key={v} value={v}>{t}</option>)}
-                </select>
+                <Desplegable valor={editando.tipo} alCambiar={(v) => setEditando({ ...editando, tipo: v as Cuenta["tipo"] })} className={cx(campo, "mt-1")}
+                  aria-label="Tipo" opciones={Object.entries(tipos).map(([v, t]) => ({ valor: v, texto: t }))} />
               </label>
               <label className="text-sm font-medium">Moneda
-                <select value={editando.moneda} onChange={(e) => setEditando({ ...editando, moneda: e.target.value as "PEN" | "USD" })} className={cx(campo, "mt-1")}>
-                  <option value="PEN">Soles</option><option value="USD">Dólares</option>
-                </select>
+                <Desplegable valor={editando.moneda} alCambiar={(v) => setEditando({ ...editando, moneda: v as "PEN" | "USD" })} className={cx(campo, "mt-1")}
+                  aria-label="Moneda" opciones={[{ valor: "PEN", texto: "Soles" }, { valor: "USD", texto: "Dólares" }]} />
               </label>
               <label className="text-sm font-medium">Negocio
-                <select value={editando.negocio_id ?? ""} onChange={(e) => setEditando({ ...editando, negocio_id: Number(e.target.value) || null })} className={cx(campo, "mt-1")}>
-                  {negocios.map((n) => <option key={n.id} value={n.id}>{n.nombre}</option>)}
-                </select>
+                <Desplegable valor={editando.negocio_id ? String(editando.negocio_id) : ""} alCambiar={(v) => setEditando({ ...editando, negocio_id: Number(v) || null })} className={cx(campo, "mt-1")}
+                  aria-label="Negocio" opciones={negocios.map((n) => ({ valor: String(n.id), texto: n.nombre }))} />
               </label>
               <label className="text-sm font-medium">Saldo inicial
                 <input inputMode="decimal" value={String(editando.saldo_inicial)} onChange={(e) => setEditando({ ...editando, saldo_inicial: Number(e.target.value.replace(/[^0-9.-]/g, "")) || 0 })} className={cx(campo, "cifra mt-1")} />
               </label>
               {editando.tipo === "caja_menor" && (
                 <label className="sm:col-span-2 text-sm font-medium">Responsable de la caja
-                  <select value={editando.responsable_id ?? ""} onChange={(e) => setEditando({ ...editando, responsable_id: e.target.value || null })} className={cx(campo, "mt-1")}>
-                    <option value="">Sin responsable (la registra gerencia)</option>
-                    {perfiles.filter((p) => p.rol === "flujo_menor").map((p) => <option key={p.id} value={p.id}>{p.nombre}</option>)}
-                  </select>
+                  <Desplegable valor={editando.responsable_id ?? ""} alCambiar={(v) => setEditando({ ...editando, responsable_id: v || null })} className={cx(campo, "mt-1")}
+                    aria-label="Responsable de la caja"
+                    opciones={[{ valor: "", texto: "Sin responsable (la registra gerencia)" }, ...perfiles.filter((p) => p.rol === "flujo_menor").map((p) => ({ valor: p.id, texto: p.nombre }))]} />
                 </label>
               )}
               <label className="flex items-center gap-2 text-sm font-medium sm:col-span-2">
