@@ -27,7 +27,8 @@ export function GraficoBarras({
   const separacion = 2;
   const anchoBarra = Math.max(Math.min((grupo * 0.7 - separacion * (series.length - 1)) / series.length, 36), 2);
   const anchoGrupo = anchoBarra * series.length + separacion * (series.length - 1);
-  const saltoEtiqueta = Math.ceil(etiquetas.length / Math.max(Math.floor(w / 46), 1));
+  // Cada nombre corto (Ene, Feb…) ocupa ~22 px: con 30 px por nombre caben los 12 meses; en pantallas angostas se saltean
+  const saltoEtiqueta = Math.ceil(etiquetas.length / Math.max(Math.floor(w / 30), 1));
 
   if (!todos.some((v) => v !== 0)) {
     return (

@@ -77,7 +77,7 @@ async function Contenido({ searchParams }: { searchParams: PageProps<"/configura
               ))}
             </ul>
             <p className="border-t border-borde bg-superficie-2 px-5 py-3 text-sm text-tinta-3">
-              Los usuarios y contraseñas se administran desde la base de datos (archivo de usuarios). Cada rol solo ve lo que le corresponde.
+              Cada rol solo ve lo que le corresponde. Cada persona cambia su propia contraseña en «Mi perfil», haciendo clic en su nombre abajo a la izquierda.
             </p>
           </div>
         )}
