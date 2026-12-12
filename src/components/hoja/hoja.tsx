@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useTransition, type CSSProperties, type KeyboardEvent } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useTransition, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 import { Ban, Check, CircleAlert, Clock, FilterX, KeyRound, LoaderCircle, Pencil, Plus, X } from "lucide-react";
 import { guardarFila } from "@/app/(app)/movimientos/actions";
 import { avisar } from "@/components/avisos";
@@ -48,6 +48,8 @@ interface Props {
   hoja?: "soles" | "dolares";
   /** Mes cerrado por gerencia: no se registra ni corrige. */
   cerrado: boolean;
+  /** Botón adicional en la barra (entregas por confirmar). */
+  extra?: ReactNode;
 }
 
 const COLOR_MAYOR: Record<ColumnaBanco, string> = {
@@ -62,7 +64,7 @@ const fechaCorta = (f: string) => `${f.slice(8, 10)}/${f.slice(5, 7)}/${f.slice(
 const cifra = (v: number) => (v < 0 ? `-${monto(-v)}` : monto(v));
 
 /** Hoja de registro con las mismas columnas, colores, listas y filtros que el Excel. La última fila es la de registro. */
-export function Hoja({ variante, titulo, filas, inicio, ctx, hoy, periodo, anios, ruta, hoja = "soles", cerrado }: Props) {
+export function Hoja({ variante, titulo, filas, inicio, ctx, hoy, periodo, anios, ruta, hoja = "soles", cerrado, extra }: Props) {
   const router = useRouter();
   const mayor = variante === "mayor";
   const esDolares = hoja === "dolares";
@@ -329,6 +331,7 @@ export function Hoja({ variante, titulo, filas, inicio, ctx, hoy, periodo, anios
             />
           </label>
         )}
+        {extra}
         {filtrando && (
           <button type="button" onClick={() => { setFiltros({}); setEmpresa(null); }} className="flex h-9 items-center gap-1.5 rounded-lg px-3 text-sm font-medium text-tinta-2 hover:bg-superficie">
             <FilterX className="size-4" aria-hidden /> Quitar filtros

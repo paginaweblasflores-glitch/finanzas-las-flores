@@ -39,7 +39,7 @@ async function Marco({ children }: { children: React.ReactNode }) {
       titulo: perfil.rol === "flujo_menor" ? "Dinero por confirmar" : "Entrega sin confirmar",
       texto: `${soles(e.importe)} para ${nombreCuenta(e.cuenta_destino_id)}`,
       fecha: e.fecha,
-      href: perfil.rol === "gerente" ? "/caja-bancos" : INICIO[perfil.rol],
+      href: perfil.rol === "gerente" ? "/caja-bancos" : perfil.rol === "flujo_menor" ? "/flujo-menor?entregas=1" : INICIO[perfil.rol],
     });
   }
   // Cada corrección o anulación llega a gerencia, con lo que había antes

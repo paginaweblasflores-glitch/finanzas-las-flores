@@ -43,20 +43,19 @@ async function Contenido({ searchParams }: { searchParams: PageProps<"/flujo-men
 
   return (
     <div className="flex h-[calc(100dvh-5.5rem)] min-h-[500px] flex-col gap-3 lg:h-[calc(100dvh-2.5rem)]">
-      {porConfirmar.length > 0 && (
-        <div className="desplazable max-h-[38%] shrink-0 overflow-y-auto">
-          <EntregasPendientes
-            puedeConfirmar
-            entregas={porConfirmar.map((p) => ({
-              id: p.id, fecha: p.fecha, importe: p.importe, comprobante: p.comprobante, responsable: p.responsable,
-              origen: cat.cuentas.find((c) => c.id === p.cuenta_id)?.nombre ?? "flujo mayor",
-            }))}
-          />
-        </div>
-      )}
       <Hoja
         key={periodo}
         variante="menor"
+        extra={porConfirmar.length > 0 && (
+          <EntregasPendientes
+            key={sp.entregas ?? ""}
+            abiertoAlInicio={sp.entregas === "1"}
+            entregas={porConfirmar.map((p) => ({
+              id: p.id, fecha: p.fecha, importe: p.importe, comprobante: p.comprobante,
+              origen: cat.cuentas.find((c) => c.id === p.cuenta_id)?.nombre ?? "flujo mayor",
+            }))}
+          />
+        )}
         titulo={`FLUJO MENOR LAS FLORES ${anio}`}
         filas={filasMenor([...delMes].reverse(), ctx, inicio, perfil.id)}
         inicio={{ caja: inicio, bancos: [] }}
