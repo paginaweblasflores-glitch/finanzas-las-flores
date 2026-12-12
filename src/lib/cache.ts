@@ -133,6 +133,7 @@ async function movimientosCacheado(token: string, f: FiltroMovimientos): Promise
   cacheLife(VIDA_DATOS);
 
   const sb = clienteConToken(token);
+  const filtrar = async (pagina: number) => {
   let q = sb
     .from("fin_movimientos")
     .select(COLUMNAS_MOV)
@@ -140,7 +141,7 @@ async function movimientosCacheado(token: string, f: FiltroMovimientos): Promise
     .lte("fecha", f.hasta)
     .order("fecha", { ascending: false })
     .order("id", { ascending: false })
-    .limit(1000);
+    .range(pagina * 1000, pagina * 1000 + 999);
 
   if (f.flujo) {
     // Una caja menor también ve las entregas que le llegan del flujo mayor
@@ -162,9 +163,18 @@ async function movimientosCacheado(token: string, f: FiltroMovimientos): Promise
     q = q.in("subcategoria_id", ids.length ? ids : [-1]);
   }
 
-  const { data, error } = await q;
-  if (error) console.error("[cache] movimientos:", error.message);
-  return ((data ?? []) as unknown as Movimiento[]).map((m) => ({ ...m, importe: numero(m.importe) }));
+  return q;
+  };
+
+  // La base entrega como máximo 1000 filas por respuesta: un mes del flujo mayor puede tener más
+  const filas: Movimiento[] = [];
+  for (let pagina = 0; pagina < 20; pagina++) {
+    const { data, error } = await filtrar(pagina);
+    if (error) throw new Error(`movimientos: ${error.message}`);
+    filas.push(...((data ?? []) as unknown as Movimiento[]));
+    if ((data?.length ?? 0) < 1000) break;
+  }
+  return filas.map((m) => ({ ...m, importe: numero(m.importe) }));
 }
 
 /**
@@ -334,6 +344,34 @@ async function resumenAnualCacheado(token: string, anio: number, flujo: Flujo | 
   );
 }
 
+/** Dato de la tabla dinámica: cuánto movió un concepto en una cuenta (+ entra, − sale). */
+export interface FilaCubo {
+  dia: string;
+  negocio: number;
+  cuenta: number;
+  concepto: string;
+  detalle1: string;
+  detalle2: string;
+  importe: number;
+  cantidad: number;
+}
+
+export async function leerCubo(desde: string, hasta: string, flujo: Flujo, porMes: boolean): Promise<FilaCubo[]> {
+  return cuboCacheado(await tokenDeSesion(), desde, hasta, flujo, porMes);
+}
+async function cuboCacheado(token: string, desde: string, hasta: string, flujo: Flujo, porMes: boolean): Promise<FilaCubo[]> {
+  "use cache";
+  cacheTag(ETIQUETAS.movimientos);
+  cacheLife(VIDA_DATOS);
+  const { data, error } = await clienteConToken(token).rpc("fin_cubo", { p_desde: desde, p_hasta: hasta, p_flujo: flujo, p_por_mes: porMes });
+  if (error) throw new Error(`tabla dinámica: ${error.message}`);
+  return ((data ?? []) as [string, number, number, string, string, string | null, unknown, unknown][]).map(
+    ([dia, negocio, cuenta, concepto, detalle1, detalle2, importe, cantidad]) => ({
+      dia, negocio, cuenta, concepto, detalle1, detalle2: detalle2 ?? "", importe: numero(importe), cantidad: numero(cantidad),
+    }),
+  );
+}
+
 export interface PuntoSerie {
   fecha: string;
   ingresos: number;
@@ -373,6 +411,69 @@ async function accesosCacheado(token: string, limite: number): Promise<Acceso[]>
     .order("fecha", { ascending: false })
     .limit(limite);
   return (data ?? []) as Acceso[];
+}
+
+/** Corrección o anulación de una fila ya registrada, con lo que había antes y después. */
+export interface Cambio {
+  id: number;
+  movimiento_id: number;
+  accion: "correccion" | "anulacion";
+  fecha: string;
+  usuario_id: string;
+  antes: Movimiento;
+  despues: Movimiento;
+}
+
+export async function leerCambios(limite = 200): Promise<Cambio[]> {
+  return cambiosCacheado(await tokenDeSesion(), limite);
+}
+async function cambiosCacheado(token: string, limite: number): Promise<Cambio[]> {
+  "use cache";
+  cacheTag(ETIQUETAS.movimientos);
+  cacheLife(VIDA_DATOS);
+  // Solo filas principales: lo que depende de ellas (comisiones) se rehace junto con la corrección
+  const { data, error } = await clienteConToken(token)
+    .from("fin_auditoria")
+    .select("id, movimiento_id, fecha, usuario_id, antes, despues")
+    .eq("accion", "update")
+    .is("despues->>origen_id", null)
+    .not("usuario_id", "is", null)
+    .order("id", { ascending: false })
+    .limit(limite);
+  if (error) console.error("[cache] historial:", error.message);
+  type Fila = Omit<Cambio, "accion">;
+  return ((data ?? []) as unknown as Fila[])
+    .map((c): Cambio => ({
+      ...c, accion: !c.antes.anulado && c.despues.anulado ? "anulacion" : "correccion",
+      antes: { ...c.antes, importe: numero(c.antes.importe) }, despues: { ...c.despues, importe: numero(c.despues.importe) },
+    }))
+    // Confirmar o rechazar una entrega no es una corrección
+    .filter((c) => c.accion === "anulacion" || c.antes.estado === c.despues.estado || c.antes.importe !== c.despues.importe);
+}
+
+/** Hay cifras de prueba en el historial del estado de resultados (se borran con database/99). */
+export async function leerHayPrueba(): Promise<boolean> {
+  return hayPruebaCacheado(await tokenDeSesion());
+}
+async function hayPruebaCacheado(token: string): Promise<boolean> {
+  "use cache";
+  cacheTag(ETIQUETAS.movimientos);
+  cacheLife(VIDA_CATALOGO);
+  const { data } = await clienteConToken(token).from("fin_pyg_historico").select("anio").eq("es_prueba", true).gt("anio", 2024).limit(1);
+  return Boolean(data?.length);
+}
+
+export interface EstadoClaveCorreccion {
+  /** Sigue con la clave de prueba inicial. */
+  por_defecto: boolean;
+  /** Gerencia: la configuración está abierta hasta esta hora. */
+  configuracion_hasta: string | null;
+}
+/** Sin caché: la apertura de la configuración vence a los 15 minutos. */
+export async function leerEstadoClave(): Promise<EstadoClaveCorreccion | null> {
+  const { data, error } = await clienteConToken(await tokenDeSesion()).rpc("seg_estado_clave");
+  if (error && !faltaFuncion(error)) console.error("[cache] estado de la clave:", error.message);
+  return (data as EstadoClaveCorreccion | null) ?? null;
 }
 
 export async function leerCierres(): Promise<{ flujo: Flujo; anio: number; mes: number; cerrado_en: string }[]> {

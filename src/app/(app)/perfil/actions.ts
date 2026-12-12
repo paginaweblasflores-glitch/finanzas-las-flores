@@ -1,7 +1,9 @@
 "use server";
 
 import { createClient } from "@supabase/supabase-js";
+import { updateTag } from "next/cache";
 import { z } from "zod";
+import { ETIQUETAS } from "@/lib/cache";
 import { obtenerSesion } from "@/lib/sesion";
 import { crearClienteServidor } from "@/lib/supabase/server";
 
@@ -20,6 +22,34 @@ const esquema = z
   })
   .refine((d) => d.nueva === d.repetir, { message: "La nueva contraseña no coincide en los dos campos.", path: ["repetir"] })
   .refine((d) => d.nueva !== d.actual, { message: "La nueva contraseña debe ser distinta de la actual.", path: ["nueva"] });
+
+const esquemaCorreccion = z
+  .object({
+    actual: z.string().min(1, "Escriba su clave actual.").max(8),
+    nueva: z.string().regex(/^\d{4,8}$/, "La nueva clave debe tener de 4 a 8 números."),
+    repetir: z.string(),
+  })
+  .refine((d) => d.nueva === d.repetir, { message: "La nueva clave no coincide en los dos campos.", path: ["repetir"] });
+
+/** Clave que se pide para corregir o anular. La base la compara y la guarda cifrada; al quinto error se bloquea 10 minutos. */
+export async function cambiarClaveCorreccion(_: EstadoClave, datos: FormData): Promise<EstadoClave> {
+  await obtenerSesion();
+  const leido = esquemaCorreccion.safeParse({ actual: datos.get("actual"), nueva: datos.get("nueva"), repetir: datos.get("repetir") });
+  if (!leido.success) {
+    const p = leido.error.issues[0];
+    return { error: p?.message ?? "Revise los datos.", campo: (p?.path[0] as EstadoClave["campo"]) ?? undefined };
+  }
+  const sb = await crearClienteServidor();
+  const { data, error } = await sb.rpc("seg_cambiar_clave_correccion", { p_actual: leido.data.actual, p_nueva: leido.data.nueva });
+  if (error) {
+    console.error("[perfil] clave de corrección:", error.code);
+    return { error: "No se pudo cambiar la clave. Inténtelo de nuevo." };
+  }
+  const r = data as { ok?: boolean; error?: string; campo?: EstadoClave["campo"] };
+  if (!r.ok) return { error: r.error, campo: r.campo };
+  updateTag(ETIQUETAS.accesos);
+  return { ok: true };
+}
 
 /**
  * Cambio de contraseña del propio usuario.

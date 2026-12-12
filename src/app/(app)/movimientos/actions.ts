@@ -1,164 +1,103 @@
 "use server";
 
 /**
- * Acciones compartidas por Flujo mayor y Flujo menor.
- * La base valida permisos (RLS), periodos cerrados y que el concepto
- * corresponda al flujo; aquí se valida el formato con zod.
+ * Registrar, corregir y anular filas de las hojas de flujo mayor y flujo menor.
+ * El navegador envía la fila tal como se escribió; aquí se vuelve a interpretar con la misma función
+ * de la pantalla y la base valida permisos, meses cerrados y la clave de corrección.
  */
 import { updateTag } from "next/cache";
 import { z } from "zod";
 import { ETIQUETAS, leerCatalogos } from "@/lib/cache";
-import { obtenerSesion, soloLectura } from "@/lib/sesion";
+import { interpretarMayor, interpretarMenor } from "@/lib/hojas";
+import { contextoHoja } from "@/lib/hojas-servidor";
+import { obtenerSesion } from "@/lib/sesion";
 import { crearClienteServidor } from "@/lib/supabase/server";
 import type { ResultadoAccion } from "@/lib/tipos";
+import { hoyLima } from "@/lib/utils";
 
-const texto = (max: number) =>
-  z.string().trim().max(max).optional().nullable().transform((v) => (v ? v : null));
-
-const esquemaMovimiento = z
-  .object({
-    id: z.number().int().positive().optional().nullable(),
-    flujo: z.enum(["mayor", "menor"]),
-    tipo: z.enum(["ingreso", "egreso", "transferencia"]),
-    fecha: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Fecha no válida."),
-    negocio_id: z.number().int().positive("Elige el negocio."),
-    cuenta_id: z.number().int().positive("Elige la cuenta."),
-    cuenta_destino_id: z.number().int().positive().optional().nullable(),
-    subcategoria_id: z.number().int().positive().optional().nullable(),
-    medio_pago: z.enum(["efectivo", "tarjeta", "yape", "transferencia"]).optional().nullable(),
-    importe: z.number({ message: "Ingresa el importe." }).positive("El importe debe ser mayor a 0.").max(99_999_999),
-    con_comision: z.boolean().optional(),
-    descripcion: texto(300),
-    responsable: texto(80),
-    comprobante: texto(40),
-  })
-  .superRefine((m, ctx) => {
-    if (m.tipo === "transferencia") {
-      if (!m.cuenta_destino_id) ctx.addIssue({ code: "custom", message: "Elige a dónde va el dinero." });
-      if (m.cuenta_destino_id === m.cuenta_id) ctx.addIssue({ code: "custom", message: "El origen y el destino no pueden ser la misma cuenta." });
-    } else if (!m.subcategoria_id) {
-      ctx.addIssue({ code: "custom", message: "Elige el concepto y su detalle." });
-    }
-    const hoy = new Date();
-    const limite = new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate() + 31).toISOString().slice(0, 10);
-    if (m.fecha > limite) ctx.addIssue({ code: "custom", message: "La fecha está muy adelante." });
-  });
-
-export type DatosMovimiento = z.input<typeof esquemaMovimiento>;
+const esquemaFila = z.object({
+  id: z.number().int().positive().nullable(),
+  variante: z.enum(["mayor", "menor"]),
+  hoja: z.enum(["soles", "dolares"]),
+  clave: z.string().max(8).nullable(),
+  fila: z.object({
+    fecha: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Escriba la fecha."),
+    negocioId: z.number().int().positive().nullable(),
+    concepto: z.string().max(80),
+    detalle1: z.string().max(80),
+    detalle2: z.string().trim().max(300),
+    responsable: z.string().trim().max(80),
+    comprobante: z.string().trim().max(40),
+    importe: z.string().max(20),
+    bancos: z.record(z.string().regex(/^\d+:(culqi|real|yape|ingreso|egreso)$/), z.string().max(20)),
+  }),
+});
+export type DatosFila = z.input<typeof esquemaFila>;
 
 function mensajeDb(error: { message: string; code?: string }): string {
-  if (error.code === "42501" || /row-level security/i.test(error.message)) {
-    return "No tienes permiso para registrar o cambiar este movimiento.";
-  }
   if (error.code === "P0001") return error.message;
-  return "No se pudo guardar. Revisa los datos e intenta de nuevo.";
+  if (error.code === "PGRST202" || error.code === "42883") return "Falta ejecutar database/11_hojas_excel.sql en la base de datos.";
+  if (error.code === "42501") return "No tiene permiso para registrar o cambiar esta fila.";
+  console.error("[hoja] guardar:", error.code, error.message);
+  return "No se pudo guardar. Revise los datos e inténtelo de nuevo.";
 }
 
-const SOLO_VER: ResultadoAccion = { ok: false, error: "Gerencia solo puede ver los movimientos; los registran las contadoras." };
+type RespuestaDb = { error?: string; id?: number; estado?: string } | null;
 
-export async function guardarMovimiento(datos: DatosMovimiento): Promise<ResultadoAccion> {
+export async function guardarFila(datos: DatosFila): Promise<ResultadoAccion> {
   const perfil = await obtenerSesion();
-  if (soloLectura(perfil.rol)) return SOLO_VER;
-  const leido = esquemaMovimiento.safeParse(datos);
+  const leido = esquemaFila.safeParse(datos);
   if (!leido.success) return { ok: false, error: leido.error.issues[0]?.message ?? "Datos incompletos." };
-  const m = leido.data;
+  const { id, variante, hoja, fila, clave } = leido.data;
+  if (perfil.rol !== (variante === "mayor" ? "flujo_mayor" : "flujo_menor")) return { ok: false, error: "Su usuario solo puede consultar esta hoja." };
 
-  const { cuentas, categorias, parametros } = await leerCatalogos();
-  const destino = cuentas.find((c) => c.id === m.cuenta_destino_id);
+  const hoy = hoyLima();
+  const limite = new Date(Date.parse(hoy) + 31 * 864e5).toISOString().slice(0, 10);
+  if (fila.fecha > limite) return { ok: false, error: "La fecha está muy adelante: revísela." };
+  if (fila.fecha < "2020-01-01") return { ok: false, error: "La fecha es muy antigua: revísela." };
 
-  // Entrega a una caja menor con responsable: queda pendiente hasta que la confirme
-  const estado = m.tipo === "transferencia" && destino?.tipo === "caja_menor" && destino.responsable_id ? "pendiente" : "confirmado";
-
-  const fila = {
-    flujo: m.flujo,
-    tipo: m.tipo,
-    fecha: m.fecha,
-    negocio_id: m.negocio_id,
-    cuenta_id: m.cuenta_id,
-    cuenta_destino_id: m.tipo === "transferencia" ? m.cuenta_destino_id : null,
-    subcategoria_id: m.tipo === "transferencia" ? null : m.subcategoria_id,
-    medio_pago: m.medio_pago ?? null,
-    importe: Math.round(m.importe * 100) / 100,
-    descripcion: m.descripcion,
-    responsable: m.responsable,
-    comprobante: m.comprobante,
-  };
+  const ctx = contextoHoja(await leerCatalogos(), variante, hoja, perfil.id);
+  if (!ctx) return { ok: false, error: "No tiene una caja asignada." };
+  const r = variante === "mayor" ? interpretarMayor(fila, ctx) : interpretarMenor(fila, ctx);
+  if (!r.ok) return { ok: false, error: r.error };
 
   const sb = await crearClienteServidor();
 
-  if (m.id) {
-    const { error } = await sb.from("fin_movimientos").update(fila).eq("id", m.id);
-    if (error) return { ok: false, error: mensajeDb(error) };
-    // Si es una venta con tarjeta, su comisión ligada se recalcula
-    const tasa = parametros.comision_culqi ?? 0.036;
-    await sb
-      .from("fin_movimientos")
-      .update({ importe: Math.round(fila.importe * tasa * 100) / 100, fecha: fila.fecha, negocio_id: fila.negocio_id })
-      .eq("origen_id", m.id)
-      .eq("anulado", false);
-    updateTag(ETIQUETAS.movimientos);
-    return { ok: true, mensaje: "Movimiento actualizado.", id: m.id };
+  // Flor no debe registrar a mano un dinero que ya le enviaron por el sistema: lo confirma arriba
+  if (variante === "menor" && !id && r.principal.tipo === "ingreso") {
+    const { data } = await sb.from("fin_movimientos").select("id").eq("cuenta_destino_id", ctx.cajaId).eq("estado", "pendiente").eq("anulado", false).eq("importe", r.principal.importe).limit(1);
+    if (data?.length) return { ok: false, error: "Ese monto ya está por confirmar arriba: confírmelo allí para no sumarlo dos veces." };
   }
 
-  const { data: creado, error } = await sb
-    .from("fin_movimientos")
-    .insert({ ...fila, estado, creado_por: perfil.id })
-    .select("id")
-    .single();
+  const { data, error } = await sb.rpc("fin_guardar_fila", { p_id: id, p_principal: r.principal, p_hijos: r.hijos, p_clave: clave });
   if (error) return { ok: false, error: mensajeDb(error) };
-
-  // Venta con tarjeta: la comisión de Culqi se registra sola, ligada a la venta
-  if (m.flujo === "mayor" && m.tipo === "ingreso" && m.medio_pago === "tarjeta" && m.con_comision) {
-    const sub = categorias
-      .find((c) => c.flujo === "mayor" && c.tipo === "egreso" && c.nombre === "Comisiones de cobro")
-      ?.subcategorias.find((s) => s.nombre === "Culqi");
-    const tasa = parametros.comision_culqi ?? 0.036;
-    const comision = Math.round(fila.importe * tasa * 100) / 100;
-    if (sub && comision > 0) {
-      await sb.from("fin_movimientos").insert({
-        flujo: "mayor",
-        tipo: "egreso",
-        fecha: fila.fecha,
-        negocio_id: fila.negocio_id,
-        cuenta_id: fila.cuenta_id,
-        subcategoria_id: sub.id,
-        medio_pago: "tarjeta",
-        importe: comision,
-        descripcion: `Comisión Culqi ${(tasa * 100).toFixed(1)}%`,
-        comprobante: fila.comprobante,
-        origen_id: creado.id,
-        creado_por: perfil.id,
-      });
-    }
-  }
+  const res = data as RespuestaDb;
+  if (res?.error) return { ok: false, error: res.error };
 
   updateTag(ETIQUETAS.movimientos);
   return {
-    ok: true,
-    id: creado.id,
-    mensaje: estado === "pendiente" ? "Entrega registrada. Queda pendiente hasta que la caja la confirme." : "Movimiento registrado.",
+    ok: true, id: res?.id,
+    mensaje: id ? "Corrección guardada. Gerencia verá el cambio." : res?.estado === "pendiente" ? "Entrega registrada: queda por confirmar en la caja." : "Fila registrada.",
   };
 }
 
 const esquemaAnular = z.object({
   id: z.number().int().positive(),
-  motivo: z.string().trim().min(3, "Escribe el motivo de la anulación.").max(200),
+  motivo: z.string().trim().min(3, "Escriba el motivo de la anulación.").max(200),
+  clave: z.string().min(1, "Escriba su clave de corrección.").max(8),
 });
 
-export async function anularMovimiento(id: number, motivo: string): Promise<ResultadoAccion> {
-  if (soloLectura((await obtenerSesion()).rol)) return SOLO_VER;
-  const leido = esquemaAnular.safeParse({ id, motivo });
+export async function anularFila(id: number, motivo: string, clave: string): Promise<ResultadoAccion> {
+  await obtenerSesion();
+  const leido = esquemaAnular.safeParse({ id, motivo, clave });
   if (!leido.success) return { ok: false, error: leido.error.issues[0]?.message ?? "Datos incompletos." };
-
   const sb = await crearClienteServidor();
-  const { error } = await sb
-    .from("fin_movimientos")
-    .update({ anulado: true, anulado_motivo: leido.data.motivo })
-    .or(`id.eq.${leido.data.id},origen_id.eq.${leido.data.id}`);
+  const { data, error } = await sb.rpc("fin_anular_fila", { p_id: leido.data.id, p_motivo: leido.data.motivo, p_clave: leido.data.clave });
   if (error) return { ok: false, error: mensajeDb(error) };
-
+  const res = data as RespuestaDb;
+  if (res?.error) return { ok: false, error: res.error };
   updateTag(ETIQUETAS.movimientos);
-  return { ok: true, mensaje: "Movimiento anulado. Queda en el historial." };
+  return { ok: true, mensaje: "Fila anulada. Queda en el historial." };
 }
 
 const esquemaConfirmar = z.object({
@@ -168,17 +107,15 @@ const esquemaConfirmar = z.object({
 });
 
 export async function confirmarEntrega(id: number, aceptar: boolean, nota?: string): Promise<ResultadoAccion> {
-  if (soloLectura((await obtenerSesion()).rol)) return SOLO_VER;
+  if ((await obtenerSesion()).rol !== "flujo_menor") return { ok: false, error: "Solo la responsable de la caja confirma las entregas." };
   const leido = esquemaConfirmar.safeParse({ id, aceptar, nota });
   if (!leido.success) return { ok: false, error: "Datos no válidos." };
-  if (!aceptar && !leido.data.nota) return { ok: false, error: "Indica por qué rechazas la entrega." };
+  if (!aceptar && !leido.data.nota) return { ok: false, error: "Indique por qué rechaza la entrega." };
 
   const sb = await crearClienteServidor();
-  const { error } = await sb.rpc("fin_confirmar_entrega", {
-    p_id: leido.data.id, p_aceptar: leido.data.aceptar, p_nota: leido.data.nota ?? null,
-  });
+  const { error } = await sb.rpc("fin_confirmar_entrega", { p_id: leido.data.id, p_aceptar: leido.data.aceptar, p_nota: leido.data.nota ?? null });
   if (error) return { ok: false, error: mensajeDb(error) };
 
   updateTag(ETIQUETAS.movimientos);
-  return { ok: true, mensaje: aceptar ? "Entrega confirmada. Ya suma a tu caja." : "Entrega rechazada. Se avisó al flujo mayor." };
+  return { ok: true, mensaje: aceptar ? "Entrega confirmada. Ya suma a su caja." : "Entrega rechazada. Se avisó al flujo mayor." };
 }

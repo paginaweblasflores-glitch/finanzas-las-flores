@@ -1,8 +1,9 @@
+import { cookies } from "next/headers";
 import { Suspense } from "react";
 import { LoaderCircle } from "lucide-react";
 import { MarcoApp, type Notificacion } from "@/components/marco-app";
-import { negocioElegido, obtenerSesion, puede } from "@/lib/sesion";
-import { leerAccesos, leerCatalogos, leerEntregasPendientes, leerNotificacionesVistas } from "@/lib/cache";
+import { INICIO, obtenerSesion } from "@/lib/sesion";
+import { leerAccesos, leerCambios, leerCatalogos, leerEntregasPendientes, leerNotificacionesVistas } from "@/lib/cache";
 import { fechaHora, soles } from "@/lib/utils";
 
 export default function LayoutApp({ children }: LayoutProps<"/">) {
@@ -15,11 +16,12 @@ export default function LayoutApp({ children }: LayoutProps<"/">) {
 
 async function Marco({ children }: { children: React.ReactNode }) {
   const perfil = await obtenerSesion();
-  const [catalogos, negocio, pendientes, accesos, vistas] = await Promise.all([
+  const menuOculto = (await cookies()).get("menu_oculto")?.value === "1";
+  const [catalogos, pendientes, accesos, cambios, vistas] = await Promise.all([
     leerCatalogos(),
-    negocioElegido(),
     leerEntregasPendientes(),
     perfil.rol === "gerente" ? leerAccesos(30) : Promise.resolve([]),
+    perfil.rol === "gerente" ? leerCambios(30) : Promise.resolve([]),
     leerNotificacionesVistas(),
   ]);
   const yaVista = new Set(vistas);
@@ -37,7 +39,19 @@ async function Marco({ children }: { children: React.ReactNode }) {
       titulo: perfil.rol === "flujo_menor" ? "Dinero por confirmar" : "Entrega sin confirmar",
       texto: `${soles(e.importe)} para ${nombreCuenta(e.cuenta_destino_id)}`,
       fecha: e.fecha,
-      href: perfil.rol === "gerente" ? "/caja-bancos" : puede(perfil.rol, "flujo-menor") ? "/flujo-menor" : "/flujo-mayor",
+      href: perfil.rol === "gerente" ? "/caja-bancos" : INICIO[perfil.rol],
+    });
+  }
+  // Cada corrección o anulación llega a gerencia, con lo que había antes
+  for (const c of cambios) {
+    if (yaVista.has(`cambio-${c.id}`)) continue;
+    notificaciones.push({
+      id: `cambio-${c.id}`,
+      tono: c.accion === "anulacion" ? "peligro" : "aviso",
+      titulo: c.accion === "anulacion" ? "Fila anulada" : "Fila corregida",
+      texto: `${nombrePerfil(c.usuario_id)} · ${soles(c.antes.importe)}${c.accion === "correccion" && c.despues.importe !== c.antes.importe ? ` → ${soles(c.despues.importe)}` : ""} · ${fechaHora(c.fecha)}`,
+      fecha: c.fecha.slice(0, 10),
+      href: "/historial",
     });
   }
   for (const a of accesos.filter((x) => !x.visto && x.usuario_id !== perfil.id)) {
@@ -53,9 +67,8 @@ async function Marco({ children }: { children: React.ReactNode }) {
 
   return (
     <MarcoApp
+      menuOculto={menuOculto}
       perfil={perfil}
-      negocios={catalogos.negocios.filter((n) => n.activo)}
-      negocioElegido={negocio}
       notificaciones={notificaciones}
     >
       {/* Primera carga (al iniciar sesión o recargar): barra arriba mientras llega la pantalla.

@@ -2,8 +2,6 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
-export { COLOR_EGRESO, COLOR_INGRESO, SERIES } from "./paleta";
-
 /** Ancho del contenedor para dibujar el SVG a su tamaño real. */
 export function useAncho<T extends HTMLElement>() {
   const ref = useRef<T>(null);
@@ -19,7 +17,7 @@ export function useAncho<T extends HTMLElement>() {
 
 /** Escala "bonita" para el eje Y. */
 export function escalaY(maximo: number, minimo = 0, marcas = 4) {
-  const rango = Math.max(maximo - Math.min(minimo, 0), 1);
+  const rango = Math.max(maximo - Math.min(minimo, 0), 0) || 1;
   const paso0 = rango / marcas;
   const mag = 10 ** Math.floor(Math.log10(paso0));
   const norm = paso0 / mag;
@@ -27,7 +25,7 @@ export function escalaY(maximo: number, minimo = 0, marcas = 4) {
   const min = Math.min(0, Math.floor(minimo / paso) * paso);
   const max = Math.max(paso, Math.ceil(maximo / paso) * paso);
   const valores: number[] = [];
-  for (let v = min; v <= max + paso / 2; v += paso) valores.push(Math.round(v * 100) / 100);
+  for (let v = min; v <= max + paso / 2; v += paso) valores.push(Math.round(v * 10000) / 10000);
   return { min, max, valores };
 }
 

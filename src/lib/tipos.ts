@@ -29,8 +29,12 @@ export interface Negocio {
 export interface Cuenta {
   id: number;
   nombre: string;
-  tipo: "efectivo" | "banco" | "caja_menor";
+  tipo: "efectivo" | "banco" | "caja_menor" | "por_cobrar";
   flujo: Flujo;
+  /** Código fijo con el que las hojas ubican sus columnas (database/11). */
+  codigo?: string | null;
+  /** En «Culqi por depositar»: el banco al que llega el abono. */
+  banco_id?: number | null;
   moneda: "PEN" | "USD";
   negocio_id: number | null;
   responsable_id: string | null;

@@ -1,12 +1,9 @@
 import { cache } from "react";
 import { io } from "next/cache";
-import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { leerPerfil } from "@/lib/cache";
 import { crearClienteServidor } from "@/lib/supabase/server";
 import type { Perfil, Rol } from "@/lib/tipos";
-
-export const COOKIE_NEGOCIO = "lf_negocio";
 
 /** Usuario con sesión y su perfil. Si no hay sesión, envía al login. */
 export const obtenerSesion = cache(async (): Promise<Perfil> => {
@@ -23,35 +20,25 @@ export const obtenerSesion = cache(async (): Promise<Perfil> => {
   return perfil;
 });
 
-/** Negocio que gerencia ve al entrar, mientras no elija otro en el selector. */
-const NEGOCIO_INICIAL_GERENCIA = "las-flores";
-
-/** Código del negocio elegido en el selector (null = todos). */
-export async function negocioElegido(): Promise<string | null> {
-  const valor = (await cookies()).get(COOKIE_NEGOCIO)?.value;
-  if (!valor) return (await obtenerSesion()).rol === "gerente" ? NEGOCIO_INICIAL_GERENCIA : null;
-  return valor !== "todos" ? valor : null;
-}
-
 // ---------------------------------------------------------------------
 // Permisos por módulo (la seguridad real está en la base con RLS)
 // ---------------------------------------------------------------------
 export type Modulo =
-  | "panel" | "flujo-mayor" | "flujo-menor" | "caja-bancos" | "resumen" | "estado-resultados"
-  | "indicadores" | "configuracion" | "seguridad" | "perfil";
+  | "flujo-mayor" | "flujo-menor" | "bancos" | "resumen" | "perfil"
+  | "indicadores" | "estado-resultados" | "ratios" | "pronostico" | "caja-bancos" | "historial" | "seguridad" | "configuracion";
 
 const PERMISOS: Record<Rol, Modulo[]> = {
   // Gerencia no usa los módulos de trabajo de las contadoras: ve todo consolidado en los suyos
-  gerente: ["indicadores", "estado-resultados", "caja-bancos", "seguridad", "configuracion", "perfil"],
-  flujo_mayor: ["panel", "flujo-mayor", "resumen", "perfil"],
-  flujo_menor: ["panel", "flujo-menor", "resumen", "perfil"],
+  gerente: ["indicadores", "estado-resultados", "ratios", "pronostico", "caja-bancos", "historial", "seguridad", "configuracion", "perfil"],
+  flujo_mayor: ["flujo-mayor", "bancos", "resumen", "perfil"],
+  flujo_menor: ["flujo-menor", "resumen", "perfil"],
 };
 
 /** Primera pantalla de cada rol: lo más importante para su trabajo. */
 export const INICIO: Record<Rol, string> = {
   gerente: "/indicadores",
-  flujo_mayor: "/panel",
-  flujo_menor: "/panel",
+  flujo_mayor: "/flujo-mayor",
+  flujo_menor: "/flujo-menor",
 };
 
 /** Gerencia solo supervisa: ve todo, pero no registra, edita, anula ni confirma movimientos. */
@@ -72,6 +59,6 @@ export async function exigirModulo(modulo: Modulo): Promise<Perfil> {
 
 export const NOMBRE_ROL: Record<Rol, string> = {
   gerente: "Gerencia general",
-  flujo_mayor: "Flujo mayor",
-  flujo_menor: "Flujo menor",
+  flujo_mayor: "Gerencia financiera",
+  flujo_menor: "Contabilidad",
 };

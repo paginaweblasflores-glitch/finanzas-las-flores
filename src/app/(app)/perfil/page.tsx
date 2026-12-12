@@ -1,17 +1,19 @@
 import type { Metadata } from "next";
-import { History, Laptop, ShieldCheck, Smartphone, UserRound } from "lucide-react";
+import { History, KeyRound, Laptop, ShieldCheck, Smartphone, UserRound } from "lucide-react";
 import { EncabezadoPagina, Tarjeta, TituloTarjeta } from "@/components/ui";
-import { leerAccesos } from "@/lib/cache";
+import { leerAccesos, leerEstadoClave } from "@/lib/cache";
 import { exigirModulo, NOMBRE_ROL } from "@/lib/sesion";
 import { cx, fechaHora, iniciales } from "@/lib/utils";
 import { FormularioClave } from "./formulario-clave";
+import { FormularioCorreccion } from "./formulario-correccion";
 
 export const metadata: Metadata = { title: "Mi perfil" };
 
 export default async function PaginaPerfil() {
   const perfil = await exigirModulo("perfil");
   // Gerencia lee los ingresos de todos: aquí solo se muestran los propios
-  const accesos = (await leerAccesos(40)).filter((a) => a.usuario_id === perfil.id).slice(0, 6);
+  const [todos, clave] = await Promise.all([leerAccesos(40), leerEstadoClave()]);
+  const accesos = todos.filter((a) => a.usuario_id === perfil.id).slice(0, 6);
 
   const datos = [
     { t: "Nombre", v: perfil.nombre },
@@ -21,7 +23,7 @@ export default async function PaginaPerfil() {
 
   return (
     <div className="mx-auto max-w-5xl">
-      <EncabezadoPagina titulo="Mi perfil" descripcion="Sus datos y la contraseña con la que entra al sistema." />
+      <EncabezadoPagina titulo="Mi perfil" descripcion="Sus datos, la contraseña con la que entra y la clave con la que autoriza correcciones." />
 
       <div className="grid gap-5 lg:grid-cols-5">
         <div className="space-y-5 lg:col-span-2">
@@ -71,7 +73,16 @@ export default async function PaginaPerfil() {
           </Tarjeta>
         </div>
 
-        <Tarjeta className="lg:col-span-3">
+        <div className="space-y-5 lg:col-span-3">
+        <Tarjeta>
+          <TituloTarjeta
+            titulo="Clave de corrección"
+            descripcion={perfil.rol === "gerente" ? "Se pide para cambiar la configuración." : "Se pide cada vez que corrige o anula una fila ya registrada. Gerencia recibe un aviso de cada cambio."}
+            icono={KeyRound}
+          />
+          <FormularioCorreccion inicial={clave?.por_defecto ?? false} />
+        </Tarjeta>
+        <Tarjeta>
           <TituloTarjeta
             titulo="Cambiar contraseña"
             descripcion="Viaja cifrada y se guarda protegida: nadie, ni gerencia ni el sistema, puede ver su contraseña."
@@ -79,6 +90,7 @@ export default async function PaginaPerfil() {
           />
           <FormularioClave />
         </Tarjeta>
+        </div>
       </div>
     </div>
   );

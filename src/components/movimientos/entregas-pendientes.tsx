@@ -54,7 +54,7 @@ export function EntregasPendientes({ entregas, puedeConfirmar }: { entregas: Ent
       <ul className="divide-y divide-acento/25 border-t border-acento/25 bg-superficie/70">
         {entregas.map((e) => (
           <li key={e.id} className="flex flex-wrap items-center gap-3 px-5 py-3">
-            <div className="min-w-0 flex-1">
+            <div className="min-w-[200px] flex-1">
               <p className="cifra text-lg font-semibold text-tinta">{soles(e.importe)}</p>
               <p className="text-xs text-tinta-3">
                 {fechaCorta(e.fecha)} · desde {e.origen}

@@ -2,31 +2,9 @@
 
 import { useState, useTransition } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { LoaderCircle, Plus, Search, X } from "lucide-react";
-import { claseBoton } from "@/components/ui";
-import type { TipoMovimiento } from "@/lib/tipos";
+import { LoaderCircle, Search, X } from "lucide-react";
 import { cx } from "@/lib/utils";
-import { FormularioMovimiento, type ContextoFormulario } from "./formulario-movimiento";
 import { Desplegable } from "@/components/desplegable";
-
-export function BotonNuevoMovimiento({
-  ctx, texto = "Nuevo movimiento", tipo, className, children,
-}: { ctx: ContextoFormulario; texto?: string; tipo?: TipoMovimiento; className?: string; children?: React.ReactNode }) {
-  const [abierto, setAbierto] = useState(false);
-  return (
-    <>
-      <button onClick={() => setAbierto(true)} className={className ?? claseBoton("primario")}>
-        {children ?? (
-          <>
-            <Plus className="size-4" aria-hidden />
-            {texto}
-          </>
-        )}
-      </button>
-      {abierto && <FormularioMovimiento ctx={ctx} tipoInicial={tipo} onCerrar={() => setAbierto(false)} />}
-    </>
-  );
-}
 
 interface Opcion {
   valor: string;

@@ -1,21 +1,10 @@
 "use server";
 
-import { cookies } from "next/headers";
 import { updateTag } from "next/cache";
 import { z } from "zod";
-import { COOKIE_NEGOCIO, obtenerSesion } from "@/lib/sesion";
+import { obtenerSesion } from "@/lib/sesion";
 import { ETIQUETAS } from "@/lib/cache";
 import { crearClienteServidor } from "@/lib/supabase/server";
-
-/** Guarda el negocio elegido en el selector de la barra lateral. */
-export async function elegirNegocio(codigo: string) {
-  await obtenerSesion();
-  const valor = z.string().regex(/^[a-z0-9-]{1,40}$/).safeParse(codigo);
-  (await cookies()).set(COOKIE_NEGOCIO, valor.success ? valor.data : "todos", {
-    path: "/", sameSite: "lax", httpOnly: true, maxAge: 60 * 60 * 24 * 180,
-  });
-  updateTag(ETIQUETAS.movimientos);
-}
 
 /**
  * Notificaciones abiertas (clic) o «marcar todo como leído»: dejan de aparecer.

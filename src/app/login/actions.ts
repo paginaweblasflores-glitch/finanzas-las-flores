@@ -1,11 +1,10 @@
 "use server";
 
 import { updateTag } from "next/cache";
-import { cookies, headers } from "next/headers";
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { crearClienteServidor } from "@/lib/supabase/server";
-import { COOKIE_NEGOCIO } from "@/lib/sesion";
 import { describirDispositivo } from "@/lib/dispositivo";
 import { ETIQUETAS } from "@/lib/cache";
 
@@ -49,7 +48,5 @@ export async function cerrarSesion() {
   const supabase = await crearClienteServidor();
   // Solo este navegador: "global" (el valor por defecto) cerraría la sesión del usuario en todos sus equipos
   await supabase.auth.signOut({ scope: "local" });
-  // El negocio elegido es de quien cerró sesión: el siguiente entra con el suyo (gerencia, Las Flores)
-  (await cookies()).delete(COOKIE_NEGOCIO);
   redirect("/login");
 }

@@ -2,9 +2,10 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { CalendarCheck, Landmark, ListTree, Target, Users } from "lucide-react";
 import { EncabezadoPagina, Insignia, Tarjeta } from "@/components/ui";
-import { leerCatalogos, leerCierres, leerSaldos } from "@/lib/cache";
+import { leerCatalogos, leerCierres, leerEstadoClave, leerSaldos } from "@/lib/cache";
 import { exigirModulo, NOMBRE_ROL } from "@/lib/sesion";
 import { cx, hoyLima, iniciales, moverPeriodo, periodoDe } from "@/lib/utils";
+import { Candado } from "./candado";
 import { PanelCierres, PanelConceptos, PanelCuentas, PanelMetas } from "./paneles";
 
 export const metadata: Metadata = { title: "Configuración" };
@@ -27,7 +28,7 @@ async function Contenido({ searchParams }: { searchParams: PageProps<"/configura
   await exigirModulo("configuracion");
   const sp = (await searchParams) as Record<string, string | undefined>;
   const pestana = PESTANAS.find((p) => p.id === sp.pestana)?.id ?? "conceptos";
-  const [cat, saldos, cierres] = await Promise.all([leerCatalogos(), leerSaldos(), leerCierres()]);
+  const [cat, saldos, cierres, clave] = await Promise.all([leerCatalogos(), leerSaldos(), leerCierres(), leerEstadoClave()]);
   const actual = periodoDe(hoyLima());
 
   return (
@@ -50,10 +51,11 @@ async function Contenido({ searchParams }: { searchParams: PageProps<"/configura
         ))}
       </nav>
 
+      <Candado abiertaHasta={clave?.configuracion_hasta ?? null}>
       <Tarjeta className="overflow-hidden">
         {pestana === "conceptos" && <PanelConceptos categorias={cat.categorias} lineas={cat.lineas} />}
         {pestana === "cuentas" && (
-          <PanelCuentas cuentas={cat.cuentas} negocios={cat.negocios} perfiles={cat.perfiles} saldos={Object.fromEntries(saldos.map((s) => [s.cuenta_id, s.saldo]))} />
+          <PanelCuentas cuentas={cat.cuentas.filter((c) => c.tipo !== "por_cobrar")} negocios={cat.negocios} perfiles={cat.perfiles} saldos={Object.fromEntries(saldos.map((s) => [s.cuenta_id, s.saldo]))} />
         )}
         {pestana === "metas" && <PanelMetas parametros={cat.listaParametros} />}
         {pestana === "cierres" && (
@@ -82,6 +84,7 @@ async function Contenido({ searchParams }: { searchParams: PageProps<"/configura
           </div>
         )}
       </Tarjeta>
+      </Candado>
     </div>
   );
 }

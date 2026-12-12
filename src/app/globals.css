@@ -111,8 +111,11 @@ textarea:hover:not(:focus, :disabled) {
 /* Barra de desplazamiento discreta */
 /* Contenedor con scroll de las tablas: relativo para que los textos sr-only (absolutos) queden dentro
    y no alarguen toda la página hacia la derecha */
-.desplazable {
-  position: relative;
+/* En la capa base: un «fixed» o «absolute» de Tailwind en la misma etiqueta debe ganar */
+@layer base {
+  .desplazable {
+    position: relative;
+  }
 }
 .desplazable::-webkit-scrollbar {
   width: 8px;

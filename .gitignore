@@ -52,3 +52,4 @@ AGENTS.md
 .DS_Store
 Thumbs.db
 *.pem
+database/12_datos_prueba_excel.sql

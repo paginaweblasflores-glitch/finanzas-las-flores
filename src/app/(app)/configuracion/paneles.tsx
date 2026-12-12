@@ -165,12 +165,12 @@ function DetallesCategoria({ categoria, lineas }: { categoria: Categoria; lineas
 /* ================================================================== */
 /* Cuentas                                                             */
 /* ================================================================== */
-type BorradorCuenta = Omit<Cuenta, "id" | "flujo" | "orden"> & { id: number | null };
+type BorradorCuenta = Omit<Cuenta, "id" | "flujo" | "orden" | "tipo" | "codigo" | "banco_id"> & { id: number | null; tipo: "efectivo" | "banco" | "caja_menor" };
 
 export function PanelCuentas({ cuentas, negocios, perfiles, saldos }: { cuentas: Cuenta[]; negocios: Negocio[]; perfiles: Perfil[]; saldos: Record<number, number> }) {
   const [editando, setEditando] = useState<BorradorCuenta | null>(null);
   const { pendiente, ejecutar } = useAccion();
-  const tipos = { efectivo: "Efectivo", banco: "Banco", caja_menor: "Caja menor" };
+  const tipos: Partial<Record<Cuenta["tipo"], string>> = { efectivo: "Efectivo", banco: "Banco", caja_menor: "Caja menor" };
 
   const nueva: BorradorCuenta = { id: null, nombre: "", tipo: "banco", moneda: "PEN", negocio_id: negocios[0]?.id ?? null, responsable_id: null, saldo_inicial: 0, activo: true };
 
@@ -200,7 +200,7 @@ export function PanelCuentas({ cuentas, negocios, perfiles, saldos }: { cuentas:
                 <td className="cifra px-3 py-3 text-right">{soles(c.saldo_inicial, c.moneda)}</td>
                 <td className="cifra px-3 py-3 text-right font-semibold">{soles(saldos[c.id] ?? 0, c.moneda)}</td>
                 <td className="px-3 py-3">
-                  <button onClick={() => setEditando({ ...c })} aria-label={`Editar ${c.nombre}`} className="grid size-8 place-items-center rounded-lg text-tinta-3 hover:bg-fondo hover:text-tinta">
+                  <button onClick={() => setEditando({ id: c.id, nombre: c.nombre, tipo: c.tipo as BorradorCuenta["tipo"], moneda: c.moneda, negocio_id: c.negocio_id, responsable_id: c.responsable_id, saldo_inicial: c.saldo_inicial, activo: c.activo })} aria-label={`Editar ${c.nombre}`} className="grid size-8 place-items-center rounded-lg text-tinta-3 hover:bg-fondo hover:text-tinta">
                     <Pencil className="size-4" />
                   </button>
                 </td>
@@ -221,7 +221,7 @@ export function PanelCuentas({ cuentas, negocios, perfiles, saldos }: { cuentas:
                 <input value={editando.nombre} onChange={(e) => setEditando({ ...editando, nombre: e.target.value })} className={cx(campo, "mt-1")} />
               </label>
               <label className="text-sm font-medium">Tipo
-                <Desplegable valor={editando.tipo} alCambiar={(v) => setEditando({ ...editando, tipo: v as Cuenta["tipo"] })} className={cx(campo, "mt-1")}
+                <Desplegable valor={editando.tipo} alCambiar={(v) => setEditando({ ...editando, tipo: v as BorradorCuenta["tipo"] })} className={cx(campo, "mt-1")}
                   aria-label="Tipo" opciones={Object.entries(tipos).map(([v, t]) => ({ valor: v, texto: t }))} />
               </label>
               <label className="text-sm font-medium">Moneda

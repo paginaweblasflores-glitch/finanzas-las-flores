@@ -9,7 +9,21 @@ import type { ResultadoAccion } from "@/lib/tipos";
 
 async function soloGerencia(): Promise<ResultadoAccion | null> {
   const perfil = await obtenerSesion();
-  return perfil.rol === "gerente" ? null : { ok: false, error: "Solo gerencia puede cambiar la configuración." };
+  if (perfil.rol !== "gerente") return { ok: false, error: "Solo gerencia puede cambiar la configuración." };
+  // Con la configuración cerrada la base ignora el cambio sin dar error: se comprueba antes
+  const { data } = await (await crearClienteServidor()).rpc("seg_configuracion_abierta");
+  return data === true ? null : { ok: false, error: "La configuración se volvió a cerrar. Escriba su clave de corrección para continuar." };
+}
+
+/** Abre la configuración por 15 minutos con la clave de corrección de gerencia. */
+export async function abrirConfiguracion(clave: string): Promise<ResultadoAccion> {
+  await obtenerSesion();
+  const c = z.string().regex(/^\d{4,8}$/).safeParse(clave);
+  if (!c.success) return { ok: false, error: "La clave tiene de 4 a 8 números." };
+  const { data, error } = await (await crearClienteServidor()).rpc("seg_abrir_configuracion", { p_clave: c.data });
+  if (error) return { ok: false, error: "No se pudo abrir la configuración. Inténtelo de nuevo." };
+  const r = data as { ok?: boolean; error?: string };
+  return r.ok ? { ok: true } : { ok: false, error: r.error ?? "Clave incorrecta." };
 }
 
 function refrescar() {
@@ -127,8 +141,9 @@ const esquemaCierre = z.object({
 });
 
 export async function alternarCierre(datos: z.input<typeof esquemaCierre>): Promise<ResultadoAccion> {
+  const no = await soloGerencia();
+  if (no) return no;
   const perfil = await obtenerSesion();
-  if (perfil.rol !== "gerente") return { ok: false, error: "Solo gerencia puede cerrar meses." };
   const d = esquemaCierre.safeParse(datos);
   if (!d.success) return { ok: false, error: "Datos no válidos." };
   const sb = await crearClienteServidor();
