@@ -38,6 +38,7 @@ const GRUPOS: { titulo: string; items: ItemMenu[] }[] = [
     items: [
       { href: "/indicadores", etiqueta: "Informe ejecutivo", icono: Gauge, roles: ["gerente"] },
       { href: "/estado-resultados", etiqueta: "Estado de resultados", icono: FileSpreadsheet, roles: ["gerente"] },
+      { href: "/resumen", etiqueta: "Tabla dinámica", icono: Table2, roles: ["gerente"] },
       { href: "/ratios", etiqueta: "Ratios financieros", icono: Percent, roles: ["gerente"] },
       { href: "/pronostico", etiqueta: "Pronóstico y demanda", icono: TrendingUp, roles: ["gerente"] },
       { href: "/caja-bancos", etiqueta: "Tesorería", icono: Landmark, roles: ["gerente"] },

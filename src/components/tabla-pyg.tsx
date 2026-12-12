@@ -1,7 +1,7 @@
 "use client";
 
 import { Fragment, useState } from "react";
-import { ChevronRight, Eye, EyeOff } from "lucide-react";
+import { ChevronRight, FoldVertical, UnfoldVertical } from "lucide-react";
 import type { LineaPyg } from "@/lib/tipos";
 import { cx, MESES_CORTOS, monto, porcentaje } from "@/lib/utils";
 
@@ -18,135 +18,150 @@ export interface DatosTablaPyg {
   detalle: Record<string, { mes: number; flujo: string; categoria: string; subcategoria: string; importe: number }[]>;
 }
 
-const SECCIONES: { grupo: LineaPyg["grupo"]; titulo: string; subtotal: keyof DatosTablaPyg["subtotales"]; nombreSubtotal: string }[] = [
-  { grupo: "ingresos", titulo: "Ingresos", subtotal: "ingresos", nombreSubtotal: "Ingresos totales" },
-  { grupo: "costo_ventas", titulo: "Costo de ventas", subtotal: "utilidadBruta", nombreSubtotal: "Utilidad bruta" },
-  { grupo: "gasto_operativo", titulo: "Gastos operativos", subtotal: "utilidadOperativa", nombreSubtotal: "Utilidad operativa" },
-  { grupo: "no_operativo", titulo: "Gastos no operativos", subtotal: "antesImpuesto", nombreSubtotal: "Utilidad antes de impuesto" },
-  { grupo: "impuesto", titulo: "Impuestos", subtotal: "utilidadNeta", nombreSubtotal: "Utilidad neta" },
+/** Las cinco cifras que se leen primero. `resta`: lo que se descuenta para llegar a cada utilidad. */
+const SECCIONES: { grupo: LineaPyg["grupo"]; subtotal: keyof DatosTablaPyg["subtotales"]; nombre: string; resta?: string }[] = [
+  { grupo: "ingresos", subtotal: "ingresos", nombre: "Ingresos totales" },
+  { grupo: "costo_ventas", subtotal: "utilidadBruta", nombre: "Utilidad bruta", resta: "Costo de ventas" },
+  { grupo: "gasto_operativo", subtotal: "utilidadOperativa", nombre: "Utilidad operativa", resta: "Gastos operativos" },
+  { grupo: "no_operativo", subtotal: "antesImpuesto", nombre: "Utilidad antes de impuesto", resta: "Gastos no operativos" },
+  { grupo: "impuesto", subtotal: "utilidadNeta", nombre: "Utilidad neta", resta: "Impuestos" },
 ];
 
 const suma = (a: number[]) => a.reduce((s, v) => s + v, 0);
+const entero = new Intl.NumberFormat("es-PE", { maximumFractionDigits: 0 });
 
-
+/** Soles enteros: en esta pantalla importan las cifras grandes. El importe exacto sale al pasar el mouse. */
 function Cifra({ v, fuerte }: { v: number; fuerte?: boolean }) {
-  if (Math.abs(v) < 0.005) return <span className="text-tinta-3/60">—</span>;
-  return <span className={cx("cifra", v < 0 ? (fuerte ? "text-peligro" : "text-tinta-2") : fuerte ? "text-tinta" : "text-tinta")}>{v < 0 ? "−" : ""}{monto(Math.abs(v))}</span>;
+  if (Math.abs(v) < 0.5) return <span className="text-tinta-3/60">—</span>;
+  return <span title={`S/ ${v < 0 ? "−" : ""}${monto(Math.abs(v))}`} className={cx("cifra", v < 0 && fuerte && "text-peligro")}>{v < 0 ? "−" : ""}{entero.format(Math.abs(v))}</span>;
 }
 
-/** `meses`: columnas a mostrar (1 a 12); por defecto el año completo. */
+/**
+ * Estado de resultados en tres niveles: solo los cinco totales a la vista; al hacer clic en uno se abren sus líneas,
+ * y en cada línea, los conceptos de donde sale. `meses`: columnas a mostrar (1 a 12).
+ */
 export function TablaPyg({ datos, meses = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] }: { datos: DatosTablaPyg; meses?: number[] }) {
   const dentro = new Set(meses);
   const col = (arr: number[]) => meses.map((m) => arr[m - 1] ?? 0);
-  const [abiertas, setAbiertas] = useState<Set<string>>(new Set());
-  const [verCeros, setVerCeros] = useState(false);
-  const totalIngresos = suma(col(datos.subtotales.ingresos));
+  const [abiertas, setAbiertas] = useState<Set<string>>(() => new Set());
+  const ingresos = col(datos.subtotales.ingresos);
+  const totalIngresos = suma(ingresos);
 
-  const alternar = (codigo: string) =>
+  const alternar = (clave: string) =>
     setAbiertas((s) => {
       const n = new Set(s);
-      if (n.has(codigo)) n.delete(codigo);
-      else n.add(codigo);
+      if (n.has(clave)) n.delete(clave);
+      else n.add(clave);
       return n;
     });
+  const todos = SECCIONES.map((s) => s.grupo as string);
+  const algunaAbierta = todos.some((g) => abiertas.has(g));
 
-  const celda = "px-3 py-2.5 text-right whitespace-nowrap";
-  const primera = "sticky left-0 z-[1] px-5 py-2.5 text-left";
+  const celda = "px-1.5 text-right whitespace-nowrap";
+  const primera = "sticky left-0 z-[1] text-left";
+  const pct = (v: number, base: number) => (base ? `${v < 0 ? "−" : ""}${porcentaje(Math.abs(v) / base)}` : "—");
 
   return (
     <div>
-      <div className="flex items-center justify-between gap-3 border-b border-borde px-5 py-2.5 text-sm">
-        <p className="text-tinta-3">Haz clic en una línea para ver de qué conceptos sale cada monto.</p>
-        <button onClick={() => setVerCeros((v) => !v)} className="flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 font-medium text-tinta-2 hover:bg-fondo">
-          {verCeros ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
-          {verCeros ? "Ocultar líneas en cero" : "Mostrar líneas en cero"}
-        </button>
-      </div>
       <div className="desplazable overflow-x-auto">
-        <table className={cx("w-full text-[13px]", meses.length > 6 ? "min-w-[1200px]" : "min-w-[640px]")}>
+        <table className={cx("w-full text-[13px]", meses.length > 6 ? "min-w-[1040px]" : "min-w-[560px]")}>
           <thead>
-            <tr className="border-b border-borde-cabecera bg-cabecera text-xs font-semibold uppercase tracking-wide text-tinta-2">
-              <th className={cx(primera, "bg-cabecera min-w-[240px]")}>Concepto</th>
-              {meses.map((m) => <th key={m} className="px-3 py-3 text-right">{MESES_CORTOS[m - 1]}</th>)}
-              <th className="bg-primario-suave/60 px-3 py-3 text-right text-tinta-2">Total</th>
-              <th className="px-3 py-3 text-right">% ingr.</th>
+            <tr className="border-b border-borde-cabecera bg-cabecera text-xs font-semibold text-tinta-2">
+              <th className={cx(primera, "min-w-[200px] bg-cabecera px-4 py-3")}>En soles</th>
+              {meses.map((m) => <th key={m} className="px-1.5 py-3 text-right">{MESES_CORTOS[m - 1]}</th>)}
+              <th className="px-1.5 py-3 text-right">Total</th>
+              <th className="whitespace-nowrap py-3 pl-2 pr-4 text-right">% ingr.</th>
             </tr>
           </thead>
           <tbody>
             {SECCIONES.map((sec) => {
-              const lineas = datos.lineas.filter((l) => l.grupo === sec.grupo);
+              const abierta = abiertas.has(sec.grupo);
               const sub = col(datos.subtotales[sec.subtotal]);
-              const esUtilidad = sec.subtotal !== "ingresos";
+              const t = suma(sub);
+              const lineas = datos.lineas.filter((l) => l.grupo === sec.grupo && col(datos.matriz[l.codigo] ?? []).some((v) => Math.abs(v) >= 0.005));
+              const grupo = meses.map((_, i) => lineas.reduce((s, l) => s + col(datos.matriz[l.codigo])[i], 0));
+              const neta = sec.subtotal === "utilidadNeta";
+              const fondo = neta ? "bg-[#eef3fd]" : "bg-superficie";
               return (
                 <Fragment key={sec.grupo}>
-                  <tr>
-                    <td colSpan={meses.length + 4} className="sticky left-0 bg-superficie px-5 pb-1 pt-4 text-[11px] font-semibold uppercase tracking-wider text-tinta-3">
-                      {sec.titulo}
-                    </td>
+                  <tr onClick={() => alternar(sec.grupo)} className={cx("group cursor-pointer border-b border-borde", fondo)}>
+                    <th scope="row" className={cx(primera, fondo, "px-4 py-3 align-top group-hover:bg-superficie-2")}>
+                      <button type="button" aria-expanded={abierta} onClick={(e) => { e.stopPropagation(); alternar(sec.grupo); }} className="flex items-center gap-1.5 text-left text-sm font-semibold text-tinta">
+                        <ChevronRight className={cx("size-4 shrink-0 text-tinta-3/70 transition-transform group-hover:text-tinta-2", abierta && "rotate-90")} aria-hidden />
+                        {sec.nombre}
+                      </button>
+                      {sec.resta && <span className="block pl-[22px] text-xs font-normal text-tinta-3">% de los ingresos</span>}
+                    </th>
+                    {sub.map((v, i) => (
+                      <td key={i} className={cx(celda, "py-3 align-top font-semibold group-hover:bg-superficie-2")}>
+                        <Cifra v={v} fuerte />
+                        {sec.resta && <span className="cifra block text-xs font-normal text-tinta-3">{Math.abs(v) < 0.5 ? "" : pct(v, ingresos[i])}</span>}
+                      </td>
+                    ))}
+                    <td className={cx(celda, "py-3 align-top text-sm font-bold group-hover:bg-superficie-2")}><Cifra v={t} fuerte /></td>
+                    <td className="cifra pl-2 pr-4 py-3 text-right align-top font-semibold text-tinta-2 group-hover:bg-superficie-2">{pct(t, totalIngresos)}</td>
                   </tr>
-                  {lineas.map((l) => {
-                    const valores = col(datos.matriz[l.codigo] ?? []);
-                    const t = suma(valores);
-                    if (!verCeros && Math.abs(t) < 0.005) return null;
-                    const detalle = datos.detalle[l.codigo] ?? [];
-                    const abierta = abiertas.has(l.codigo);
-                    const grupos = new Map<string, { flujo: string; meses: number[] }>();
-                    for (const d of detalle) {
+
+                  {abierta && sec.resta && (
+                    <tr className="border-b border-borde/60 bg-superficie-2 font-medium text-tinta-2">
+                      <th scope="row" className={cx(primera, "bg-superficie-2 py-2 pl-[38px] pr-4 font-medium")}>{sec.resta}</th>
+                      {grupo.map((v, i) => <td key={i} className={cx(celda, "py-2")}><Cifra v={v} /></td>)}
+                      <td className={cx(celda, "py-2")}><Cifra v={suma(grupo)} /></td>
+                      <td className="cifra pl-2 pr-4 py-2 text-right text-tinta-3">{pct(suma(grupo), totalIngresos)}</td>
+                    </tr>
+                  )}
+
+                  {abierta && lineas.map((l) => {
+                    const valores = col(datos.matriz[l.codigo]);
+                    const conceptos = new Map<string, { flujo: string; meses: number[] }>();
+                    for (const d of datos.detalle[l.codigo] ?? []) {
                       if (!dentro.has(d.mes)) continue;
                       const k = `${d.categoria} · ${d.subcategoria}`;
-                      const g = grupos.get(k) ?? { flujo: d.flujo, meses: Array(12).fill(0) };
+                      const g = conceptos.get(k) ?? { flujo: d.flujo, meses: Array(12).fill(0) };
                       g.meses[d.mes - 1] += d.importe;
-                      grupos.set(k, g);
+                      conceptos.set(k, g);
                     }
+                    const hay = conceptos.size > 0;
+                    const lineaAbierta = hay && abiertas.has(l.codigo);
                     return (
                       <Fragment key={l.codigo}>
-                        <tr
-                          className={cx("group border-b border-borde/60", detalle.length > 0 && "cursor-pointer hover:bg-superficie-2")}
-                          onClick={() => detalle.length && alternar(l.codigo)}
-                        >
-                          <td className={cx(primera, "bg-superficie group-hover:bg-superficie-2")}>
-                            <span className="flex items-center gap-1.5 text-tinta">
-                              <ChevronRight
-                                className={cx("size-3.5 shrink-0 text-tinta-3 transition", abierta && "rotate-90", !detalle.length && "invisible")}
-                                aria-hidden
-                              />
-                              {l.nombre}
-                            </span>
-                          </td>
-                          {valores.map((v, i) => <td key={i} className={celda}><Cifra v={v} /></td>)}
-                          <td className={cx(celda, "bg-primario-suave/30 font-semibold")}><Cifra v={t} /></td>
-                          <td className={cx(celda, "cifra text-tinta-3")}>{totalIngresos ? porcentaje(Math.abs(t) / totalIngresos) : "—"}</td>
+                        <tr onClick={() => hay && alternar(l.codigo)} className={cx("group border-b border-borde/60 bg-superficie-2 text-tinta-2", hay && "cursor-pointer")}>
+                          <th scope="row" className={cx(primera, "bg-superficie-2 py-2 pl-[38px] pr-4 font-normal", hay && "group-hover:bg-fondo")}>
+                            {hay ? (
+                              <button type="button" aria-expanded={lineaAbierta} onClick={(e) => { e.stopPropagation(); alternar(l.codigo); }} className="flex items-center gap-1.5 text-left">
+                                <ChevronRight className={cx("size-3.5 shrink-0 text-tinta-3/70 transition-transform", lineaAbierta && "rotate-90")} aria-hidden />
+                                {l.nombre}
+                              </button>
+                            ) : <span className="pl-5">{l.nombre}</span>}
+                          </th>
+                          {valores.map((v, i) => <td key={i} className={cx(celda, "py-2", hay && "group-hover:bg-fondo")}><Cifra v={v} /></td>)}
+                          <td className={cx(celda, "py-2 font-medium", hay && "group-hover:bg-fondo")}><Cifra v={suma(valores)} /></td>
+                          <td className={cx("cifra pl-2 pr-4 py-2 text-right text-tinta-3", hay && "group-hover:bg-fondo")}>{pct(suma(valores), totalIngresos)}</td>
                         </tr>
-                        {abierta &&
-                          [...grupos].sort((a, b) => Math.abs(suma(b[1].meses)) - Math.abs(suma(a[1].meses))).map(([nombre, g]) => (
-                            <tr key={nombre} className="border-b border-borde/40 bg-fondo/50 text-[12px]">
-                              <td className={cx(primera, "bg-fondo/95 pl-11 text-tinta-2")}>
-                                {nombre}
-                                <span className="ml-1.5 rounded bg-superficie px-1 py-px text-[10px] text-tinta-3 ring-1 ring-borde">{g.flujo === "mayor" ? "F. mayor" : "F. menor"}</span>
-                              </td>
-                              {col(g.meses).map((v, i) => <td key={i} className={celda}><Cifra v={v} /></td>)}
-                              <td className={cx(celda, "font-medium")}><Cifra v={suma(g.meses)} /></td>
-                              <td className={cx(celda, "cifra text-tinta-3")}>{totalIngresos ? porcentaje(Math.abs(suma(g.meses)) / totalIngresos) : "—"}</td>
-                            </tr>
-                          ))}
+                        {lineaAbierta && [...conceptos].sort((a, b) => Math.abs(suma(b[1].meses)) - Math.abs(suma(a[1].meses))).map(([nombre, g]) => (
+                          <tr key={nombre} className="border-b border-borde/40 bg-fondo text-[12px] text-tinta-2">
+                            <th scope="row" className={cx(primera, "bg-fondo py-1.5 pl-[64px] pr-4 font-normal")}>
+                              {nombre} <span className="whitespace-nowrap text-tinta-3">({g.flujo === "mayor" ? "flujo mayor" : "flujo menor"})</span>
+                            </th>
+                            {col(g.meses).map((v, i) => <td key={i} className={cx(celda, "py-1.5")}><Cifra v={v} /></td>)}
+                            <td className={cx(celda, "py-1.5")}><Cifra v={suma(g.meses)} /></td>
+                            <td className="cifra pl-2 pr-4 py-1.5 text-right text-tinta-3">{pct(suma(g.meses), totalIngresos)}</td>
+                          </tr>
+                        ))}
                       </Fragment>
                     );
                   })}
-                  <tr className={cx("border-b-2", esUtilidad ? "border-primario/20 bg-primario-suave/50" : "border-borde bg-superficie-2")}>
-                    <td className={cx(primera, "font-semibold uppercase tracking-wide text-[12px]", esUtilidad ? "bg-[#eef3fd] text-primario-oscuro" : "bg-superficie-2 text-tinta")}>
-                      {sec.nombreSubtotal}
-                    </td>
-                    {sub.map((v, i) => <td key={i} className={cx(celda, "font-semibold")}><Cifra v={v} fuerte /></td>)}
-                    <td className={cx(celda, "text-[14px] font-bold")}><Cifra v={suma(sub)} fuerte /></td>
-                    <td className={cx(celda, "cifra font-semibold text-tinta-2")}>
-                      {esUtilidad && totalIngresos ? porcentaje(suma(sub) / totalIngresos) : totalIngresos ? "100%" : "—"}
-                    </td>
-                  </tr>
                 </Fragment>
               );
             })}
           </tbody>
         </table>
+      </div>
+      <div className="flex justify-end px-3 py-2">
+        <button type="button" onClick={() => setAbiertas(algunaAbierta ? new Set() : new Set(todos))} className="flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-[13px] font-medium text-tinta-3 hover:bg-fondo hover:text-tinta-2">
+          {algunaAbierta ? <FoldVertical className="size-4" aria-hidden /> : <UnfoldVertical className="size-4" aria-hidden />}
+          {algunaAbierta ? "Ver solo los totales" : "Ver el detalle"}
+        </button>
       </div>
     </div>
   );

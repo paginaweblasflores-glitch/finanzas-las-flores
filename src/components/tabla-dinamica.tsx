@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useMemo, useState, useTransition } from "react";
+import { useMemo, useState, useTransition, type ReactNode } from "react";
 import { ChevronRight, ClipboardCopy, FoldVertical, LoaderCircle, UnfoldVertical } from "lucide-react";
 import { avisar } from "@/components/avisos";
 import { Desplegable } from "@/components/desplegable";
@@ -10,11 +10,15 @@ import type { FilaCubo } from "@/lib/cache";
 import { SIN_DETALLE } from "@/lib/hojas";
 import { cx, MESES, MESES_CORTOS, monto } from "@/lib/utils";
 
-type Dimension = "concepto" | "detalle1" | "detalle2" | "empresa" | "cuenta" | "mes" | "dia";
-type Filtrable = "concepto" | "detalle1" | "empresa";
+type Dimension = "tipo" | "flujo" | "concepto" | "detalle1" | "detalle2" | "empresa" | "cuenta" | "mes" | "dia";
+type Filtrable = "concepto" | "detalle1" | "empresa" | "flujo";
+
+const TIPOS = ["Ingresos", "Egresos", "Entre cuentas propias"];
+const tipoDe = (f: FilaCubo) => (f.traslado ? TIPOS[2] : f.importe < 0 ? TIPOS[1] : TIPOS[0]);
 
 interface Props {
-  flujo: "mayor" | "menor";
+  /** «total»: gerencia, con los dos flujos. */
+  flujo: "mayor" | "menor" | "total";
   filas: FilaCubo[];
   /** Los datos vienen sumados por mes: sin día ni nombre. */
   porMes: boolean;
@@ -22,8 +26,10 @@ interface Props {
   hasta: string;
   hoy: string;
   cajaId: number;
-  cuentas: { id: number; nombre: string; moneda: "PEN" | "USD"; inicio: number }[];
+  cuentas: { id: number; nombre: string; moneda: "PEN" | "USD"; flujo: "mayor" | "menor"; inicio: number }[];
   empresas: Record<number, string>;
+  /** Saldos por cuenta, entre el cierre y la tabla (solo gerencia). */
+  dinero?: ReactNode;
 }
 
 interface Nodo {
@@ -46,31 +52,36 @@ function etiqueta(d: Dimension | "", t: string): string {
 }
 
 /** Tabla dinámica como la de Excel: se eligen filas, columnas, valores y filtros; los grupos se abren y cierran. */
-export function TablaDinamica({ flujo, filas, porMes, desde, hasta, hoy, cajaId, cuentas, empresas }: Props) {
+export function TablaDinamica({ flujo, filas, porMes, desde, hasta, hoy, cajaId, cuentas, empresas, dinero }: Props) {
   const router = useRouter();
   const [cargando, iniciar] = useTransition();
   const menor = flujo === "menor";
+  const total = flujo === "total";
 
   const NOMBRES: Record<Dimension, string> = {
+    tipo: "Ingreso o egreso", flujo: "Flujo",
     concepto: "Concepto", detalle1: menor ? "Detalle" : "Detalle 1", detalle2: menor ? "Responsable" : "Detalle 2",
     empresa: "Empresa", cuenta: "Cuenta", mes: "Mes", dia: "Día",
   };
-  const disponibles: Dimension[] = ["concepto", "detalle1"];
+  const disponibles: Dimension[] = total ? ["tipo", "concepto", "detalle1"] : ["concepto", "detalle1"];
   if (!porMes) disponibles.push("detalle2");
   if (!menor) disponibles.push("empresa", "cuenta");
+  if (total) disponibles.push("flujo");
   disponibles.push("mes");
   if (!porMes) disponibles.push("dia");
-  const filtrables: Filtrable[] = menor ? ["concepto", "detalle1"] : ["empresa", "concepto", "detalle1"];
+  const filtrables: Filtrable[] = menor ? ["concepto", "detalle1"] : total ? ["empresa", "flujo", "concepto", "detalle1"] : ["empresa", "concepto", "detalle1"];
 
   const unMes = desde.slice(0, 7) === hasta.slice(0, 7);
-  const [grupos, setGrupos] = useState<Dimension[]>(["concepto", "detalle1"]);
+  const [grupos, setGrupos] = useState<Dimension[]>(total ? ["tipo", "concepto", "detalle1"] : ["concepto", "detalle1"]);
   const [columna, setColumna] = useState<Dimension | "">(menor ? (unMes ? "" : "mes") : "empresa");
   const [valor, setValor] = useState<"importe" | "cantidad">("importe");
-  const [orden, setOrden] = useState<"az" | "monto">("az");
+  const [orden, setOrden] = useState<"az" | "monto">(total ? "monto" : "az");
   // La cuenta de la hoja al empezar; «PEN» y «USD» suman todas las cuentas de esa moneda
-  const [cuenta, setCuenta] = useState<string>(String(cajaId));
+  const [cuenta, setCuenta] = useState<string>(total ? "PEN" : String(cajaId));
   const [filtros, setFiltros] = useState<Partial<Record<Filtrable, Set<string>>>>({});
-  const [cerrados, setCerrados] = useState<Set<string>>(() => new Set());
+  // Gerencia empieza con los conceptos a la vista y el detalle cerrado
+  const [cerrados, setCerrados] = useState<Set<string>>(() => new Set(total ? filas.map((f) => `/${tipoDe(f)}/${f.concepto}`) : []));
+  const [conTraslados, setConTraslados] = useState(false);
 
   const deCuentas = useMemo(
     () => new Set(cuentas.filter((c) => (cuenta === "PEN" || cuenta === "USD" ? c.moneda === cuenta : c.id === Number(cuenta))).map((c) => c.id)),
@@ -78,14 +89,19 @@ export function TablaDinamica({ flujo, filas, porMes, desde, hasta, hoy, cajaId,
   );
   const moneda = cuentas.find((c) => deCuentas.has(c.id))?.moneda === "USD" ? "US$" : "S/";
 
+  const variasCuentas = cuenta === "PEN" || cuenta === "USD";
+  // Viendo todas las cuentas juntas, mover dinero de una a otra no es ingreso ni gasto
+  const sinTraslados = total && variasCuentas && !conTraslados;
+
   // Cada registro con su texto en todas las dimensiones
   const registros = useMemo(() => {
-    const nombre = new Map(cuentas.map((c) => [c.id, c.nombre]));
-    return filas.filter((f) => deCuentas.has(f.cuenta)).map((f) => ({
+    const datos = new Map(cuentas.map((c) => [c.id, c]));
+    return filas.filter((f) => deCuentas.has(f.cuenta) && !(sinTraslados && f.traslado)).map((f) => ({
+      tipo: tipoDe(f), flujo: datos.get(f.cuenta)?.flujo === "menor" ? "Flujo menor" : "Flujo mayor",
       concepto: f.concepto, detalle1: f.detalle1 === SIN_DETALLE ? "(en blanco)" : f.detalle1, detalle2: f.detalle2 || "(en blanco)",
-      empresa: empresas[f.negocio] ?? "", cuenta: nombre.get(f.cuenta) ?? "", mes: f.dia.slice(0, 7), dia: f.dia, importe: f.importe, cantidad: f.cantidad,
+      empresa: empresas[f.negocio] ?? "", cuenta: datos.get(f.cuenta)?.nombre ?? "", mes: f.dia.slice(0, 7), dia: f.dia, importe: f.importe, cantidad: f.cantidad,
     }));
-  }, [filas, cuentas, deCuentas, empresas]);
+  }, [filas, cuentas, deCuentas, empresas, sinTraslados]);
 
   const { raiz, columnas } = useMemo(() => {
     const r = nuevoNodo("", "", -1);
@@ -114,7 +130,7 @@ export function TablaDinamica({ flujo, filas, porMes, desde, hasta, hoy, cajaId,
   // Filas a dibujar, respetando lo que está cerrado
   const plano: Nodo[] = [];
   const bajar = (n: Nodo) => {
-    const hijos = [...n.hijos.values()].sort((a, b) => (orden === "monto" ? Math.abs(b.total) - Math.abs(a.total) : a.texto.localeCompare(b.texto, "es", { numeric: true })));
+    const hijos = [...n.hijos.values()].sort((a, b) => (grupos[a.nivel] === "tipo" ? TIPOS.indexOf(a.texto) - TIPOS.indexOf(b.texto) : orden === "monto" ? Math.abs(b.total) - Math.abs(a.total) : a.texto.localeCompare(b.texto, "es", { numeric: true })));
     for (const h of hijos) {
       plano.push(h);
       if (!cerrados.has(h.clave)) bajar(h);
@@ -158,9 +174,17 @@ export function TablaDinamica({ flujo, filas, porMes, desde, hasta, hoy, cajaId,
   }
 
   const inicio = cuentas.filter((c) => deCuentas.has(c.id)).reduce((s, c) => s + c.inicio, 0);
-  const entra = registros.reduce((s, r) => s + (r.importe > 0 ? r.importe : 0), 0);
-  const sale = registros.reduce((s, r) => s + (r.importe < 0 ? r.importe : 0), 0);
-  const cierre: [string, number][] = [["Saldo anterior", inicio], ["Ingresos", entra], ["Egresos", sale], ["Saldo final", inicio + entra + sale]];
+  const aparte = total && variasCuentas;
+  const suma = (si: (f: FilaCubo) => boolean) => filas.reduce((s, f) => s + (deCuentas.has(f.cuenta) && si(f) ? f.importe : 0), 0);
+  const propio = (f: FilaCubo) => aparte && !!f.traslado;
+  const entra = suma((f) => f.importe > 0 && !propio(f));
+  const sale = suma((f) => f.importe < 0 && !propio(f));
+  const traslados = suma(propio);
+  const cierre: [string, number][] = [
+    ["Saldo anterior", inicio], ["Ingresos", entra], ["Egresos", sale],
+    ...(Math.abs(traslados) >= 0.005 ? [["Traslados por cuadrar", traslados] as [string, number]] : []),
+    ["Saldo final", inicio + entra + sale + traslados],
+  ];
 
   const elegir = "h-9 w-full rounded-lg border border-borde-fuerte bg-white px-2.5 text-sm";
   const rotulo = "mb-1 block text-xs font-semibold text-tinta-2";
@@ -192,14 +216,15 @@ export function TablaDinamica({ flujo, filas, porMes, desde, hasta, hoy, cajaId,
   return (
     <div className="space-y-4">
       {/* Cierre del periodo */}
-      <dl className="grid overflow-hidden rounded-xl border border-borde bg-superficie shadow-tarjeta sm:grid-cols-2 lg:grid-cols-4">
+      <dl className={cx("grid overflow-hidden rounded-xl border border-borde bg-superficie shadow-tarjeta sm:grid-cols-2", cierre.length === 5 ? "lg:grid-cols-5" : "lg:grid-cols-4")}>
         {cierre.map(([t, v], i) => (
-          <div key={t} className={cx("border-b border-r border-borde px-5 py-3", i === 3 && "bg-primario-suave")}>
+          <div key={t} title={t === "Traslados por cuadrar" ? "Dinero que salió de una cuenta propia y aún no figura como recibido en otra, o al revés. Si todo está confirmado es cero." : undefined} className={cx("border-b border-r border-borde px-5 py-3", i === cierre.length - 1 && "bg-primario-suave")}>
             <dt className="text-xs font-semibold text-tinta-2">{t}</dt>
             <dd className={cx("cifra mt-0.5 text-lg font-bold", v < -0.005 ? "text-peligro" : "text-tinta")}>{moneda} {cifra(v) || "0.00"}</dd>
           </div>
         ))}
       </dl>
+      {dinero}
 
       <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_268px]">
         {/* La tabla */}
@@ -305,9 +330,19 @@ export function TablaDinamica({ flujo, filas, porMes, desde, hasta, hoy, cajaId,
                 aria-label="Cuenta"
                 valor={cuenta}
                 alCambiar={setCuenta}
-                opciones={[...cuentas.map((c) => ({ valor: String(c.id), texto: c.nombre })), { valor: "PEN", texto: "Todas, en soles" }, { valor: "USD", texto: "Todas, en dólares" }]}
+                opciones={(() => {
+                  const todas = [{ valor: "PEN", texto: "Todas, en soles" }, { valor: "USD", texto: "Todas, en dólares" }];
+                  const una = cuentas.map((c) => ({ valor: String(c.id), texto: c.nombre }));
+                  return total ? [...todas, ...una] : [...una, ...todas];
+                })()}
                 className={elegir}
               />
+              {total && variasCuentas && (
+                <label className="mt-2 flex cursor-pointer items-center gap-2 text-[13px] text-tinta-2">
+                  <input type="checkbox" checked={conTraslados} onChange={(e) => setConTraslados(e.target.checked)} className="size-4 accent-[var(--color-primario)]" />
+                  Incluir traslados entre cuentas propias
+                </label>
+              )}
             </div>
           )}
 

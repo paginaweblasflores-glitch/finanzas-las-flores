@@ -9,6 +9,18 @@
  */
 import type { Categoria, Cuenta, MedioPago, Movimiento, Negocio, TipoMovimiento } from "@/lib/tipos";
 
+const ENTRE_CUENTAS = new Set(["INGRESA.FLUJO.MAYOR", "Flujo.menor", "Transferencias", "Traslado bancario", "BBVA"]);
+
+/**
+ * ¿Solo mueve dinero entre cuentas propias? No es venta ni gasto de la corporación.
+ * De Culqi y Yape, solo la venta que pasa del efectivo al banco; sus comisiones, tributos y demás sí son gasto.
+ */
+export function esTraslado(f: { concepto: string; detalle1: string; importe: number }, cuenta: Cuenta["tipo"] | undefined): boolean {
+  if (f.concepto === "Culqi") return f.detalle1 === "Transferencias";
+  if (f.concepto === "YAPE") return f.detalle1 === "Ingresos" && (f.importe < 0 || cuenta !== "efectivo");
+  return ENTRE_CUENTAS.has(f.concepto);
+}
+
 export const SIN_DETALLE = "(sin detalle)";
 /** Cómo se llama cada empresa en la columna «Empresa» del Excel. */
 export const EMPRESA_EXCEL: Record<string, string> = { "las-flores": "CORPORACION", umaru: "HOTEL UMARU", mamina: "MAMINA" };

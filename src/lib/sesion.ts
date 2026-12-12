@@ -29,7 +29,7 @@ export type Modulo =
 
 const PERMISOS: Record<Rol, Modulo[]> = {
   // Gerencia no usa los módulos de trabajo de las contadoras: ve todo consolidado en los suyos
-  gerente: ["indicadores", "estado-resultados", "ratios", "pronostico", "caja-bancos", "historial", "seguridad", "configuracion", "perfil"],
+  gerente: ["indicadores", "estado-resultados", "resumen", "ratios", "pronostico", "caja-bancos", "historial", "seguridad", "configuracion", "perfil"],
   flujo_mayor: ["flujo-mayor", "bancos", "resumen", "perfil"],
   flujo_menor: ["flujo-menor", "resumen", "perfil"],
 };

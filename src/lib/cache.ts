@@ -354,6 +354,8 @@ export interface FilaCubo {
   detalle2: string;
   importe: number;
   cantidad: number;
+  /** Pasa de una cuenta propia a otra (solo se marca en la vista de gerencia). */
+  traslado?: boolean;
 }
 
 export async function leerCubo(desde: string, hasta: string, flujo: Flujo, porMes: boolean): Promise<FilaCubo[]> {

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Image from "next/image";
+import Link from "next/link";
 import { Fragment, Suspense } from "react";
 import { BotonImprimir } from "@/components/boton-imprimir";
 import { leerCatalogos, leerPyg } from "@/lib/cache";
@@ -44,11 +45,16 @@ async function Reporte({ searchParams }: { searchParams: PageProps<"/imprimir/es
   const lineas = cat.lineas.filter((l) => l.grupo !== "fuera");
   const r = calcularResultado(await leerPyg(anio, anio, negocio?.id ?? null), lineas, anio);
   const ing = total(r.ingresos);
+  // Como en pantalla: solo los cinco totales, salvo que se pida el detalle
+  const conDetalle = sp.detalle === "1";
+  const otra = new URLSearchParams({ anio: String(anio), ...(negocio ? { negocio: negocio.codigo } : {}), ...(conDetalle ? {} : { detalle: "1" }) });
   const n = (v: number) => (Math.abs(v) < 0.005 ? "—" : `${v < 0 ? "(" : ""}${monto(Math.abs(v))}${v < 0 ? ")" : ""}`);
 
   return (
     <main className="mx-auto max-w-[1400px] bg-white p-8 text-[11px] text-black print:p-0">
-      <div className="no-imprimir mb-6 flex justify-end"><BotonImprimir /></div>
+      <div className="no-imprimir mb-6 flex items-center justify-end gap-4">
+        <Link href={`/imprimir/estado-resultados?${otra}`} className="text-sm font-medium text-primario hover:underline">{conDetalle ? "Solo los totales" : "Incluir el detalle"}</Link>
+        <BotonImprimir /></div>
       <header className="mb-5 flex items-center gap-4 border-b-2 border-black pb-3">
         {(() => {
           const logo = LOGO_IMPRESO[negocio?.codigo ?? "todos"] ?? LOGO_IMPRESO.todos;
@@ -72,7 +78,7 @@ async function Reporte({ searchParams }: { searchParams: PageProps<"/imprimir/es
         <tbody>
           {SECCIONES.map((s) => (
             <Fragment key={s.grupo}>
-              {lineas.filter((l) => l.grupo === s.grupo).map((l) => {
+              {conDetalle && lineas.filter((l) => l.grupo === s.grupo).map((l) => {
                 const v = r.lineas[l.codigo];
                 if (Math.abs(total(v)) < 0.005) return null;
                 return (
