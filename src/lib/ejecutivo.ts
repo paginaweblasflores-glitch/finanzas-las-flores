@@ -10,7 +10,7 @@ import { MESES } from "@/lib/utils";
 /** S/ 1,234,567 (sin decimales: en gerencia el céntimo distrae). */
 export function enteros(v: number, conSimbolo = true): string {
   const t = new Intl.NumberFormat("es-PE", { maximumFractionDigits: 0 }).format(Math.abs(Math.round(v)));
-  return `${Math.round(v) < 0 ? "−" : ""}${conSimbolo ? "S/ " : ""}${t}`;
+  return `${Math.round(v) < 0 ? "−" : ""}${conSimbolo ? "S/\u00a0" : ""}${t}`;
 }
 export const pct = (v: number | null, d = 1) => (v === null || !Number.isFinite(v) ? "—" : `${v < 0 ? "−" : ""}${Math.abs(v * 100).toFixed(d)}%`);
 /** Diferencia entre dos porcentajes, en puntos. */

@@ -66,7 +66,7 @@ async function Contenido({ searchParams }: { searchParams: PageProps<"/bancos">[
   const soles = resumen.filter((r) => r.c.moneda === "PEN" && r.c.tipo === "banco");
   const suma = (k: "inicio" | "entra" | "sale" | "fin") => soles.reduce((s, r) => s + r[k], 0);
 
-  const th = "border-b border-borde-cabecera bg-cabecera px-4 py-2.5 text-xs font-semibold text-tinta-2";
+  const th = "border-b border-borde-cabecera bg-cabecera px-4 py-2.5 text-xs font-semibold text-tinta";
   const td = "border-b border-borde/70 px-4 py-2.5";
 
   return (
@@ -103,19 +103,19 @@ async function Contenido({ searchParams }: { searchParams: PageProps<"/bancos">[
             <tbody>
               {resumen.map((r) => (
                 <tr key={r.c.id} className={cx(elegida?.id === r.c.id ? "bg-primario-suave" : "hover:bg-superficie-2")}>
-                  <td className={cx(td, "font-medium")}>
+                  <td className={cx(td, "font-semibold")}>
                     <Link href={url(String(r.c.id))} scroll={false} className="hover:text-primario hover:underline">{r.c.nombre}</Link>
                   </td>
                   <td className={cx(td, "text-tinta-2")}>{r.c.negocio_id ? empresaDe(cat.negocios, r.c.negocio_id) : "CONSORCIO"}</td>
                   <td className={cx(td, "cifra text-right text-tinta-2")}>{cifra(r.inicio)}</td>
                   <td className={cx(td, "cifra text-right")}>{cifra(r.entra)}</td>
                   <td className={cx(td, "cifra text-right", r.sale < 0 && "text-peligro")}>{cifra(r.sale)}</td>
-                  <td className={cx(td, "cifra whitespace-nowrap text-right font-semibold", r.fin < -0.005 && "text-peligro")}>{r.c.moneda === "USD" ? "US$" : "S/"} {cifra(r.fin)}</td>
+                  <td className={cx(td, "cifra whitespace-nowrap text-right font-bold", r.fin < -0.005 && "text-peligro")}>{r.c.moneda === "USD" ? "US$" : "S/"} {cifra(r.fin)}</td>
                 </tr>
               ))}
             </tbody>
             <tfoot>
-              <tr className="bg-superficie-2 font-bold">
+              <tr className="bg-neta font-bold text-white">
                 <td className="px-4 py-3" colSpan={2}>Total bancos en soles</td>
                 <td className="cifra px-4 py-3 text-right">{cifra(suma("inicio"))}</td>
                 <td className="cifra px-4 py-3 text-right">{cifra(suma("entra"))}</td>
@@ -131,7 +131,7 @@ async function Contenido({ searchParams }: { searchParams: PageProps<"/bancos">[
         <Tarjeta className="overflow-hidden">
           <TituloTarjeta titulo={`Movimientos de ${elegida.nombre}`} descripcion={`${filas.length} en ${nombrePeriodo(periodo).toLowerCase()}`} />
           <div className="desplazable max-h-[70vh] overflow-auto">
-            <table className="w-full min-w-[900px] text-[13px]">
+            <table className="w-full min-w-[900px] text-sm">
               <thead className="sticky top-0 z-[1]">
                 <tr>
                   {["Fecha", "Empresa", "Concepto", "Detalle 1", "Detalle 2", "Comprobante"].map((t) => <th key={t} className={cx(th, "text-left")}>{t}</th>)}

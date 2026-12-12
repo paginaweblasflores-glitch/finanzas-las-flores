@@ -19,21 +19,21 @@ export interface DatosTablaPyg {
 }
 
 /** Las cinco cifras que se leen primero. `resta`: lo que se descuenta para llegar a cada utilidad. */
-const SECCIONES: { grupo: LineaPyg["grupo"]; subtotal: keyof DatosTablaPyg["subtotales"]; nombre: string; resta?: string }[] = [
-  { grupo: "ingresos", subtotal: "ingresos", nombre: "Ingresos totales" },
-  { grupo: "costo_ventas", subtotal: "utilidadBruta", nombre: "Utilidad bruta", resta: "Costo de ventas" },
-  { grupo: "gasto_operativo", subtotal: "utilidadOperativa", nombre: "Utilidad operativa", resta: "Gastos operativos" },
-  { grupo: "no_operativo", subtotal: "antesImpuesto", nombre: "Utilidad antes de impuesto", resta: "Gastos no operativos" },
-  { grupo: "impuesto", subtotal: "utilidadNeta", nombre: "Utilidad neta", resta: "Impuestos" },
+const SECCIONES: { grupo: LineaPyg["grupo"]; subtotal: keyof DatosTablaPyg["subtotales"]; nombre: string; color: string; resta?: string }[] = [
+  { grupo: "ingresos", subtotal: "ingresos", nombre: "Ingresos totales", color: "bg-ingresos" },
+  { grupo: "costo_ventas", subtotal: "utilidadBruta", nombre: "Utilidad bruta", color: "bg-bruta", resta: "Costo de ventas" },
+  { grupo: "gasto_operativo", subtotal: "utilidadOperativa", nombre: "Utilidad operativa", color: "bg-operativa", resta: "Gastos operativos" },
+  { grupo: "no_operativo", subtotal: "antesImpuesto", nombre: "Utilidad antes de impuesto", color: "bg-antes", resta: "Gastos no operativos" },
+  { grupo: "impuesto", subtotal: "utilidadNeta", nombre: "Utilidad neta", color: "bg-neta", resta: "Impuestos" },
 ];
 
 const suma = (a: number[]) => a.reduce((s, v) => s + v, 0);
 const entero = new Intl.NumberFormat("es-PE", { maximumFractionDigits: 0 });
 
 /** Soles enteros: en esta pantalla importan las cifras grandes. El importe exacto sale al pasar el mouse. */
-function Cifra({ v, fuerte }: { v: number; fuerte?: boolean }) {
+function Cifra({ v, fuerte, oscura }: { v: number; fuerte?: boolean; oscura?: boolean }) {
   if (Math.abs(v) < 0.5) return <span className="text-tinta-3/60">—</span>;
-  return <span title={`S/ ${v < 0 ? "−" : ""}${monto(Math.abs(v))}`} className={cx("cifra", v < 0 && fuerte && "text-peligro")}>{v < 0 ? "−" : ""}{entero.format(Math.abs(v))}</span>;
+  return <span title={`S/ ${v < 0 ? "−" : ""}${monto(Math.abs(v))}`} className={cx("cifra", v < 0 && fuerte && (oscura ? "text-neta-peligro" : "text-peligro"))}>{v < 0 ? "−" : ""}{entero.format(Math.abs(v))}</span>;
 }
 
 /**
@@ -64,9 +64,9 @@ export function TablaPyg({ datos, meses = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12
   return (
     <div>
       <div className="desplazable overflow-x-auto">
-        <table className={cx("w-full text-[13px]", meses.length > 6 ? "min-w-[1040px]" : "min-w-[560px]")}>
+        <table className={cx("w-full", meses.length > 6 ? "min-w-[1040px] text-[13px]" : "min-w-[560px] text-sm")}>
           <thead>
-            <tr className="border-b border-borde-cabecera bg-cabecera text-xs font-semibold text-tinta-2">
+            <tr className="border-b border-borde-cabecera bg-cabecera text-xs font-semibold text-tinta">
               <th className={cx(primera, "min-w-[200px] bg-cabecera px-4 py-3")}>En soles</th>
               {meses.map((m) => <th key={m} className="px-1.5 py-3 text-right">{MESES_CORTOS[m - 1]}</th>)}
               <th className="px-1.5 py-3 text-right">Total</th>
@@ -81,25 +81,28 @@ export function TablaPyg({ datos, meses = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12
               const lineas = datos.lineas.filter((l) => l.grupo === sec.grupo && col(datos.matriz[l.codigo] ?? []).some((v) => Math.abs(v) >= 0.005));
               const grupo = meses.map((_, i) => lineas.reduce((s, l) => s + col(datos.matriz[l.codigo])[i], 0));
               const neta = sec.subtotal === "utilidadNeta";
-              const fondo = neta ? "bg-[#eef3fd]" : "bg-superficie";
+              const fondo = neta ? "bg-neta text-white" : "bg-superficie text-tinta";
+              const encima = neta ? "group-hover:bg-[#1b3a66]" : "group-hover:bg-superficie-2";
+              const tenue = neta ? "text-neta-tenue" : "text-tinta-3";
               return (
                 <Fragment key={sec.grupo}>
                   <tr onClick={() => alternar(sec.grupo)} className={cx("group cursor-pointer border-b border-borde", fondo)}>
-                    <th scope="row" className={cx(primera, fondo, "px-4 py-3 align-top group-hover:bg-superficie-2")}>
-                      <button type="button" aria-expanded={abierta} onClick={(e) => { e.stopPropagation(); alternar(sec.grupo); }} className="flex items-center gap-1.5 text-left text-sm font-semibold text-tinta">
-                        <ChevronRight className={cx("size-4 shrink-0 text-tinta-3/70 transition-transform group-hover:text-tinta-2", abierta && "rotate-90")} aria-hidden />
+                    <th scope="row" className={cx(primera, fondo, "px-4 py-3 align-top transition-colors", encima)}>
+                      <span aria-hidden className={cx("absolute inset-y-2 left-0 w-1 rounded-r-full", neta ? "bg-neta-tenue" : sec.color)} />
+                      <button type="button" aria-expanded={abierta} onClick={(e) => { e.stopPropagation(); alternar(sec.grupo); }} className="flex items-center gap-1.5 text-left text-sm font-bold">
+                        <ChevronRight className={cx("size-4 shrink-0 transition-transform", tenue, abierta && "rotate-90")} aria-hidden />
                         {sec.nombre}
                       </button>
-                      {sec.resta && <span className="block pl-[22px] text-xs font-normal text-tinta-3">% de los ingresos</span>}
+                      {sec.resta && <span className={cx("block pl-[22px] text-xs font-normal", tenue)}>% de los ingresos</span>}
                     </th>
                     {sub.map((v, i) => (
-                      <td key={i} className={cx(celda, "py-3 align-top font-semibold group-hover:bg-superficie-2")}>
-                        <Cifra v={v} fuerte />
-                        {sec.resta && <span className="cifra block text-xs font-normal text-tinta-3">{Math.abs(v) < 0.5 ? "" : pct(v, ingresos[i])}</span>}
+                      <td key={i} className={cx(celda, "py-3 align-top font-semibold transition-colors", encima)}>
+                        <Cifra v={v} fuerte oscura={neta} />
+                        {sec.resta && <span className={cx("cifra block text-xs font-normal", tenue)}>{Math.abs(v) < 0.5 ? "" : pct(v, ingresos[i])}</span>}
                       </td>
                     ))}
-                    <td className={cx(celda, "py-3 align-top text-sm font-bold group-hover:bg-superficie-2")}><Cifra v={t} fuerte /></td>
-                    <td className="cifra pl-2 pr-4 py-3 text-right align-top font-semibold text-tinta-2 group-hover:bg-superficie-2">{pct(t, totalIngresos)}</td>
+                    <td className={cx(celda, "py-3 align-top font-bold transition-colors", !neta && "bg-superficie-2", encima)}><Cifra v={t} fuerte oscura={neta} /></td>
+                    <td className={cx("cifra py-3 pl-2 pr-4 text-right align-top font-semibold transition-colors", encima)}>{pct(t, totalIngresos)}</td>
                   </tr>
 
                   {abierta && sec.resta && (
@@ -116,7 +119,8 @@ export function TablaPyg({ datos, meses = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12
                     const conceptos = new Map<string, { flujo: string; meses: number[] }>();
                     for (const d of datos.detalle[l.codigo] ?? []) {
                       if (!dentro.has(d.mes)) continue;
-                      const k = `${d.categoria} · ${d.subcategoria}`;
+                      // Dentro de «Proveedores» no hace falta repetir «PROVEEDORES»
+                      const k = d.categoria.toLowerCase() === l.nombre.toLowerCase() ? d.subcategoria : `${d.categoria} · ${d.subcategoria}`;
                       const g = conceptos.get(k) ?? { flujo: d.flujo, meses: Array(12).fill(0) };
                       g.meses[d.mes - 1] += d.importe;
                       conceptos.set(k, g);
@@ -139,9 +143,9 @@ export function TablaPyg({ datos, meses = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12
                           <td className={cx("cifra pl-2 pr-4 py-2 text-right text-tinta-3", hay && "group-hover:bg-fondo")}>{pct(suma(valores), totalIngresos)}</td>
                         </tr>
                         {lineaAbierta && [...conceptos].sort((a, b) => Math.abs(suma(b[1].meses)) - Math.abs(suma(a[1].meses))).map(([nombre, g]) => (
-                          <tr key={nombre} className="border-b border-borde/40 bg-fondo text-[12px] text-tinta-2">
+                          <tr key={nombre} className="border-b border-borde/40 bg-fondo text-xs text-tinta-2">
                             <th scope="row" className={cx(primera, "bg-fondo py-1.5 pl-[64px] pr-4 font-normal")}>
-                              {nombre} <span className="whitespace-nowrap text-tinta-3">({g.flujo === "mayor" ? "flujo mayor" : "flujo menor"})</span>
+                              {nombre} <span className="whitespace-nowrap text-tinta-3">· {g.flujo === "mayor" ? "flujo mayor" : "flujo menor"}</span>
                             </th>
                             {col(g.meses).map((v, i) => <td key={i} className={cx(celda, "py-1.5")}><Cifra v={v} /></td>)}
                             <td className={cx(celda, "py-1.5")}><Cifra v={suma(g.meses)} /></td>
@@ -158,7 +162,7 @@ export function TablaPyg({ datos, meses = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12
         </table>
       </div>
       <div className="flex justify-end px-3 py-2">
-        <button type="button" onClick={() => setAbiertas(algunaAbierta ? new Set() : new Set(todos))} className="flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-[13px] font-medium text-tinta-3 hover:bg-fondo hover:text-tinta-2">
+        <button type="button" onClick={() => setAbiertas(algunaAbierta ? new Set() : new Set(todos))} className="flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-sm font-medium text-tinta-3 hover:bg-fondo hover:text-tinta-2">
           {algunaAbierta ? <FoldVertical className="size-4" aria-hidden /> : <UnfoldVertical className="size-4" aria-hidden />}
           {algunaAbierta ? "Ver solo los totales" : "Ver el detalle"}
         </button>

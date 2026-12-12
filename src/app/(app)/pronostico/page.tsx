@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { GraficoLineas } from "@/components/graficos/lineas";
-import { EncabezadoPagina, EstadoVacio, Tarjeta, TituloTarjeta } from "@/components/ui";
+import { SeccionPlegable } from "@/components/plegable";
+import { EncabezadoPagina, EstadoVacio, tabla, Tarjeta, TituloTarjeta } from "@/components/ui";
 import { leerAnios, leerCatalogos, leerPyg } from "@/lib/cache";
 import { calcularResultado, enteros, pct, pronosticar, total, variacion } from "@/lib/ejecutivo";
 import { exigirModulo } from "@/lib/sesion";
@@ -9,8 +10,7 @@ import { TrendingUp } from "lucide-react";
 
 export const metadata: Metadata = { title: "Pronóstico y demanda" };
 
-const th = "border-b border-borde-cabecera bg-cabecera px-3 py-2.5 text-xs font-semibold text-tinta-2";
-const td = "cifra whitespace-nowrap px-3 py-2 text-right";
+const { th, td } = tabla;
 
 /** Qué se espera de los próximos 12 meses y cómo se mueve la demanda a lo largo del año. */
 export default async function PaginaPronostico() {
@@ -39,7 +39,7 @@ export default async function PaginaPronostico() {
     return v.length ? total(v) / v.length : null;
   });
   const conIndice = indice.map((v, i) => ({ v, i })).filter((x): x is { v: number; i: number } => x.v !== null).sort((a, b) => b.v - a.v);
-  const COLORES = ["#b4c0cf", "#8494a9", "#2459d6", "#0f172a"].slice(-porAnio.length);
+  const COLORES = ["#a3b0c2", "#b45309", "#0d8f7a", "#2459d6"].slice(-porAnio.length);
 
   const etiquetas = p ? [...p.real.map((x) => `${MESES_CORTOS[x.mes - 1]} ${String(x.anio).slice(2)}`), ...p.futuro.map((x) => `${MESES_CORTOS[x.mes - 1]} ${String(x.anio).slice(2)}`)] : [];
   const n = p?.real.length ?? 0;
@@ -57,7 +57,7 @@ export default async function PaginaPronostico() {
       ) : (
         <>
           <Tarjeta className="overflow-hidden">
-            <TituloTarjeta titulo="Ingresos reales y proyectados" descripcion="Línea continua: real. Línea cortada: pronóstico. La franja va del escenario conservador al optimista." />
+            <TituloTarjeta titulo="Ingresos reales y proyectados" descripcion="Línea continua: lo real. Línea cortada: lo que se espera." />
             <div className="p-5">
               <GraficoLineas
                 titulo="Ingresos reales de los últimos 12 meses y proyección de los siguientes 12"
@@ -65,7 +65,7 @@ export default async function PaginaPronostico() {
                 etiquetas={etiquetas}
                 banda={{ min: proyeccion(0), max: proyeccion(2), nombre: "Rango de escenarios" }}
                 series={[
-                  { nombre: "Real", color: "#0f172a", valores: etiquetas.map((_, i) => (i < n ? p.real[i].ingresos : null)) },
+                  { nombre: "Real", color: "#12294a", valores: etiquetas.map((_, i) => (i < n ? p.real[i].ingresos : null)) },
                   { nombre: "Año anterior", color: "#a3b0c2", valores: etiquetas.map((_, i) => (i < n ? (p.previo[i]?.ingresos ?? null) : null)) },
                   { nombre: "Pronóstico base", color: "#2459d6", punteada: true, valores: proyeccion(1) },
                 ]}
@@ -73,32 +73,33 @@ export default async function PaginaPronostico() {
             </div>
             <div className="desplazable overflow-x-auto border-t border-borde">
               <table className="w-full min-w-[720px] text-sm">
-                <thead><tr><th className={cx(th, "pl-5 text-left")}>12 meses</th><th className={cx(th, "text-right")}>Ingresos</th><th className={cx(th, "text-right")}>Crecimiento</th><th className={cx(th, "text-right")}>Margen neto</th><th className={cx(th, "text-right")}>Utilidad neta</th><th className={cx(th, "pr-5 text-right")}>Frente al real</th></tr></thead>
+                <thead><tr><th className={cx(th, "pl-5 text-left")}>12 meses</th><th className={cx(th, "text-right")}>Ingresos</th><th className={cx(th, "text-right")}>Crecimiento</th><th className={cx(th, "text-right")}>Margen neto</th><th className={cx(th, "text-right")}>Utilidad neta</th><th className={cx(th, "text-right")}>Frente al real</th></tr></thead>
                 <tbody>
                   <tr className="border-b border-borde/70 bg-superficie-2 font-semibold">
-                    <th scope="row" className="px-5 py-2.5 text-left">Real, últimos {n} meses</th><td className={td}>{enteros(ventasReal)}</td><td className={td}>{pct(p.crecimiento)}</td><td className={td}>{pct(p.margen)}</td><td className={td}>{enteros(netaReal)}</td><td className={cx(td, "pr-5")}>—</td>
+                    <th scope="row" className="px-5 py-2.5 text-left">Real, últimos {n} meses</th><td className={td}>{enteros(ventasReal)}</td><td className={td}>{pct(p.crecimiento)}</td><td className={td}>{pct(p.margen)}</td><td className={td}>{enteros(netaReal)}</td><td className={td}>—</td>
                   </tr>
                   {p.escenarios.map((e) => {
                     const d = e.neta - netaReal;
                     return (
-                      <tr key={e.nombre} className={cx("border-b border-borde/70", e.nombre === "Base" && "bg-primario-suave/60 font-semibold")}>
-                        <th scope="row" className="px-5 py-2.5 text-left font-medium">{e.nombre}</th><td className={td}>{enteros(e.ingresos)}</td><td className={td}>{pct(e.crecimiento)}</td><td className={td}>{pct(e.margen)}</td>
-                        <td className={cx(td, e.neta < 0 && "text-peligro")}>{enteros(e.neta)}</td><td className={cx(td, "pr-5", d >= 0 ? "text-exito" : "text-peligro")}>{d > 0 ? "+" : ""}{enteros(d)}</td>
+                      <tr key={e.nombre} className={cx("border-b border-borde/70", e.nombre === "Base" && "bg-neta font-bold text-white")}>
+                        <th scope="row" className="px-5 py-3 text-left font-semibold">{e.nombre === "Base" ? "Base (lo más probable)" : e.nombre}</th><td className={td}>{enteros(e.ingresos)}</td><td className={td}>{pct(e.crecimiento)}</td><td className={td}>{pct(e.margen)}</td>
+                        <td className={cx(td, "font-bold", e.neta < 0 && (e.nombre === "Base" ? "text-neta-peligro" : "text-peligro"))}>{enteros(e.neta)}</td><td className={cx(td, e.nombre === "Base" ? (d >= 0 ? "text-[#8ce0a3]" : "text-neta-peligro") : d >= 0 ? "text-exito" : "text-peligro")}>{d > 0 ? "+" : ""}{enteros(d)}</td>
                       </tr>
                     );
                   })}
                 </tbody>
               </table>
             </div>
-            <p className="border-t border-borde px-5 py-3 text-xs text-tinta-3">
-              Cómo se calcula: cada mes parte de la venta del mismo mes del año anterior y se ajusta con el crecimiento observado ({pct(p.crecimiento)}). Los escenarios varían el crecimiento y el margen; los puntos de ajuste están en Configuración.
+            <SeccionPlegable dentro titulo="Cómo se calcula">
+            <p className="max-w-[80ch] px-5 py-4 text-sm text-tinta-2">
+              Cada mes parte de la venta del mismo mes del año anterior y se ajusta con el crecimiento observado ({pct(p.crecimiento)}). Los escenarios varían el crecimiento y el margen; los puntos de ajuste están en Configuración.
             </p>
+            </SeccionPlegable>
           </Tarjeta>
 
-          <Tarjeta className="overflow-hidden">
-            <TituloTarjeta titulo="Pronóstico mes a mes" descripcion="En soles" />
+          <SeccionPlegable titulo="Pronóstico mes a mes" descripcion="Ingresos y utilidad de cada mes en los tres escenarios">
             <div className="desplazable overflow-x-auto">
-              <table className="w-full min-w-[760px] text-[13px]">
+              <table className="w-full min-w-[760px] text-sm">
                 <thead>
                   <tr>
                     <th className={cx(th, "pl-5 text-left")}>Mes</th>
@@ -109,7 +110,7 @@ export default async function PaginaPronostico() {
                 <tbody>
                   {p.futuro.map((f) => (
                     <tr key={`${f.anio}-${f.mes}`} className="border-b border-borde/70">
-                      <th scope="row" className="whitespace-nowrap px-5 py-2 text-left font-medium">{MESES[f.mes - 1]} {f.anio}</th>
+                      <th scope="row" className="whitespace-nowrap px-5 py-3 text-left font-medium">{MESES[f.mes - 1]} {f.anio}</th>
                       {f.escenarios.map((e, j) => <td key={j} className={cx(td, j === 1 && "font-semibold")}>{enteros(e.ingresos, false)}</td>)}
                       {f.escenarios.map((e, j) => <td key={j} className={cx(td, j === 1 && "font-semibold", e.neta < 0 && "text-peligro")}>{enteros(e.neta, false)}</td>)}
                     </tr>
@@ -117,7 +118,7 @@ export default async function PaginaPronostico() {
                 </tbody>
               </table>
             </div>
-          </Tarjeta>
+          </SeccionPlegable>
         </>
       )}
 
@@ -130,13 +131,14 @@ export default async function PaginaPronostico() {
           <div className="p-5">
             <GraficoLineas titulo="Ventas por mes de cada año" etiquetas={MESES_CORTOS} alto={270} series={porAnio.map((x, i) => ({ nombre: String(x.a), color: COLORES[i], valores: x.ventas }))} />
           </div>
-          <div className="desplazable overflow-x-auto border-t border-borde">
-            <table className="w-full min-w-[1080px] text-[13px]">
+          <SeccionPlegable dentro titulo="Crecimiento de cada mes y meses fuertes">
+          <div className="desplazable overflow-x-auto">
+            <table className="w-full min-w-[1080px] text-sm">
               <thead><tr><th className={cx(th, "pl-5 text-left")}>Crecimiento anual</th>{MESES_CORTOS.map((m) => <th key={m} className={cx(th, "text-right")}>{m}</th>)}</tr></thead>
               <tbody>
                 {porAnio.slice(1).map((x, k) => (
                   <tr key={x.a} className="border-b border-borde/70">
-                    <th scope="row" className="whitespace-nowrap px-5 py-2 text-left font-medium">{x.a} / {porAnio[k].a}</th>
+                    <th scope="row" className="whitespace-nowrap px-5 py-3 text-left font-medium">{x.a} / {porAnio[k].a}</th>
                     {x.ventas.map((v, i) => {
                       const b = porAnio[k].ventas[i];
                       const d = v !== null && b !== null ? variacion(v, b) : null;
@@ -145,13 +147,14 @@ export default async function PaginaPronostico() {
                   </tr>
                 ))}
                 <tr className="bg-superficie-2">
-                  <th scope="row" className="whitespace-nowrap px-5 py-2 text-left font-medium">Índice de estacionalidad</th>
+                  <th scope="row" className="whitespace-nowrap px-5 py-3 text-left font-medium">Índice de estacionalidad</th>
                   {indice.map((v, i) => <td key={i} className={cx(td, "font-semibold")}>{v === null ? "—" : (v * 100).toFixed(0)}</td>)}
                 </tr>
               </tbody>
             </table>
           </div>
           <p className="border-t border-borde px-5 py-2.5 text-xs text-tinta-3">Índice 100: un mes igual al promedio del año. 115 significa 15% más de demanda que un mes normal.</p>
+          </SeccionPlegable>
         </Tarjeta>
       )}
     </div>

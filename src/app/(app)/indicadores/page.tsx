@@ -3,13 +3,15 @@ import { BotonImprimir } from "@/components/boton-imprimir";
 import { GraficoLineas } from "@/components/graficos/lineas";
 import { GraficoPuente } from "@/components/graficos/puente";
 import { SelectorCorte } from "@/components/selector-corte";
-import { Tarjeta, TituloTarjeta } from "@/components/ui";
+import { FilaPlegable, SeccionPlegable } from "@/components/plegable";
+import { EncabezadoPagina, Indicadores, tabla, Tarjeta, TituloTarjeta, type Indicador } from "@/components/ui";
+import { ChartNoAxesColumnIncreasing, CircleDollarSign, Landmark, Store } from "lucide-react";
 import { leerAnios, leerCatalogos, leerPyg, leerSaldos } from "@/lib/cache";
 import { leerCorte } from "@/lib/corte";
 import {
   calcularResultado, comentar, enteros, mesesDelInforme, nombreMeses, pct, puente, puntos, recortar, titular, total, variacion, type UnidadNegocio,
 } from "@/lib/ejecutivo";
-import { gastoPorRubro, puntoEquilibrio, ratio, type Resultado } from "@/lib/pyg";
+import { puntoEquilibrio, ratio, type Resultado } from "@/lib/pyg";
 import { exigirModulo } from "@/lib/sesion";
 import { cx, fechaLarga, hoyLima, MESES_CORTOS } from "@/lib/utils";
 
@@ -19,16 +21,15 @@ export default function PaginaIndicadores({ searchParams }: PageProps<"/indicado
   return <Contenido searchParams={searchParams} />;
 }
 
-const th = "border-b border-borde-cabecera bg-cabecera px-3 py-2.5 text-xs font-semibold text-tinta-2";
-const td = "cifra whitespace-nowrap px-3 py-2 text-right";
+const { th, td } = tabla;
 const tono = (v: number | null) => (v === null || Math.abs(v) < 0.0005 ? "text-tinta-3" : v > 0 ? "text-exito" : "text-peligro");
 const conSigno = (v: number) => `${v > 0 ? "+" : ""}${enteros(v, false)}`;
 const pctSigno = (v: number | null) => (v === null ? "—" : `${v > 0 ? "+" : ""}${pct(v)}`);
 
 /**
  * Informe ejecutivo consolidado, con el orden de un informe de directorio:
- * mensaje principal → indicadores contra el año anterior → utilidades mes a mes → qué explica el cambio →
- * estado de resultados resumido → unidades de negocio → comentario.
+ * mensaje principal → cuatro cifras contra el año anterior → utilidades mes a mes → resultado resumido y negocios.
+ * Lo demás (cifras por mes, qué explica el cambio, análisis) se abre solo si se quiere ver.
  */
 async function Contenido({ searchParams }: { searchParams: PageProps<"/indicadores">["searchParams"] }) {
   await exigirModulo("indicadores");
@@ -60,21 +61,24 @@ async function Contenido({ searchParams }: { searchParams: PageProps<"/indicador
   const hallazgos = comentar({ act, ant, lineas, parametros: cat.parametros, unidades, disponible, anio }).slice(0, 6);
   const equilibrio = puntoEquilibrio(act);
 
-  // ---- Indicadores principales ----
-  const dinero = (nombre: string, k: "ingresos" | "utilidadBruta" | "utilidadOperativa" | "utilidadNeta") => {
+  // ---- Las cuatro cifras principales ----
+  const dinero = (nombre: string, k: "ingresos" | "utilidadBruta" | "utilidadOperativa" | "utilidadNeta", color: Indicador["color"], icono: Indicador["icono"]): Indicador => {
     const a = total(act[k]);
-    const b = ant ? total(ant[k]) : null;
-    return { nombre, valor: enteros(a), delta: b === null ? null : variacion(a, b), texto: b === null ? "" : pctSigno(variacion(a, b)), pie: k === "ingresos" ? (b === null ? "" : `${anio - 1}: ${enteros(b)}`) : `${pct(ratio(a, ventas))} de los ingresos` };
+    const d = ant ? variacion(a, total(ant[k])) : null;
+    return {
+      nombre, color, icono, valor: enteros(a), cambio: d === null ? undefined : `${pct(Math.abs(d))} ${d >= 0 ? "más" : "menos"} que en ${anio - 1}`, aFavor: d === null ? null : d >= 0,
+      pie: k === "ingresos" ? undefined : `${pct(ratio(a, ventas))} de los ingresos`,
+    };
   };
+  const principales = [
+    dinero("Ingresos totales", "ingresos", "ingresos", CircleDollarSign), dinero("Utilidad bruta", "utilidadBruta", "bruta", Store),
+    dinero("Utilidad operativa", "utilidadOperativa", "operativa", ChartNoAxesColumnIncreasing), dinero("Utilidad neta", "utilidadNeta", "neta", Landmark),
+  ];
   const primoA = primo(act);
   const primoB = ant ? primo(ant) : null;
-  const indicadores = [
-    dinero("Ingresos", "ingresos"), dinero("Utilidad bruta", "utilidadBruta"), dinero("Utilidad operativa", "utilidadOperativa"), dinero("Utilidad neta", "utilidadNeta"),
-    { nombre: "Costo primo", valor: pct(primoA), delta: primoA !== null && primoB !== null ? primoB - primoA : null, texto: primoA !== null && primoB !== null ? puntos(primoA - primoB) : "", pie: `Meta: hasta ${pct(cat.parametros.meta_prime_cost ?? 0.65, 0)}` },
-    {
-      nombre: "Equilibrio operativo mensual", valor: equilibrio.peMensual === null ? "—" : enteros(equilibrio.peMensual), delta: equilibrio.holgura, texto: equilibrio.holgura === null ? "" : pctSigno(equilibrio.holgura),
-      pie: "ventas sobre el equilibrio",
-    },
+  const otros = [
+    { nombre: "Costo primo", valor: pct(primoA), delta: primoA !== null && primoB !== null ? primoB - primoA : null, texto: primoA !== null && primoB !== null ? puntos(primoA - primoB) : "", pie: `Proveedores y planilla sobre los ingresos. Meta: hasta ${pct(cat.parametros.meta_prime_cost ?? 0.65, 0)}` },
+    { nombre: "Equilibrio operativo mensual", valor: equilibrio.peMensual === null ? "—" : enteros(equilibrio.peMensual), delta: equilibrio.holgura, texto: pctSigno(equilibrio.holgura), pie: "de ventas sobre lo mínimo para no perder" },
   ];
 
   // ---- Utilidades mes a mes (el año completo, para ver la evolución) ----
@@ -83,88 +87,65 @@ async function Contenido({ searchParams }: { searchParams: PageProps<"/indicador
   const esEnCurso = (m: number) => anio === Number(hoy.slice(0, 4)) && m === mesHoy;
   const serie = (k: "utilidadBruta" | "utilidadOperativa" | "utilidadNeta") => MESES_CORTOS.map((_, i) => (visibles.includes(i + 1) && !esEnCurso(i + 1) && anual.ingresos[i] ? anual[k][i] / anual.ingresos[i] : null));
 
-  // ---- Estado de resultados resumido ----
-  const rubros = (r: Resultado) => new Map(gastoPorRubro(r, lineas).map((x) => [x.nombre, -x.valor]));
-  const ra = rubros(act);
-  const rb = ant ? rubros(ant) : null;
-  const grupoDe = (r: Resultado, g: string) => lineas.filter((l) => l.grupo === g).reduce((s, l) => s + total(r.lineas[l.codigo] ?? []), 0);
-  const filasPyg: { nombre: string; a: number; b: number | null; fuerte?: boolean }[] = [
-    { nombre: "Ingresos netos", a: ventas, b: ant ? total(ant.ingresos) : null, fuerte: true },
-    { nombre: "Costo de ventas", a: grupoDe(act, "costo_ventas"), b: ant ? grupoDe(ant, "costo_ventas") : null },
-    { nombre: "Utilidad bruta", a: total(act.utilidadBruta), b: ant ? total(ant.utilidadBruta) : null, fuerte: true },
-    { nombre: "Gastos operativos", a: grupoDe(act, "gasto_operativo"), b: ant ? grupoDe(ant, "gasto_operativo") : null },
-    { nombre: "Utilidad operativa", a: total(act.utilidadOperativa), b: ant ? total(ant.utilidadOperativa) : null, fuerte: true },
-    { nombre: "Gastos no operativos", a: grupoDe(act, "no_operativo"), b: ant ? grupoDe(ant, "no_operativo") : null },
-    { nombre: "Impuestos", a: total(act.utilidadNeta) - total(act.antesImpuesto), b: ant ? total(ant.utilidadNeta) - total(ant.antesImpuesto) : null },
-    { nombre: "Utilidad neta", a: total(act.utilidadNeta), b: ant ? total(ant.utilidadNeta) : null, fuerte: true },
-  ];
-  const partidas = ["Proveedores", "Planillas y beneficios"].map((n) => ({ nombre: n, a: ra.get(n) ?? 0, b: rb ? (rb.get(n) ?? 0) : null }));
+  // ---- Estado de resultados resumido: cinco cifras; al abrir una, sus líneas ----
   const ventasB = ant ? total(ant.ingresos) : 0;
-  const filaPyg = (f: { nombre: string; a: number; b: number | null; fuerte?: boolean }, deta = false) => {
-    const d = f.b === null ? null : f.a - f.b;
+  const celdas = (a: number, b: number | null, clase: string, oscura = false, conPct = true) => {
+    const d = b === null ? null : a - b;
+    const color = d === null || Math.abs(d) < 0.5 ? "" : oscura ? (d > 0 ? "text-[#8ce0a3]" : "text-neta-peligro") : tono(d);
+    const tenue = oscura ? "text-neta-tenue" : "text-tinta-3";
     return (
-      <tr key={f.nombre} className={cx("border-b border-borde/70", f.fuerte && "bg-superficie-2 font-semibold")}>
-        <th scope="row" className={cx("px-5 py-2 text-left", f.fuerte ? "font-semibold text-tinta" : "font-normal text-tinta-2", deta && "pl-9 text-[13px]")}>{f.nombre}</th>
-        <td className={td}>{enteros(f.a, false)}</td>
-        <td className={cx(td, "text-tinta-2")}>{pct(ratio(f.a, ventas))}</td>
-        <td className={cx(td, "text-tinta-2")}>{f.b === null ? "—" : enteros(f.b, false)}</td>
-        <td className={cx(td, "text-tinta-2")}>{f.b === null ? "—" : pct(ratio(f.b, ventasB))}</td>
-        <td className={cx(td, "font-medium", tono(d))}>{d === null ? "—" : conSigno(d)}</td>
-        <td className={cx(td, tono(d))}>{f.b === null ? "—" : pctSigno(variacion(f.a, f.b))}</td>
-      </tr>
+      <>
+        <td className={clase}>{enteros(a, false)}{conPct && <span className={cx("block text-xs font-normal", tenue)}>{pct(ratio(a, ventas))}</span>}</td>
+        <td className={cx(clase, "font-normal max-sm:hidden", oscura ? "text-neta-tenue" : "text-tinta-2")}>{b === null ? "—" : <>{enteros(b, false)}{conPct && <span className={cx("block text-xs", tenue)}>{pct(ratio(b, ventasB))}</span>}</>}</td>
+        <td className={cx(clase, color)}>{d === null || b === null ? "—" : <>{conSigno(d)}{conPct && <span className="block text-xs font-normal">{pctSigno(variacion(a, b))}</span>}</>}</td>
+      </>
     );
   };
+  const resumen = ([
+    ["Ingresos totales", "ingresos", "ingresos", "var(--color-ingresos)"], ["Utilidad bruta", "utilidadBruta", "costo_ventas", "var(--color-bruta)"],
+    ["Utilidad operativa", "utilidadOperativa", "gasto_operativo", "var(--color-operativa)"], ["Utilidad antes de impuesto", "antesImpuesto", "no_operativo", "var(--color-antes)"],
+    ["Utilidad neta", "utilidadNeta", "impuesto", "var(--color-neta-tenue)"],
+  ] as const).map(([nombre, k, grupo, color]) => ({
+    nombre, color, neta: k === "utilidadNeta", a: total(act[k]), b: ant ? total(ant[k]) : null,
+    lineas: lineas.filter((l) => l.grupo === grupo).map((l) => ({ nombre: l.nombre, a: total(act.lineas[l.codigo] ?? []), b: ant ? total(ant.lineas[l.codigo] ?? []) : null })).filter((l) => Math.abs(l.a) >= 0.5 || Math.abs(l.b ?? 0) >= 0.5),
+  }));
 
   return (
     <div className="space-y-5">
-      <header className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight">Informe ejecutivo</h1>
-          <p className="mt-1 text-sm text-tinta-2">
-            Corporación Las Flores, consolidado · {nombreMeses(meses, anio)}{enCurso ? " (en curso)" : ant ? ` frente a ${nombreMeses(meses, anio - 1).toLowerCase()}` : ""} · en soles
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-3">
-          <SelectorCorte corte={corte} anios={anios} ruta="/indicadores" params={sp} hoy={hoy} />
-          <span className="no-imprimir"><BotonImprimir /></span>
-        </div>
-      </header>
+      <EncabezadoPagina
+        titulo="Informe ejecutivo"
+        descripcion={<>Corporación Las Flores, consolidado · {nombreMeses(meses, anio)}{enCurso ? " (en curso)" : ant ? ` frente a ${nombreMeses(meses, anio - 1).toLowerCase()}` : ""} · en soles</>}
+        acciones={
+          <>
+            <SelectorCorte corte={corte} anios={anios} ruta="/indicadores" params={sp} hoy={hoy} />
+            <span className="no-imprimir"><BotonImprimir /></span>
+          </>
+        }
+      />
 
-      {/* Mensaje principal e indicadores */}
-      <Tarjeta className="overflow-hidden">
-        <p className="max-w-4xl px-6 py-5 text-lg font-semibold leading-snug text-balance">{titular(act, ant, anio)}</p>
-        <dl className="grid border-t border-borde sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6">
-          {indicadores.map((k) => (
-            <div key={k.nombre} className="border-b border-r border-borde px-6 py-4 2xl:border-b-0">
-              <dt className="text-[13px] font-medium text-tinta-2">{k.nombre}</dt>
-              <dd className="cifra mt-1 text-[22px] font-bold leading-tight tracking-tight">{k.valor}</dd>
-              <dd className="mt-1 flex flex-wrap items-baseline gap-x-2 text-[13px]">
-                {k.texto && <span className={cx("cifra font-semibold", tono(k.delta))}>{k.texto}</span>}
-                <span className="text-tinta-3">{k.pie}</span>
-              </dd>
-            </div>
-          ))}
-        </dl>
-      </Tarjeta>
+      {/* Mensaje principal y las cuatro cifras */}
+      <p className="max-w-4xl text-lg font-semibold leading-snug">{titular(act, ant, anio)}</p>
+      <Indicadores lista={principales} />
 
       {/* Utilidades mes a mes */}
       <Tarjeta className="overflow-hidden">
         <TituloTarjeta titulo={`Utilidad bruta, operativa y neta, ${anio}`} descripcion="Como porcentaje de los ingresos de cada mes" />
-        <div className="px-5 pt-5">
+        <div className="p-5">
           <GraficoLineas
             titulo={`Márgenes de utilidad por mes, ${anio}`}
             unidad="porcentaje"
             alto={250}
             etiquetas={MESES_CORTOS}
             series={[
-              { nombre: "Utilidad bruta", color: "#8494a9", valores: serie("utilidadBruta") },
-              { nombre: "Utilidad operativa", color: "#2459d6", valores: serie("utilidadOperativa") },
-              { nombre: "Utilidad neta", color: "#0f172a", valores: serie("utilidadNeta") },
+              { nombre: "Utilidad bruta", color: "#0d8f7a", valores: serie("utilidadBruta") },
+              { nombre: "Utilidad operativa", color: "#7c3aed", valores: serie("utilidadOperativa") },
+              { nombre: "Utilidad neta", color: "#12294a", valores: serie("utilidadNeta") },
             ]}
           />
         </div>
-        <div className="desplazable mt-3 overflow-x-auto border-t border-borde">
-          <table className="w-full min-w-[1080px] text-[13px]">
+        <SeccionPlegable dentro titulo="Cifras de cada mes" descripcion="En miles de soles">
+        <div className="desplazable overflow-x-auto">
+          <table className="w-full min-w-[1080px] text-sm">
             <thead>
               <tr>
                 <th className={cx(th, "pl-5 text-left")}>Miles de soles</th>
@@ -180,61 +161,59 @@ async function Contenido({ searchParams }: { searchParams: PageProps<"/indicador
           </table>
         </div>
         {visibles.some(esEnCurso) && <p className="border-t border-borde px-5 py-2.5 text-xs text-tinta-3">* Mes en curso, con lo registrado hasta hoy. No entra en el gráfico ni en las comparaciones contra {anio - 1}.</p>}
+        </SeccionPlegable>
       </Tarjeta>
 
-      {/* Qué explica el cambio */}
-      {ant && (
-        <Tarjeta>
-          <TituloTarjeta titulo={`De la utilidad neta de ${anio - 1} a la de ${anio}`} descripcion="Aporte de cada rubro: en verde lo que sumó utilidad, en rojo lo que restó" />
-          <div className="p-5"><GraficoPuente titulo={`Puente de utilidad neta ${anio - 1} a ${anio}`} pasos={puente(act, ant, lineas, anio)} /></div>
-        </Tarjeta>
-      )}
-
-      <div className="grid items-start gap-5 2xl:grid-cols-2">
+      <div className="grid items-start gap-5 xl:grid-cols-2">
         <Tarjeta className="overflow-hidden">
-          <TituloTarjeta titulo="Estado de resultados resumido" descripcion={nombreMeses(meses, anio)} />
+          <TituloTarjeta titulo="Resultado resumido" descripcion="En soles y como porcentaje de los ingresos" />
           <div className="desplazable overflow-x-auto">
-            <table className="w-full min-w-[640px] text-sm">
-              <thead>
-                <tr>
-                  <th className={cx(th, "pl-5 text-left")}>Soles</th><th className={cx(th, "text-right")}>{anio}</th><th className={cx(th, "text-right")}>% ingr.</th>
-                  <th className={cx(th, "text-right")}>{anio - 1}</th><th className={cx(th, "text-right")}>% ingr.</th><th className={cx(th, "text-right")}>Variación</th><th className={cx(th, "text-right")}>%</th>
-                </tr>
-              </thead>
-              <tbody>{filasPyg.map((f) => filaPyg(f))}</tbody>
+            <table className="w-full text-sm sm:min-w-[520px]">
+              <thead><tr><th className={cx(th, "text-left")}>Concepto</th><th className={cx(th, "text-right")}>{anio}</th><th className={cx(th, "text-right max-sm:hidden")}>{anio - 1}</th><th className={cx(th, "text-right")}>Cambio</th></tr></thead>
               <tbody>
-                <tr><th colSpan={7} scope="rowgroup" className="px-5 pb-1 pt-4 text-left text-xs font-semibold text-tinta-3">Principales partidas</th></tr>
-                {partidas.map((f) => filaPyg(f))}
+                {resumen.map((f) => (
+                  <FilaPlegable
+                    key={f.nombre}
+                    titulo={f.nombre}
+                    color={f.color}
+                    className={f.neta ? "bg-neta text-white hover:bg-[#1b3a66]" : undefined}
+                    celdas={celdas(f.a, f.b, cx(td, "font-bold"), f.neta)}
+                    detalle={f.lineas.length > 0 && f.lineas.map((l) => (
+                      <tr key={l.nombre} className={tabla.filaDetalle}><th scope="row" className={tabla.thDetalle}>{l.nombre}</th>{celdas(l.a, l.b, tabla.tdDetalle, false, false)}</tr>
+                    ))}
+                  />
+                ))}
               </tbody>
             </table>
           </div>
-          <p className="border-t border-borde px-5 py-2.5 text-xs text-tinta-3">Variación en verde: a favor de la utilidad. En rojo: en contra.</p>
         </Tarjeta>
 
         <Tarjeta className="overflow-hidden">
-          <TituloTarjeta titulo="Unidades de negocio" descripcion={nombreMeses(meses, anio)} />
+          <TituloTarjeta titulo="Por negocio" descripcion="Cuánto vende y cuánto deja cada uno" />
           <div className="desplazable overflow-x-auto">
-            <table className="w-full min-w-[620px] text-sm">
-              <thead>
-                <tr>
-                  <th className={cx(th, "pl-5 text-left")}>Unidad</th><th className={cx(th, "text-right")}>Ingresos</th><th className={cx(th, "text-right")}>Particip.</th><th className={cx(th, "text-right")}>Crecim.</th>
-                  <th className={cx(th, "text-right")}>M. operativo</th><th className={cx(th, "text-right")}>Utilidad neta</th><th className={cx(th, "text-right")}>M. neto</th>
-                </tr>
-              </thead>
+            <table className="w-full min-w-[480px] text-sm">
+              <thead><tr><th className={cx(th, "text-left")}>Negocio</th><th className={cx(th, "text-right")}>Ingresos</th><th className={cx(th, "text-right")}>Utilidad neta</th><th className={cx(th, "text-right")}>Margen neto</th></tr></thead>
               <tbody>
                 {[...unidades, { nombre: "Consolidado", color: "", act, ant: previoCompleto }].map((u) => {
                   const v = total(u.act.ingresos);
+                  const n = total(u.act.utilidadNeta);
                   const c = ant ? variacion(v, total(u.ant.ingresos)) : null;
+                  const suma = !u.color;
                   return (
-                    <tr key={u.nombre} className={cx("border-b border-borde/70", !u.color && "bg-superficie-2 font-semibold")}>
-                      <th scope="row" className="px-5 py-2.5 text-left font-medium">{u.nombre}</th>
-                      <td className={td}>{v ? enteros(v, false) : "—"}</td>
-                      <td className={cx(td, "text-tinta-2")}>{v ? pct(ratio(v, ventas)) : "—"}</td>
-                      <td className={cx(td, tono(c))}>{v ? pctSigno(c) : "—"}</td>
-                      <td className={td}>{v ? pct(deVentas(u.act, "utilidadOperativa")) : "—"}</td>
-                      <td className={cx(td, total(u.act.utilidadNeta) < 0 && "text-peligro")}>{enteros(total(u.act.utilidadNeta), false)}</td>
-                      <td className={td}>{v ? pct(deVentas(u.act, "utilidadNeta")) : "—"}</td>
-                    </tr>
+                    <FilaPlegable
+                      key={u.nombre}
+                      titulo={u.nombre}
+                      color={u.color || undefined}
+                      className={suma ? "bg-neta text-white hover:bg-[#1b3a66]" : undefined}
+                      celdas={<><td className={cx(td, "font-semibold")}>{v ? enteros(v, false) : "—"}</td><td className={cx(td, "font-bold", n < 0 && (suma ? "text-neta-peligro" : "text-peligro"))}>{n ? enteros(n, false) : "—"}</td><td className={td}>{v ? pct(deVentas(u.act, "utilidadNeta")) : "—"}</td></>}
+                      detalle={v > 0 && [
+                        ["Parte de los ingresos de la corporación", pct(ratio(v, ventas)), ""],
+                        [`Crecimiento frente a ${anio - 1}`, pctSigno(c), tono(c)],
+                        ["Margen operativo", pct(deVentas(u.act, "utilidadOperativa")), ""],
+                      ].map(([t, x, color]) => (
+                        <tr key={t} className={tabla.filaDetalle}><th scope="row" colSpan={3} className={tabla.thDetalle}>{t}</th><td className={cx(tabla.tdDetalle, "font-semibold", color)}>{x}</td></tr>
+                      ))}
+                    />
                   );
                 })}
               </tbody>
@@ -243,13 +222,17 @@ async function Contenido({ searchParams }: { searchParams: PageProps<"/indicador
         </Tarjeta>
       </div>
 
-      {/* Comentario */}
+      {/* Detalle para quien quiera ver más */}
+      {ant && (
+        <SeccionPlegable titulo={`Qué cambió entre ${anio - 1} y ${anio}`} descripcion="Lo que sumó (verde) y lo que restó (rojo) a la utilidad neta">
+          <div className="p-5"><GraficoPuente titulo={`Puente de utilidad neta ${anio - 1} a ${anio}`} pasos={puente(act, ant, lineas, anio)} /></div>
+        </SeccionPlegable>
+      )}
       {hallazgos.length > 0 && (
-        <Tarjeta>
-          <TituloTarjeta titulo="Análisis del periodo" descripcion="Calculado con las cifras de este informe, de mayor a menor efecto en la utilidad" />
+        <SeccionPlegable titulo="Análisis y recomendaciones" descripcion={`${hallazgos.length} puntos, de mayor a menor efecto en la utilidad`}>
           <ol className="divide-y divide-borde">
             {hallazgos.map((h, i) => (
-              <li key={h.titulo} className="grid gap-x-6 gap-y-1 px-5 py-4 md:grid-cols-[2rem_minmax(0,1fr)_minmax(0,1.6fr)]">
+              <li key={h.titulo} className="grid gap-x-6 gap-y-1 px-5 py-4 md:grid-cols-[1.5rem_minmax(0,1fr)_minmax(0,1.6fr)]">
                 <span className="cifra text-sm font-semibold text-tinta-3">{i + 1}</span>
                 <div>
                   <p className="font-semibold">{h.titulo}</p>
@@ -264,8 +247,19 @@ async function Contenido({ searchParams }: { searchParams: PageProps<"/indicador
               </li>
             ))}
           </ol>
-        </Tarjeta>
+        </SeccionPlegable>
       )}
+      <SeccionPlegable titulo="Costo primo y punto de equilibrio" descripcion="Qué tan ajustada está la operación">
+        <dl className="grid sm:grid-cols-2">
+          {otros.map((k) => (
+            <div key={k.nombre} className="border-borde px-5 py-4 sm:[&:first-child]:border-r">
+              <dt className="text-sm font-semibold text-tinta-2">{k.nombre}</dt>
+              <dd className="cifra mt-1 text-xl font-bold">{k.valor}</dd>
+              <dd className="mt-1 text-sm text-tinta-3"><span className={cx("cifra font-semibold", tono(k.delta))}>{k.texto}</span> {k.pie}</dd>
+            </div>
+          ))}
+        </dl>
+      </SeccionPlegable>
       <p className="text-xs text-tinta-3">Emitido el {fechaLarga(hoy).toLowerCase()} con lo registrado hasta el momento. Confidencial, uso interno de gerencia.</p>
     </div>
   );

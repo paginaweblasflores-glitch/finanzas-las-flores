@@ -5,6 +5,7 @@ import { useMemo, useState, useTransition, type ReactNode } from "react";
 import { ChevronRight, ClipboardCopy, FoldVertical, LoaderCircle, UnfoldVertical } from "lucide-react";
 import { avisar } from "@/components/avisos";
 import { Desplegable } from "@/components/desplegable";
+import { SeccionPlegable } from "@/components/plegable";
 import { FiltroColumna } from "@/components/hoja/filtro-columna";
 import type { FilaCubo } from "@/lib/cache";
 import { SIN_DETALLE } from "@/lib/hojas";
@@ -79,8 +80,8 @@ export function TablaDinamica({ flujo, filas, porMes, desde, hasta, hoy, cajaId,
   // La cuenta de la hoja al empezar; «PEN» y «USD» suman todas las cuentas de esa moneda
   const [cuenta, setCuenta] = useState<string>(total ? "PEN" : String(cajaId));
   const [filtros, setFiltros] = useState<Partial<Record<Filtrable, Set<string>>>>({});
-  // Gerencia empieza con los conceptos a la vista y el detalle cerrado
-  const [cerrados, setCerrados] = useState<Set<string>>(() => new Set(total ? filas.map((f) => `/${tipoDe(f)}/${f.concepto}`) : []));
+  // Gerencia empieza solo con ingresos y egresos; conceptos y detalle se abren
+  const [cerrados, setCerrados] = useState<Set<string>>(() => new Set(total ? filas.flatMap((f) => [`/${tipoDe(f)}`, `/${tipoDe(f)}/${f.concepto}`]) : []));
   const [conTraslados, setConTraslados] = useState(false);
 
   const deCuentas = useMemo(
@@ -213,14 +214,69 @@ export function TablaDinamica({ flujo, filas, porMes, desde, hasta, hoy, cajaId,
     />
   );
 
+  const armar = (
+    <>
+          <div>
+            <p className={rotulo}>Filas</p>
+            <div className="space-y-1.5">{[0, 1, 2].slice(0, grupos.length + 1).map(campoGrupo)}</div>
+          </div>
+          <div>
+            <p className={rotulo}>Columnas</p>
+            <Desplegable
+              aria-label="Columnas"
+              valor={columna}
+              alCambiar={(v) => setColumna(v as Dimension | "")}
+              opciones={[
+                { valor: "", texto: "(ninguna)" },
+                ...disponibles.filter((d) => !grupos.includes(d) && d !== "detalle2" && d !== "concepto").map((d) => ({ valor: d, texto: NOMBRES[d] })),
+              ]}
+              className={elegir}
+            />
+          </div>
+          <div className="grid grid-cols-2 gap-2">
+            <div>
+              <p className={rotulo}>Valores</p>
+              <Desplegable aria-label="Valores" valor={valor} alCambiar={(v) => setValor(v as "importe" | "cantidad")} opciones={[{ valor: "importe", texto: "Suma" }, { valor: "cantidad", texto: "Cantidad" }]} className={elegir} />
+            </div>
+            <div>
+              <p className={rotulo}>Orden</p>
+              <Desplegable aria-label="Orden" valor={orden} alCambiar={(v) => setOrden(v as "az" | "monto")} opciones={[{ valor: "az", texto: "A a Z" }, { valor: "monto", texto: "Por monto" }]} className={elegir} />
+            </div>
+          </div>
+    </>
+  );
+  const filtrar = (
+          <div>
+            <p className={rotulo}>Filtros</p>
+            <ul className="space-y-1.5">
+              {filtrables.map((k) => (
+                <li key={k} className="flex h-9 items-center justify-between rounded-lg border border-borde-fuerte px-2.5 text-sm">
+                  <span>{NOMBRES[k]} <span className="text-tinta-3">{filtros[k] ? `(${filtros[k].size})` : "(todo)"}</span></span>
+                  <FiltroColumna
+                    titulo={NOMBRES[k]}
+                    valores={[...new Set(registros.map((r) => r[k]))].sort((a, b) => a.localeCompare(b, "es"))}
+                    marcados={filtros[k] ?? null}
+                    alCambiar={(s) => setFiltros((f) => {
+                      const n = { ...f };
+                      if (s) n[k] = s;
+                      else delete n[k];
+                      return n;
+                    })}
+                  />
+                </li>
+              ))}
+            </ul>
+          </div>
+  );
+
   return (
     <div className="space-y-4">
       {/* Cierre del periodo */}
       <dl className={cx("grid overflow-hidden rounded-xl border border-borde bg-superficie shadow-tarjeta sm:grid-cols-2", cierre.length === 5 ? "lg:grid-cols-5" : "lg:grid-cols-4")}>
         {cierre.map(([t, v], i) => (
-          <div key={t} title={t === "Traslados por cuadrar" ? "Dinero que salió de una cuenta propia y aún no figura como recibido en otra, o al revés. Si todo está confirmado es cero." : undefined} className={cx("border-b border-r border-borde px-5 py-3", i === cierre.length - 1 && "bg-primario-suave")}>
-            <dt className="text-xs font-semibold text-tinta-2">{t}</dt>
-            <dd className={cx("cifra mt-0.5 text-lg font-bold", v < -0.005 ? "text-peligro" : "text-tinta")}>{moneda} {cifra(v) || "0.00"}</dd>
+          <div key={t} title={t === "Traslados por cuadrar" ? "Dinero que salió de una cuenta propia y aún no figura como recibido en otra, o al revés. Si todo está confirmado es cero." : undefined} className={cx("border-b border-r border-borde px-5 py-3", i === cierre.length - 1 && "bg-neta text-white")}>
+            <dt className={cx("text-xs font-semibold", i === cierre.length - 1 ? "text-neta-tenue" : "text-tinta-2")}>{t}</dt>
+            <dd className={cx("cifra mt-0.5 text-xl font-bold", v < -0.005 && (i === cierre.length - 1 ? "text-neta-peligro" : "text-peligro"))}>{moneda} {cifra(v) || "0.00"}</dd>
           </div>
         ))}
       </dl>
@@ -228,7 +284,7 @@ export function TablaDinamica({ flujo, filas, porMes, desde, hasta, hoy, cajaId,
 
       <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_268px]">
         {/* La tabla */}
-        <section className={cx("min-w-0 overflow-hidden rounded-xl border border-borde-fuerte bg-white shadow-tarjeta transition-opacity", cargando && "opacity-60")} aria-busy={cargando}>
+        <section className={cx("min-w-0 overflow-hidden rounded-xl border border-borde bg-white shadow-tarjeta transition-opacity", cargando && "opacity-60")} aria-busy={cargando}>
           <div className="flex flex-wrap items-center gap-2 border-b border-borde px-3 py-2">
             <p className="mr-auto px-1 text-sm font-semibold">
               {valor === "importe" ? "Suma de importe" : "Cantidad de registros"}
@@ -240,8 +296,8 @@ export function TablaDinamica({ flujo, filas, porMes, desde, hasta, hoy, cajaId,
             <button type="button" onClick={() => setCerrados(new Set(conHijos(raiz)))} className={cx(botonBarra, "text-tinta-2 hover:bg-fondo")}><FoldVertical className="size-4" aria-hidden />Contraer</button>
             <button type="button" onClick={copiar} className={cx(botonBarra, "text-primario hover:bg-primario-suave")}><ClipboardCopy className="size-4" aria-hidden />Copiar a Excel</button>
           </div>
-          <div className="desplazable max-h-[calc(100dvh-13rem)] min-h-[300px] overflow-auto">
-            <table className="w-full border-separate border-spacing-0 text-[13px]">
+          <div className={cx("desplazable max-h-[calc(100dvh-13rem)] overflow-auto", !total && "min-h-[300px]")}>
+            <table className="w-full border-separate border-spacing-0 text-sm">
               <thead className="sticky top-0 z-[2]">
                 <tr className="font-bold">
                   <th scope="col" className={cx(borde, "sticky left-0 z-[1] min-w-[220px] border-b-[#9bc2e6] bg-[#ddebf7] px-3 py-2 text-left")}>{grupos.map((g) => NOMBRES[g]).join(" / ")}</th>
@@ -315,8 +371,8 @@ export function TablaDinamica({ flujo, filas, porMes, desde, hasta, hoy, cajaId,
                 ir(String(d.get("desde")), String(d.get("hasta")));
               }}
             >
-              <label className="text-xs text-tinta-2">Desde<input type="date" name="desde" required defaultValue={desde} className={cx(elegir, "mt-0.5 px-1.5 text-[12.5px]")} /></label>
-              <label className="text-xs text-tinta-2">Hasta<input type="date" name="hasta" required defaultValue={hasta} className={cx(elegir, "mt-0.5 px-1.5 text-[12.5px]")} /></label>
+              <label className="text-xs text-tinta-2">Desde<input type="date" name="desde" required defaultValue={desde} className={cx(elegir, "mt-0.5 px-1.5 text-xs")} /></label>
+              <label className="text-xs text-tinta-2">Hasta<input type="date" name="hasta" required defaultValue={hasta} className={cx(elegir, "mt-0.5 px-1.5 text-xs")} /></label>
               <button type="submit" className="col-span-2 flex h-8 items-center justify-center gap-2 rounded-lg border border-borde-fuerte text-sm font-semibold text-tinta hover:bg-superficie-2">
                 {cargando && <LoaderCircle className="size-4 animate-spin" aria-hidden />}Aplicar fechas
               </button>
@@ -338,7 +394,7 @@ export function TablaDinamica({ flujo, filas, porMes, desde, hasta, hoy, cajaId,
                 className={elegir}
               />
               {total && variasCuentas && (
-                <label className="mt-2 flex cursor-pointer items-center gap-2 text-[13px] text-tinta-2">
+                <label className="mt-2 flex cursor-pointer items-center gap-2 text-sm text-tinta-2">
                   <input type="checkbox" checked={conTraslados} onChange={(e) => setConTraslados(e.target.checked)} className="size-4 accent-[var(--color-primario)]" />
                   Incluir traslados entre cuentas propias
                 </label>
@@ -346,54 +402,7 @@ export function TablaDinamica({ flujo, filas, porMes, desde, hasta, hoy, cajaId,
             </div>
           )}
 
-          <div>
-            <p className={rotulo}>Filas</p>
-            <div className="space-y-1.5">{[0, 1, 2].slice(0, grupos.length + 1).map(campoGrupo)}</div>
-          </div>
-          <div>
-            <p className={rotulo}>Columnas</p>
-            <Desplegable
-              aria-label="Columnas"
-              valor={columna}
-              alCambiar={(v) => setColumna(v as Dimension | "")}
-              opciones={[
-                { valor: "", texto: "(ninguna)" },
-                ...disponibles.filter((d) => !grupos.includes(d) && d !== "detalle2" && d !== "concepto").map((d) => ({ valor: d, texto: NOMBRES[d] })),
-              ]}
-              className={elegir}
-            />
-          </div>
-          <div className="grid grid-cols-2 gap-2">
-            <div>
-              <p className={rotulo}>Valores</p>
-              <Desplegable aria-label="Valores" valor={valor} alCambiar={(v) => setValor(v as "importe" | "cantidad")} opciones={[{ valor: "importe", texto: "Suma" }, { valor: "cantidad", texto: "Cantidad" }]} className={elegir} />
-            </div>
-            <div>
-              <p className={rotulo}>Orden</p>
-              <Desplegable aria-label="Orden" valor={orden} alCambiar={(v) => setOrden(v as "az" | "monto")} opciones={[{ valor: "az", texto: "A a Z" }, { valor: "monto", texto: "Por monto" }]} className={elegir} />
-            </div>
-          </div>
-          <div>
-            <p className={rotulo}>Filtros</p>
-            <ul className="space-y-1.5">
-              {filtrables.map((k) => (
-                <li key={k} className="flex h-9 items-center justify-between rounded-lg border border-borde-fuerte px-2.5 text-sm">
-                  <span>{NOMBRES[k]} <span className="text-tinta-3">{filtros[k] ? `(${filtros[k].size})` : "(todo)"}</span></span>
-                  <FiltroColumna
-                    titulo={NOMBRES[k]}
-                    valores={[...new Set(registros.map((r) => r[k]))].sort((a, b) => a.localeCompare(b, "es"))}
-                    marcados={filtros[k] ?? null}
-                    alCambiar={(s) => setFiltros((f) => {
-                      const n = { ...f };
-                      if (s) n[k] = s;
-                      else delete n[k];
-                      return n;
-                    })}
-                  />
-                </li>
-              ))}
-            </ul>
-          </div>
+          {total ? <>{filtrar}<div className="-mx-4 -mb-4"><SeccionPlegable dentro titulo="Cambiar filas y columnas"><div className="space-y-4 p-4">{armar}</div></SeccionPlegable></div></> : <>{armar}{filtrar}</>}
           {porMes && <p className="text-xs text-tinta-3">En rangos de más de tres meses se suma por mes completo, sin {menor ? "responsable" : "detalle 2"} ni día.</p>}
         </section>
       </div>

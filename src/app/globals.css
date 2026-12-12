@@ -23,26 +23,45 @@
 
   /* Superficies */
   /* Fondo un tono más frío que las tarjetas, para que cada tarjeta se despegue */
-  --color-fondo: #ebeff5;
+  --color-fondo: #e6ebf3;
   --color-superficie: #ffffff;
-  --color-superficie-2: #f5f7fb;
-  --color-borde: #dbe2ec;
-  /* Borde de campos y controles: visible sin ser pesado (≥3:1 contra el blanco no aplica a bordes decorativos) */
-  --color-borde-fuerte: #bfcad8;
+  --color-superficie-2: #f2f5fa;
+  --color-borde: #d5dde8;
+  /* Borde de campos y controles: 3:1 contra el blanco (WCAG 1.4.11), para que se note dónde se escribe */
+  --color-borde-fuerte: #8593a7;
   /* Cabecera de tablas: banda clara pero inconfundible */
-  --color-cabecera: #e8edf4;
-  --color-borde-cabecera: #cdd6e2;
+  --color-cabecera: #dde6f2;
+  --color-borde-cabecera: #b4c2d6;
 
   /* Texto */
   --color-tinta: #0f172a;
-  --color-tinta-2: #475569;
-  --color-tinta-3: #5b6b81;
+  --color-tinta-2: #3d4a5e;
+  --color-tinta-3: #56657a;
 
   /* Marca */
   --color-primario: #2459d6;
   --color-primario-oscuro: #1b46ad;
   --color-primario-suave: #e8effd;
   --color-acento: #f2a600;
+
+  /* Cada cifra del estado de resultados tiene su color, el mismo en todas las pantallas y gráficos.
+     Verde y rojo quedan libres: solo significan a favor y en contra. */
+  --color-ingresos: #2459d6;
+  --color-ingresos-suave: #e8effd;
+  --color-bruta: #0d8f7a;
+  --color-bruta-suave: #e0f4f0;
+  --color-operativa: #7c3aed;
+  --color-operativa-suave: #f0eafd;
+  --color-antes: #64748b;
+  --color-antes-suave: #eef1f5;
+  /* El resultado final: franja azul marino con texto blanco */
+  --color-neta: #12294a;
+  --color-neta-tenue: #b9c9e0;
+  --color-neta-peligro: #ffb3b3;
+
+  /* Letra: nada por debajo de 12 px; tablas a 14 px */
+  --text-xs: 0.8125rem;
+  --text-xs--line-height: 1.125rem;
 
   /* Estados (siempre con ícono y texto) */
   --color-exito: #0b7a26;
@@ -64,7 +83,7 @@
   --color-serie-7: #6a4ce2;
   --color-serie-8: #ec4647;
 
-  --shadow-tarjeta: 0 1px 2px rgb(15 23 42 / 0.06), 0 2px 8px -2px rgb(15 23 42 / 0.08);
+  --shadow-tarjeta: 0 1px 2px rgb(15 23 42 / 0.08), 0 4px 14px -4px rgb(15 23 42 / 0.14);
   --shadow-flotante: 0 12px 32px -8px rgb(15 23 42 / 0.22), 0 4px 10px -4px rgb(15 23 42 / 0.12);
 }
 
@@ -75,13 +94,12 @@ html {
 body {
   background: var(--color-fondo);
   color: var(--color-tinta);
-  font-feature-settings: "tnum" 0, "cv11" 1;
 }
 
-/* Cifras alineadas en tablas y tarjetas */
-.cifra {
-  font-variant-numeric: tabular-nums;
-  letter-spacing: -0.01em;
+/* Cifras alineadas: todos los dígitos miden lo mismo. No usar font-feature-settings "tnum": anula esto. */
+.cifra,
+table {
+  font-variant-numeric: lining-nums tabular-nums;
 }
 
 /* Campos: hundidos un poco y con borde que se oscurece al pasar el mouse.

@@ -19,6 +19,68 @@ export function claseBoton(variante: keyof typeof boton = "primario", extra?: st
 }
 
 /* ------------------------------------------------------------------ */
+/* Tablas: las mismas medidas en todo el sistema                        */
+/* ------------------------------------------------------------------ */
+export const tabla = {
+  th: "whitespace-nowrap border-b border-borde-cabecera bg-cabecera px-4 py-2.5 text-xs font-semibold text-tinta",
+  td: "cifra whitespace-nowrap px-4 py-3 text-right align-top",
+  /** Filas del detalle que se abre. */
+  tdDetalle: "cifra whitespace-nowrap px-4 py-2 text-right align-top",
+  thDetalle: "py-2 pl-10 pr-3 text-left align-top font-normal text-tinta-2",
+  filaDetalle: "border-b border-borde/60 bg-superficie-2 text-tinta-2",
+  /** Cierre de la tabla: la cifra que resume todo. */
+  total: "bg-neta font-bold text-white",
+};
+
+/** Los indicadores principales: pocos, grandes y cada uno con su color. */
+export interface Indicador {
+  nombre: string;
+  valor: string;
+  color: "ingresos" | "bruta" | "operativa" | "neta" | "antes";
+  icono: LucideIcon;
+  /** Cambio contra el periodo anterior, ya redactado. */
+  cambio?: string;
+  aFavor?: boolean | null;
+  pie?: string;
+}
+const COLOR_INDICADOR = {
+  ingresos: ["border-t-ingresos", "bg-ingresos-suave text-ingresos"],
+  bruta: ["border-t-bruta", "bg-bruta-suave text-bruta"],
+  operativa: ["border-t-operativa", "bg-operativa-suave text-operativa"],
+  antes: ["border-t-antes", "bg-antes-suave text-antes"],
+  neta: ["border-t-neta bg-neta text-white", "bg-white/15 text-white"],
+} as const;
+
+export function Indicadores({ lista }: { lista: Indicador[] }) {
+  return (
+    <dl className={cx("grid gap-4 sm:grid-cols-2", lista.length === 3 ? "xl:grid-cols-3" : "xl:grid-cols-4")}>
+      {lista.map(({ icono: Icono, ...k }) => {
+        const neta = k.color === "neta";
+        return (
+          <div key={k.nombre} className={cx("rounded-2xl border border-t-4 border-borde px-5 pb-4 pt-4 shadow-tarjeta", COLOR_INDICADOR[k.color][0], !neta && "bg-superficie")}>
+            <dt className={cx("flex items-center justify-between gap-3 text-sm font-semibold", neta ? "text-white" : "text-tinta-2")}>
+              {k.nombre}
+              <span className={cx("grid size-8 shrink-0 place-items-center rounded-lg", COLOR_INDICADOR[k.color][1])}><Icono className="size-[18px]" aria-hidden /></span>
+            </dt>
+            <dd className="cifra mt-1 whitespace-nowrap text-[26px] font-bold leading-tight tracking-tight">{k.valor}</dd>
+            {(k.cambio || k.pie) && (
+              <dd className={cx("mt-1.5 flex flex-wrap items-baseline gap-x-2 text-xs", neta ? "text-neta-tenue" : "text-tinta-3")}>
+                {k.cambio && (
+                  <span className={cx("cifra font-bold", k.aFavor == null ? "" : neta ? (k.aFavor ? "text-[#8ce0a3]" : "text-neta-peligro") : k.aFavor ? "text-exito" : "text-peligro")}>
+                    {k.aFavor == null ? "" : k.aFavor ? "▲ " : "▼ "}{k.cambio}
+                  </span>
+                )}
+                {k.pie}
+              </dd>
+            )}
+          </div>
+        );
+      })}
+    </dl>
+  );
+}
+
+/* ------------------------------------------------------------------ */
 export function Tarjeta({ children, className }: { children: ReactNode; className?: string }) {
   return (
     <section className={cx("rounded-2xl border border-borde bg-superficie shadow-tarjeta", className)}>
@@ -39,7 +101,7 @@ export function TituloTarjeta({
           </span>
         )}
         <div className="min-w-0">
-          <h2 className="text-[15px] font-bold text-tinta">{titulo}</h2>
+          <h2 className="text-base font-bold text-tinta">{titulo}</h2>
           {descripcion && <p className="mt-0.5 text-sm text-tinta-3">{descripcion}</p>}
         </div>
       </div>
@@ -53,8 +115,8 @@ export function EncabezadoPagina({
 }: { titulo: string; descripcion?: ReactNode; acciones?: ReactNode }) {
   return (
     <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
-      <div className="min-w-0">
-        <h1 className="text-2xl font-bold tracking-tight text-tinta">{titulo}</h1>
+      <div className="min-w-0 flex-1 basis-80">
+        <h1 className="text-[26px] font-bold leading-tight tracking-tight text-tinta">{titulo}</h1>
         {descripcion && <p className="mt-1 max-w-3xl text-sm text-tinta-2">{descripcion}</p>}
       </div>
       {acciones && <div className="flex flex-wrap items-center gap-2">{acciones}</div>}

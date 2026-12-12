@@ -26,7 +26,7 @@ export function GraficoLineas({
   const { ref, ancho } = useAncho<HTMLDivElement>();
   const [activo, setActivo] = useState<number | null>(null);
 
-  const margen = { arriba: 12, derecha: 16, abajo: 28, izquierda: 56 };
+  const margen = { arriba: 12, derecha: 24, abajo: 28, izquierda: 56 };
   const todos = [...series.flatMap((s) => s.valores), ...(banda ? [...banda.min, ...banda.max] : [])].filter((v): v is number => v !== null);
   const { min, max, valores: marcas } = escalaY(Math.max(...todos, 0), Math.min(...todos, 0));
   const w = Math.max(ancho - margen.izquierda - margen.derecha, 10);
@@ -75,13 +75,13 @@ export function GraficoLineas({
             {marcas.map((m) => (
               <g key={m}>
                 <line x1={margen.izquierda} x2={ancho - margen.derecha} y1={y(m)} y2={y(m)} stroke={m === 0 ? "#cbd5e1" : "#eef2f6"} />
-                <text x={margen.izquierda - 8} y={y(m)} dy="0.32em" textAnchor="end" className="fill-tinta-3 text-[11px]">
+                <text x={margen.izquierda - 8} y={y(m)} dy="0.32em" textAnchor="end" className="fill-tinta-3 text-[12px]">
                   {esFormatoMonetario ? compacto(m) : formato(m)}
                 </text>
               </g>
             ))}
             {etiquetas.map((et, i) => (
-              i % salto === 0 && <text key={et + i} x={x(i)} y={alto - 8} textAnchor={i === etiquetas.length - 1 && et.length > 4 ? "end" : "middle"} className="fill-tinta-3 text-[11px]">
+              i % salto === 0 && <text key={et + i} x={x(i)} y={alto - 8} textAnchor="middle" className="fill-tinta-3 text-[12px]">
                 {et}
               </text>
             ))}

@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 import { History } from "lucide-react";
+import { FilaPlegable } from "@/components/plegable";
 import { TablaPaginada } from "@/components/paginacion";
 import { SelectorRuta } from "@/components/selector-ruta";
-import { EncabezadoPagina, EstadoVacio, Insignia, Tarjeta } from "@/components/ui";
+import { EncabezadoPagina, EstadoVacio, Insignia, tabla, Tarjeta } from "@/components/ui";
 import { leerCambios, leerCatalogos } from "@/lib/cache";
 import { empresaDe, SIN_DETALLE } from "@/lib/hojas";
 import { exigirModulo } from "@/lib/sesion";
@@ -59,46 +60,49 @@ async function Contenido({ searchParams }: { searchParams: PageProps<"/historial
           <EstadoVacio icono={History} titulo="Sin cambios" texto="Cuando alguien corrija o anule una fila, aparecerá aquí con el dato anterior y el nuevo." />
         ) : (
           <TablaPaginada
-            className="w-full min-w-[900px] text-sm"
+            className="w-full min-w-[720px] text-sm"
             nombre="cambios"
             encabezado={
-              <tr className="border-b border-borde-cabecera bg-cabecera text-left text-xs font-semibold text-tinta-2">
-                <th className="px-5 py-3">Cuándo</th><th className="px-3 py-3">Quién</th><th className="px-3 py-3">Qué hizo</th><th className="px-3 py-3">Fila</th><th className="px-3 py-3">Antes → después</th>
-              </tr>
+              <tr>{["Qué hizo", "Quién", "Cuándo", "Fila"].map((t) => <th key={t} className={`${tabla.th} text-left`}>{t}</th>)}</tr>
             }
             filas={cambios.map((c) => {
               const antes = datosDe(cat, c.antes);
               const despues = datosDe(cat, c.despues);
               const distintos = Object.keys(antes).filter((k) => antes[k] !== despues[k]);
               return (
-                <tr key={c.id} className="border-b border-borde/70 align-top">
-                  <td className="whitespace-nowrap px-5 py-3 text-tinta-2">{fechaHora(c.fecha)}</td>
-                  <td className="px-3 py-3">
-                    <p className="font-medium">{nombre(c.usuario_id)?.nombre ?? "Usuario"}</p>
-                    <p className="text-xs text-tinta-3">{nombre(c.usuario_id)?.cargo}</p>
-                  </td>
-                  <td className="px-3 py-3"><Insignia tono={c.accion === "anulacion" ? "peligro" : "aviso"}>{c.accion === "anulacion" ? "Anuló" : "Corrigió"}</Insignia></td>
-                  <td className="px-3 py-3 text-tinta-2">
-                    <p className="font-medium text-tinta">{antes.Concepto}</p>
-                    <p className="text-xs">{antes.Fecha} · {antes.Comprobante} · {antes.Importe}</p>
-                  </td>
-                  <td className="px-3 py-3">
-                    {c.accion === "anulacion" ? (
-                      <span>Motivo: {c.despues.anulado_motivo}</span>
-                    ) : distintos.length ? (
-                      <dl className="space-y-1">
-                        {distintos.map((k) => (
-                          <div key={k} className="flex flex-wrap gap-x-2">
-                            <dt className="text-tinta-3">{k}:</dt>
-                            <dd><del className="text-peligro">{antes[k] || "—"}</del> → <ins className="font-medium text-exito no-underline">{despues[k] || "—"}</ins></dd>
-                          </div>
-                        ))}
-                      </dl>
-                    ) : (
-                      <span className="text-tinta-3">Cambió un monto de banco de la misma fila o la guardó sin cambios</span>
-                    )}
-                  </td>
-                </tr>
+                <FilaPlegable
+                  key={c.id}
+                  titulo={<Insignia tono={c.accion === "anulacion" ? "peligro" : "aviso"}>{c.accion === "anulacion" ? "Anuló" : "Corrigió"}</Insignia>}
+                  nota={c.accion === "anulacion" ? undefined : distintos.length ? distintos.join(", ") : undefined}
+                  celdas={
+                    <>
+                      <td className="px-4 py-3 align-top font-semibold">{nombre(c.usuario_id)?.nombre ?? "Usuario"}</td>
+                      <td className="cifra whitespace-nowrap px-4 py-3 align-top text-tinta-2">{fechaHora(c.fecha)}</td>
+                      <td className="px-4 py-3 align-top"><span className="font-medium">{antes.Concepto}</span><span className="cifra block text-xs text-tinta-3">{antes.Fecha} · {antes.Importe}</span></td>
+                    </>
+                  }
+                  detalle={
+                    <tr className={tabla.filaDetalle}>
+                      <td colSpan={4} className="py-3 pl-10 pr-4">
+                        {c.accion === "anulacion" ? (
+                          <p>Motivo: <span className="font-medium text-tinta">{c.despues.anulado_motivo}</span></p>
+                        ) : distintos.length ? (
+                          <dl className="space-y-1">
+                            {distintos.map((k) => (
+                              <div key={k} className="flex flex-wrap gap-x-2">
+                                <dt className="w-28 text-tinta-3">{k}</dt>
+                                <dd><del className="text-peligro">{antes[k] || "—"}</del> → <ins className="font-semibold text-exito no-underline">{despues[k] || "—"}</ins></dd>
+                              </div>
+                            ))}
+                          </dl>
+                        ) : (
+                          <p>Cambió un monto de banco de la misma fila o la guardó sin cambios.</p>
+                        )}
+                        <p className="mt-2 text-xs text-tinta-3">{[nombre(c.usuario_id)?.cargo, antes.Comprobante && `Comprobante ${antes.Comprobante}`].filter(Boolean).join(" · ")}</p>
+                      </td>
+                    </tr>
+                  }
+                />
               );
             })}
           />

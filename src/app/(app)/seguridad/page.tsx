@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 import { Laptop, ShieldAlert, ShieldCheck, Smartphone, Tablet } from "lucide-react";
 import { BotonMarcarVistos } from "./boton-vistos";
+import { FilaPlegable } from "@/components/plegable";
 import { TablaPaginada } from "@/components/paginacion";
-import { EncabezadoPagina, EstadoVacio, Insignia, Tarjeta, TarjetaKpi, TituloTarjeta } from "@/components/ui";
+import { EncabezadoPagina, EstadoVacio, Insignia, tabla, Tarjeta, TarjetaKpi, TituloTarjeta } from "@/components/ui";
 import { leerAccesos, leerCatalogos } from "@/lib/cache";
 import { exigirModulo } from "@/lib/sesion";
 import { cx, fechaHora } from "@/lib/utils";
@@ -41,32 +42,33 @@ async function Contenido() {
           <EstadoVacio icono={ShieldCheck} titulo="Sin ingresos registrados" />
         ) : (
           <TablaPaginada
-            className="w-full min-w-[760px] text-sm"
+            className="w-full min-w-[560px] text-sm"
             nombre="ingresos"
             encabezado={
-
-                <tr className="border-b border-borde-cabecera bg-cabecera text-left text-xs font-semibold uppercase tracking-wide text-tinta-2">
-                  <th className="px-5 py-3">Usuario</th><th className="px-3 py-3">Fecha y hora</th><th className="px-3 py-3">Equipo</th>
-                  <th className="px-3 py-3">Navegador</th><th className="px-3 py-3">IP</th><th className="px-3 py-3">Estado</th>
-                </tr>
+                <tr>{["Usuario", "Fecha y hora", "Equipo", "Estado"].map((t) => <th key={t} className={cx(tabla.th, "text-left")}>{t}</th>)}</tr>
             }
             filas={accesos.map((a) => {
                   const Icono = a.dispositivo === "Celular" ? Smartphone : a.dispositivo === "Tablet" ? Tablet : Laptop;
                   return (
-                    <tr key={a.id} className={cx("border-b border-borde/70", !a.visto && "bg-aviso-suave/40")}>
-                      <td className="px-5 py-3 font-medium">{nombre(a.usuario_id)}</td>
-                      <td className="px-3 py-3 text-tinta-2">{fechaHora(a.fecha)}</td>
-                      <td className="px-3 py-3 text-tinta-2"><span className="flex items-center gap-1.5"><Icono className="size-4 text-tinta-3" />{a.dispositivo} · {a.sistema}</span></td>
-                      <td className="px-3 py-3 text-tinta-2">{a.navegador}</td>
-                      <td className="px-3 py-3 font-mono text-xs text-tinta-2">{a.ip ?? "—"}</td>
-                      <td className="px-3 py-3">
-                        <span className="flex flex-wrap gap-1">
-                          {a.nuevo_dispositivo && <Insignia tono="peligro">Equipo nuevo</Insignia>}
-                          {!a.visto && <Insignia tono="aviso">Sin revisar</Insignia>}
-                          {a.visto && !a.nuevo_dispositivo && <Insignia tono="exito">Normal</Insignia>}
-                        </span>
-                      </td>
-                    </tr>
+                    <FilaPlegable
+                      key={a.id}
+                      titulo={nombre(a.usuario_id)}
+                      className={a.visto ? undefined : "bg-aviso-suave/50"}
+                      celdas={
+                        <>
+                          <td className="cifra whitespace-nowrap px-4 py-3 align-top text-tinta-2">{fechaHora(a.fecha)}</td>
+                          <td className="px-4 py-3 align-top text-tinta-2"><span className="flex items-center gap-1.5"><Icono className="size-4 text-tinta-3" aria-hidden />{a.dispositivo}</span></td>
+                          <td className="px-4 py-3 align-top">
+                            <span className="flex flex-wrap gap-1">
+                              {a.nuevo_dispositivo && <Insignia tono="peligro">Equipo nuevo</Insignia>}
+                              {!a.visto && <Insignia tono="aviso">Sin revisar</Insignia>}
+                              {a.visto && !a.nuevo_dispositivo && <Insignia tono="exito">Normal</Insignia>}
+                            </span>
+                          </td>
+                        </>
+                      }
+                      detalle={<tr className={tabla.filaDetalle}><td colSpan={4} className="py-2.5 pl-10 pr-4">{a.sistema} · {a.navegador} · IP <span className="cifra">{a.ip ?? "sin dato"}</span></td></tr>}
+                    />
                   );
                 })}
           />

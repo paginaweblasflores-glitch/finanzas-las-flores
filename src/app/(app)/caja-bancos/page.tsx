@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
-import { Fragment } from "react";
 import { FiltrosMovimientos } from "@/components/movimientos/controles";
+import { FilaPlegable, SeccionPlegable } from "@/components/plegable";
 import { TablaPaginada } from "@/components/paginacion";
 import { SelectorPeriodo } from "@/components/selector-periodo";
-import { EncabezadoPagina, EstadoVacio, Insignia, Tarjeta, TituloTarjeta } from "@/components/ui";
+import { EncabezadoPagina, EstadoVacio, Indicadores, Insignia, tabla, Tarjeta, TituloTarjeta, type Indicador } from "@/components/ui";
 import { leerCatalogos, leerEntregasPendientes, leerMovimientos, leerPyg, leerSaldos, leerSaldosAl } from "@/lib/cache";
 import { calcularResultado, enteros, total } from "@/lib/ejecutivo";
 import { SIN_DETALLE } from "@/lib/hojas";
@@ -11,7 +11,7 @@ import { efecto } from "@/lib/movimientos";
 import { exigirModulo } from "@/lib/sesion";
 import type { Cuenta } from "@/lib/tipos";
 import { cx, hoyLima, monto, nombrePeriodo, periodoDe, periodoValido, rangoDePeriodo, soles } from "@/lib/utils";
-import { Search } from "lucide-react";
+import { CalendarClock, CreditCard, Search, Truck, Wallet } from "lucide-react";
 
 export const metadata: Metadata = { title: "Tesorería" };
 
@@ -23,7 +23,7 @@ const GRUPOS: { tipo: Cuenta["tipo"]; titulo: string }[] = [
   { tipo: "banco", titulo: "Bancos" }, { tipo: "efectivo", titulo: "Efectivo" }, { tipo: "caja_menor", titulo: "Cajas menores" }, { tipo: "por_cobrar", titulo: "Por depositar (Culqi)" },
 ];
 const cifra = (v: number) => (Math.abs(v) < 0.005 ? "—" : `${v < 0 ? "−" : ""}${monto(Math.abs(v))}`);
-const th = "border-b border-borde-cabecera bg-cabecera px-4 py-2.5 text-xs font-semibold text-tinta-2";
+const { th } = tabla;
 const td = "border-b border-borde/70 px-4 py-2.5";
 
 /** Posición de caja de la corporación: cuánto hay, dónde, para cuántos días alcanza y cada movimiento, solo para consultar. */
@@ -74,7 +74,6 @@ async function Contenido({ searchParams }: { searchParams: PageProps<"/caja-banc
     }
     return { c, inicio, entra, sale, fin: inicio + entra + sale };
   });
-  const totalSoles = (k: "inicio" | "entra" | "sale" | "fin") => flujo.filter((f) => enSoles(f.c)).reduce((s, f) => s + f[k], 0);
 
   // ---- Consulta de movimientos ----
   const texto = (sp.q ?? "").trim().toLowerCase();
@@ -87,74 +86,59 @@ async function Contenido({ searchParams }: { searchParams: PageProps<"/caja-banc
     (!texto || [m.descripcion, m.responsable, m.comprobante].some((v) => v?.toLowerCase().includes(texto))),
   );
 
-  const posicion: [string, string, string][] = [
-    ["Disponible", enteros(disponible), "Bancos, efectivo y cajas, en soles"],
-    ["Días de operación cubiertos", dias === null ? "—" : String(dias), gastoMes ? `Gasto promedio de ${enteros(gastoMes)} al mes` : "Sin meses cerrados para calcular"],
-    ["Por depositar", enteros(porDepositar), porDepositar < 0 ? "Culqi abonó más de lo registrado: revisar" : "Ventas con tarjeta que Culqi aún no abona"],
-    ["En dólares", `US$ ${enteros(dolares, false)}`, "Banco y efectivo, sin convertir"],
-    ["En camino a las cajas", enteros(transito), transito ? `${pendientes.length} por confirmar` : "Todo confirmado"],
+  const principales: Indicador[] = [
+    { nombre: "Dinero disponible hoy", valor: enteros(disponible), color: "neta", icono: Wallet, pie: `Bancos, efectivo y cajas${dolares ? `, más US$ ${enteros(dolares, false)}` : ""}` },
+    { nombre: "Alcanza para", valor: dias === null ? "—" : `${dias} días`, color: "ingresos", icono: CalendarClock, pie: gastoMes ? `Con un gasto de ${enteros(gastoMes)} al mes` : "Sin meses cerrados para calcular" },
+    { nombre: "Culqi por depositar", valor: enteros(porDepositar), color: "operativa", icono: CreditCard, pie: porDepositar < 0 ? "Culqi abonó más de lo registrado: revisar" : "Ventas con tarjeta aún no abonadas" },
+    { nombre: "En camino a las cajas", valor: enteros(transito), color: "bruta", icono: Truck, pie: transito ? `${pendientes.length} por confirmar` : "Todo confirmado" },
   ];
+  const celdas = (x: { inicio: number; entra: number; sale: number; fin: number }, moneda: string, clase: string, oscura = false) => (
+    <>
+      <td className={cx(clase, "max-sm:hidden", !oscura && "text-tinta-2")}>{cifra(x.inicio)}</td>
+      <td className={cx(clase, "max-sm:hidden")}>{cifra(x.entra)}</td>
+      <td className={cx(clase, "max-sm:hidden", x.sale < -0.005 && (oscura ? "text-neta-peligro" : "text-peligro"))}>{cifra(x.sale)}</td>
+      <td className={cx(clase, "font-bold", x.fin < -0.005 && (oscura ? "text-neta-peligro" : "text-peligro"))}>{moneda} {cifra(x.fin)}</td>
+    </>
+  );
+  const sumar = (lista: typeof flujo) => lista.reduce((s, f) => ({ inicio: s.inicio + f.inicio, entra: s.entra + f.entra, sale: s.sale + f.sale, fin: s.fin + f.fin }), { inicio: 0, entra: 0, sale: 0, fin: 0 });
+  const grupos = [
+    ...GRUPOS.map((g) => ({ titulo: g.titulo, moneda: "S/", de: flujo.filter((f) => enSoles(f.c) && f.c.tipo === g.tipo && (g.tipo !== "por_cobrar" || f.inicio || f.entra || f.sale)) })),
+    { titulo: "En dólares", moneda: "US$", de: flujo.filter((f) => !enSoles(f.c) && (f.c.tipo !== "por_cobrar" || f.inicio || f.entra || f.sale)) },
+  ].filter((g) => g.de.length);
+  const hayFiltro = ["q", "tipo", "categoria", "cuenta"].some((k) => sp[k]);
 
   return (
     <div className="space-y-5">
       <EncabezadoPagina titulo="Tesorería" descripcion="Posición de caja de la corporación. La registran Gerencia Financiera y Contabilidad." acciones={<SelectorPeriodo periodo={periodo} actual={actual} ruta="/caja-bancos" params={sp} />} />
 
-      <Tarjeta className="overflow-hidden">
-        <dl className="grid sm:grid-cols-2 lg:grid-cols-5">
-          {posicion.map(([t, v, d]) => (
-            <div key={t} className="border-b border-r border-borde px-5 py-4 lg:border-b-0">
-              <dt className="text-[13px] font-medium text-tinta-2">{t}</dt>
-              <dd className="cifra mt-1 text-[22px] font-bold leading-tight tracking-tight">{v}</dd>
-              <dd className="mt-1 text-[13px] text-tinta-3">{d}</dd>
-            </div>
-          ))}
-        </dl>
-      </Tarjeta>
+      <Indicadores lista={principales} />
 
       <Tarjeta className="overflow-hidden">
-        <TituloTarjeta titulo={`Flujo de caja por cuenta, ${nombrePeriodo(periodo).toLowerCase()}`} descripcion="Incluye traslados entre cuentas propias" />
+        <TituloTarjeta titulo={`Dinero por cuenta, ${nombrePeriodo(periodo).toLowerCase()}`} descripcion="Entradas y salidas incluyen traslados entre cuentas propias" />
         <div className="desplazable overflow-x-auto">
-          <table className="w-full min-w-[820px] text-sm">
+          <table className="w-full text-sm sm:min-w-[680px]">
             <thead>
               <tr>
-                <th className={cx(th, "text-left")}>Cuenta</th><th className={cx(th, "text-right")}>Saldo anterior</th><th className={cx(th, "text-right")}>Entradas</th>
-                <th className={cx(th, "text-right")}>Salidas</th><th className={cx(th, "text-right")}>Flujo neto</th><th className={cx(th, "text-right")}>Saldo</th>
+                <th className={cx(th, "text-left")}>Dónde está</th><th className={cx(th, "text-right max-sm:hidden")}>Saldo anterior</th><th className={cx(th, "text-right max-sm:hidden")}>Entradas</th>
+                <th className={cx(th, "text-right max-sm:hidden")}>Salidas</th><th className={cx(th, "text-right")}>Saldo</th>
               </tr>
             </thead>
             <tbody>
-              {GRUPOS.map((g) => {
-                const de = flujo.filter((f) => f.c.tipo === g.tipo && (g.tipo !== "por_cobrar" || f.inicio || f.entra || f.sale));
-                if (!de.length) return null;
-                return (
-                  <Fragment key={g.tipo}>
-                    <tr><th colSpan={6} scope="rowgroup" className="border-b border-borde bg-superficie-2 px-4 py-2 text-left text-[13px] font-semibold">{g.titulo}</th></tr>
-                    {de.map((f) => (
-                      <tr key={f.c.id} className="hover:bg-superficie-2">
-                        <th scope="row" className={cx(td, "text-left font-medium")}>{f.c.nombre}</th>
-                        <td className={cx(td, "cifra text-right text-tinta-2")}>{cifra(f.inicio)}</td>
-                        <td className={cx(td, "cifra text-right")}>{cifra(f.entra)}</td>
-                        <td className={cx(td, "cifra text-right")}>{cifra(f.sale)}</td>
-                        <td className={cx(td, "cifra text-right", f.entra + f.sale < -0.005 ? "text-peligro" : f.entra + f.sale > 0.005 ? "text-exito" : "")}>{cifra(f.entra + f.sale)}</td>
-                        <td className={cx(td, "cifra whitespace-nowrap text-right font-semibold", f.fin < -0.005 && "text-peligro")}>{f.c.moneda === "USD" ? "US$" : "S/"} {cifra(f.fin)}</td>
-                      </tr>
-                    ))}
-                  </Fragment>
-                );
-              })}
+              {grupos.map((g) => (
+                <FilaPlegable
+                  key={g.titulo}
+                  titulo={g.titulo}
+                  celdas={celdas(sumar(g.de), g.moneda, tabla.td)}
+                  detalle={g.de.map((f) => <tr key={f.c.id} className={tabla.filaDetalle}><th scope="row" className={tabla.thDetalle}>{f.c.nombre}</th>{celdas(f, g.moneda, tabla.tdDetalle)}</tr>)}
+                />
+              ))}
             </tbody>
-            <tfoot>
-              <tr className="bg-superficie-2 font-bold">
-                <td className="px-4 py-3">Total en soles</td>
-                <td className="cifra px-4 py-3 text-right">{cifra(totalSoles("inicio"))}</td><td className="cifra px-4 py-3 text-right">{cifra(totalSoles("entra"))}</td><td className="cifra px-4 py-3 text-right">{cifra(totalSoles("sale"))}</td>
-                <td className="cifra px-4 py-3 text-right">{cifra(totalSoles("entra") + totalSoles("sale"))}</td><td className="cifra whitespace-nowrap px-4 py-3 text-right">S/ {cifra(totalSoles("fin"))}</td>
-              </tr>
-            </tfoot>
+            <tfoot><tr className={tabla.total}><th scope="row" className="py-3 pl-10 pr-3 text-left">Total en soles</th>{celdas(sumar(flujo.filter((f) => enSoles(f.c))), "S/", tabla.td, true)}</tr></tfoot>
           </table>
         </div>
       </Tarjeta>
 
-      <Tarjeta className="overflow-hidden">
-        <TituloTarjeta titulo="Movimientos" descripcion={`${lista.length} en ${nombrePeriodo(periodo).toLowerCase()}, de los dos flujos. Solo consulta.`} />
+      <SeccionPlegable key={`${periodo}${hayFiltro}`} abierta={hayFiltro} titulo="Buscar movimientos" descripcion={`${lista.length} en ${nombrePeriodo(periodo).toLowerCase()}, de los dos flujos. Solo consulta.`}>
         <FiltrosMovimientos
           tipos={[{ valor: "ingreso", texto: "Ingresos" }, { valor: "egreso", texto: "Egresos" }, { valor: "transferencia", texto: "Traslados y entregas" }]}
           categorias={cat.categorias.map((c) => ({ valor: String(c.id), texto: `${c.nombre} (flujo ${c.flujo}, ${c.tipo})` }))}
@@ -162,7 +146,7 @@ async function Contenido({ searchParams }: { searchParams: PageProps<"/caja-banc
         />
         {lista.length ? (
           <TablaPaginada
-            className="w-full min-w-[980px] text-[13px]"
+            className="w-full min-w-[980px] text-sm"
             nombre="movimientos"
             encabezado={<tr>{["Fecha", "Cuenta", "Concepto", "Descripción", "Responsable", "Comprobante"].map((t) => <th key={t} className={cx(th, "text-left")}>{t}</th>)}<th className={cx(th, "text-right")}>Importe</th></tr>}
             filas={lista.map((m) => {
@@ -183,7 +167,7 @@ async function Contenido({ searchParams }: { searchParams: PageProps<"/caja-banc
         ) : (
           <EstadoVacio icono={Search} titulo="Sin movimientos" texto="No hay registros con estos filtros en el mes elegido." />
         )}
-      </Tarjeta>
+      </SeccionPlegable>
     </div>
   );
 }

@@ -36,7 +36,7 @@ export function GraficoPuente({ pasos, titulo, alto = 300 }: { pasos: { nombre: 
             {valores.map((v) => (
               <g key={v}>
                 <line x1={margen.izquierda} x2={ancho - margen.derecha} y1={y(v)} y2={y(v)} stroke={v === 0 ? "#94a3b8" : "#eef2f6"} />
-                <text x={margen.izquierda - 8} y={y(v)} dy="0.32em" textAnchor="end" className="fill-tinta-3 text-[11px]">{compacto(v)}</text>
+                <text x={margen.izquierda - 8} y={y(v)} dy="0.32em" textAnchor="end" className="fill-tinta-3 text-[12px]">{compacto(v)}</text>
               </g>
             ))}
             {barras.map((b, i) => {
@@ -50,10 +50,10 @@ export function GraficoPuente({ pasos, titulo, alto = 300 }: { pasos: { nombre: 
                   <rect x={centro(i) - paso / 2} y={margen.arriba} width={paso} height={h} fill="transparent" />
                   {i < barras.length - 1 && <line x1={centro(i) + grosor / 2} x2={centro(i + 1) - grosor / 2} y1={y(b.a)} y2={y(b.a)} stroke="#94a3b8" />}
                   <rect x={centro(i) - grosor / 2} y={arriba} width={grosor} height={altura} rx={2} fill={color} opacity={activo === null || activo === i ? 1 : 0.55} />
-                  <text x={centro(i)} y={arriba - 7} textAnchor="middle" className="cifra fill-tinta text-[11px] font-semibold">
+                  <text x={centro(i)} y={arriba - 7} textAnchor="middle" className="cifra fill-tinta text-[12px] font-semibold">
                     {b.esTotal ? "" : b.valor > 0 ? "+" : ""}{compacto(b.valor)}
                   </text>
-                  {lineas.map((t, j) => <text key={t} x={centro(i)} y={alto - 24 + j * 13} textAnchor="middle" className="fill-tinta-2 text-[11px]">{t}</text>)}
+                  {lineas.map((t, j) => <text key={t} x={centro(i)} y={alto - 24 + j * 13} textAnchor="middle" className="fill-tinta-2 text-[12px]">{t}</text>)}
                 </g>
               );
             })}

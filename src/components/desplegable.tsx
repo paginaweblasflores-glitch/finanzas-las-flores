@@ -194,7 +194,7 @@ export function Desplegable({
               return (
                 <li key={`${o.grupo ?? ""}-${o.valor}`} role="presentation">
                   {titulo && (
-                    <p className={cx("px-3 pb-1 text-[11px] font-semibold uppercase tracking-wide text-tinta-3", i > 0 ? "mt-1.5 border-t border-borde pt-2.5" : "pt-1.5")}>
+                    <p className={cx("px-3 pb-1 text-[12px] font-semibold uppercase tracking-wide text-tinta-3", i > 0 ? "mt-1.5 border-t border-borde pt-2.5" : "pt-1.5")}>
                       {o.grupo}
                     </p>
                   )}

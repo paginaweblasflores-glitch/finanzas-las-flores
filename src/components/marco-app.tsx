@@ -121,7 +121,7 @@ export function MarcoApp({ menuOculto, perfil, notificaciones, children }: Props
           if (!items.length) return null;
           return (
             <div key={g.titulo} className="mt-3">
-              {mini ? <div aria-hidden className="mx-2 mb-2 border-t border-lateral-borde" /> : <p className="px-3 pb-1 text-[11px] font-semibold uppercase tracking-wider text-lateral-tenue">{g.titulo}</p>}
+              {mini ? <div aria-hidden className="mx-2 mb-2 border-t border-lateral-borde" /> : <p className="px-3 pb-1 text-[12px] font-semibold uppercase tracking-wider text-lateral-tenue">{g.titulo}</p>}
               <ul className="space-y-0.5">
                 {items.map((i) => {
                   const activo = ruta.startsWith(i.href);
@@ -253,7 +253,7 @@ function CampanaNotificaciones({ notificaciones, mini }: { notificaciones: Notif
         <Bell className="size-[18px] text-lateral-tenue" aria-hidden />
         {!mini && "Avisos"}
         {visibles.length > 0 && (
-          <span className={cx("grid h-5 min-w-5 place-items-center rounded-full bg-peligro px-1.5 text-[11px] font-bold text-white", mini ? "absolute -right-1 -top-1 scale-90" : "ml-auto")}>
+          <span className={cx("grid h-5 min-w-5 place-items-center rounded-full bg-peligro px-1.5 text-[12px] font-bold text-white", mini ? "absolute -right-1 -top-1 scale-90" : "ml-auto")}>
             {visibles.length > 9 ? "9+" : visibles.length}
           </span>
         )}
