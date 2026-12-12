@@ -451,18 +451,6 @@ async function cambiosCacheado(token: string, limite: number): Promise<Cambio[]>
     .filter((c) => c.accion === "anulacion" || c.antes.estado === c.despues.estado || c.antes.importe !== c.despues.importe);
 }
 
-/** Hay cifras de prueba en el historial del estado de resultados (se borran con database/99). */
-export async function leerHayPrueba(): Promise<boolean> {
-  return hayPruebaCacheado(await tokenDeSesion());
-}
-async function hayPruebaCacheado(token: string): Promise<boolean> {
-  "use cache";
-  cacheTag(ETIQUETAS.movimientos);
-  cacheLife(VIDA_CATALOGO);
-  const { data } = await clienteConToken(token).from("fin_pyg_historico").select("anio").eq("es_prueba", true).gt("anio", 2024).limit(1);
-  return Boolean(data?.length);
-}
-
 export interface EstadoClaveCorreccion {
   /** Sigue con la clave de prueba inicial. */
   por_defecto: boolean;

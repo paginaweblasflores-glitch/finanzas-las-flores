@@ -2,10 +2,9 @@ import type { Metadata } from "next";
 import { BotonImprimir } from "@/components/boton-imprimir";
 import { GraficoLineas } from "@/components/graficos/lineas";
 import { GraficoPuente } from "@/components/graficos/puente";
-import { NotaPrueba } from "@/components/nota-prueba";
 import { SelectorCorte } from "@/components/selector-corte";
 import { Tarjeta, TituloTarjeta } from "@/components/ui";
-import { leerAnios, leerCatalogos, leerHayPrueba, leerPyg, leerSaldos } from "@/lib/cache";
+import { leerAnios, leerCatalogos, leerPyg, leerSaldos } from "@/lib/cache";
 import { leerCorte } from "@/lib/corte";
 import {
   calcularResultado, comentar, enteros, mesesDelInforme, nombreMeses, pct, puente, puntos, recortar, titular, total, variacion, type UnidadNegocio,
@@ -34,7 +33,7 @@ const pctSigno = (v: number | null) => (v === null ? "—" : `${v > 0 ? "+" : ""
 async function Contenido({ searchParams }: { searchParams: PageProps<"/indicadores">["searchParams"] }) {
   await exigirModulo("indicadores");
   const sp = (await searchParams) as Record<string, string | undefined>;
-  const [cat, anios, saldos, hayPrueba] = await Promise.all([leerCatalogos(), leerAnios(), leerSaldos(), leerHayPrueba()]);
+  const [cat, anios, saldos] = await Promise.all([leerCatalogos(), leerAnios(), leerSaldos()]);
   const hoy = hoyLima();
   const corte = leerCorte(sp, anios, hoy);
   const { anio } = corte;
@@ -130,7 +129,6 @@ async function Contenido({ searchParams }: { searchParams: PageProps<"/indicador
           <span className="no-imprimir"><BotonImprimir /></span>
         </div>
       </header>
-      {hayPrueba && <NotaPrueba />}
 
       {/* Mensaje principal e indicadores */}
       <Tarjeta className="overflow-hidden">

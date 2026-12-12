@@ -1,8 +1,7 @@
 import type { Metadata } from "next";
 import { GraficoLineas } from "@/components/graficos/lineas";
-import { NotaPrueba } from "@/components/nota-prueba";
 import { EncabezadoPagina, EstadoVacio, Tarjeta, TituloTarjeta } from "@/components/ui";
-import { leerAnios, leerCatalogos, leerHayPrueba, leerPyg } from "@/lib/cache";
+import { leerAnios, leerCatalogos, leerPyg } from "@/lib/cache";
 import { calcularResultado, enteros, pct, pronosticar, total, variacion } from "@/lib/ejecutivo";
 import { exigirModulo } from "@/lib/sesion";
 import { cx, hoyLima, MESES, MESES_CORTOS } from "@/lib/utils";
@@ -16,7 +15,7 @@ const td = "cifra whitespace-nowrap px-3 py-2 text-right";
 /** Qué se espera de los próximos 12 meses y cómo se mueve la demanda a lo largo del año. */
 export default async function PaginaPronostico() {
   await exigirModulo("pronostico");
-  const [cat, anios, hayPrueba] = await Promise.all([leerCatalogos(), leerAnios(), leerHayPrueba()]);
+  const [cat, anios] = await Promise.all([leerCatalogos(), leerAnios()]);
   const hoy = hoyLima();
   const anioHoy = Number(hoy.slice(0, 4));
   const mesHoy = Number(hoy.slice(5, 7));
@@ -52,7 +51,6 @@ export default async function PaginaPronostico() {
   return (
     <div className="space-y-5">
       <EncabezadoPagina titulo="Pronóstico y demanda" descripcion={`Consolidado · próximos 12 meses desde ${MESES[mesHoy - 1].toLowerCase()} ${anioHoy}, con los meses cerrados como base`} />
-      {hayPrueba && <NotaPrueba />}
 
       {!p ? (
         <Tarjeta><EstadoVacio icono={TrendingUp} titulo="Faltan meses para pronosticar" texto="Se necesitan al menos tres meses cerrados con ingresos." /></Tarjeta>

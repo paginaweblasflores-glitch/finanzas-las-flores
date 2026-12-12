@@ -1,11 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Printer } from "lucide-react";
-import { NotaPrueba } from "@/components/nota-prueba";
 import { SelectorCorte } from "@/components/selector-corte";
 import { TablaPyg } from "@/components/tabla-pyg";
 import { claseBoton, EncabezadoPagina, Tarjeta } from "@/components/ui";
-import { leerAnios, leerCatalogos, leerDetallePyg, leerHayPrueba, leerPyg } from "@/lib/cache";
+import { leerAnios, leerCatalogos, leerDetallePyg, leerPyg } from "@/lib/cache";
 import { leerCorte } from "@/lib/corte";
 import { calcularResultado, recortar } from "@/lib/pyg";
 import { exigirModulo } from "@/lib/sesion";
@@ -21,7 +20,7 @@ export default function PaginaEstadoResultados({ searchParams }: PageProps<"/est
 async function Contenido({ searchParams }: { searchParams: PageProps<"/estado-resultados">["searchParams"] }) {
   await exigirModulo("estado-resultados");
   const sp = (await searchParams) as Record<string, string | undefined>;
-  const [cat, anios, hayPrueba] = await Promise.all([leerCatalogos(), leerAnios(), leerHayPrueba()]);
+  const [cat, anios] = await Promise.all([leerCatalogos(), leerAnios()]);
   const hoy = hoyLima();
   const corte = leerCorte(sp, anios, hoy);
   const { anio } = corte;
@@ -43,7 +42,6 @@ async function Contenido({ searchParams }: { searchParams: PageProps<"/estado-re
           </>
         }
       />
-      {hayPrueba && <NotaPrueba />}
       <Tarjeta className="overflow-hidden">
         <TablaPyg
           meses={corte.meses}

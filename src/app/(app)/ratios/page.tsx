@@ -1,9 +1,8 @@
 import type { Metadata } from "next";
 import { Fragment } from "react";
-import { NotaPrueba } from "@/components/nota-prueba";
 import { SelectorCorte } from "@/components/selector-corte";
 import { Insignia, Tarjeta, TituloTarjeta } from "@/components/ui";
-import { leerAnios, leerCatalogos, leerHayPrueba, leerPyg } from "@/lib/cache";
+import { leerAnios, leerCatalogos, leerPyg } from "@/lib/cache";
 import { leerCorte } from "@/lib/corte";
 import { calcularResultado, estadoRatio, listaRatios, mesesDelInforme, nombreMeses, pct, puntos, recortar, textoRatio, total } from "@/lib/ejecutivo";
 import { exigirModulo } from "@/lib/sesion";
@@ -23,7 +22,7 @@ const ESTADOS = { bien: { tono: "exito", texto: "En meta" }, atencion: { tono: "
 async function Contenido({ searchParams }: { searchParams: PageProps<"/ratios">["searchParams"] }) {
   await exigirModulo("ratios");
   const sp = (await searchParams) as Record<string, string | undefined>;
-  const [cat, anios, hayPrueba] = await Promise.all([leerCatalogos(), leerAnios(), leerHayPrueba()]);
+  const [cat, anios] = await Promise.all([leerCatalogos(), leerAnios()]);
   const hoy = hoyLima();
   const corte = leerCorte(sp, anios, hoy);
   const { anio } = corte;
@@ -55,7 +54,6 @@ async function Contenido({ searchParams }: { searchParams: PageProps<"/ratios">[
         </div>
         <SelectorCorte corte={corte} anios={anios} ruta="/ratios" params={sp} hoy={hoy} />
       </header>
-      {hayPrueba && <NotaPrueba />}
 
       <Tarjeta className="overflow-hidden">
         <div className="desplazable overflow-x-auto">
