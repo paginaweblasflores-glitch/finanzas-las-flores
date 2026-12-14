@@ -481,6 +481,22 @@ async function cierresCacheado(token: string): Promise<{ flujo: Flujo; anio: num
   return data ?? [];
 }
 
+/** Primera y última fecha registrada en un flujo (null: en los dos). */
+export async function leerRango(flujo: Flujo | null): Promise<{ primera: string; ultima: string } | null> {
+  return rangoCacheado(await tokenDeSesion(), flujo);
+}
+async function rangoCacheado(token: string, flujo: Flujo | null): Promise<{ primera: string; ultima: string } | null> {
+  "use cache";
+  cacheTag(ETIQUETAS.movimientos);
+  cacheLife(VIDA_DATOS);
+  const extremo = (ascending: boolean) => {
+    const q = clienteConToken(token).from("fin_movimientos").select("fecha").eq("anulado", false);
+    return (flujo ? q.eq("flujo", flujo) : q).order("fecha", { ascending }).limit(1);
+  };
+  const [a, b] = await Promise.all([extremo(true), extremo(false)]);
+  return a.data?.[0] && b.data?.[0] ? { primera: a.data[0].fecha, ultima: b.data[0].fecha } : null;
+}
+
 /** Años con datos (movimientos o historial), para los selectores. */
 export async function leerAnios(): Promise<number[]> {
   const actual = Number(new Intl.DateTimeFormat("en-CA", { timeZone: "America/Lima", year: "numeric" }).format(new Date()));

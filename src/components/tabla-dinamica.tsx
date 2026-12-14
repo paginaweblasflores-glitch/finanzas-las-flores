@@ -2,16 +2,17 @@
 
 import { useRouter } from "next/navigation";
 import { useMemo, useState, useTransition, type ReactNode } from "react";
-import { ChevronRight, FoldVertical, LoaderCircle, UnfoldVertical } from "lucide-react";
+import { ChevronRight, FileSpreadsheet, FoldVertical, UnfoldVertical } from "lucide-react";
 import { Desplegable } from "@/components/desplegable";
 import { SeccionPlegable } from "@/components/plegable";
 import { FiltroColumna } from "@/components/hoja/filtro-columna";
 import type { FilaCubo } from "@/lib/cache";
 import { SIN_DETALLE } from "@/lib/hojas";
+import { descargar, libroExcel, type FilaExcel } from "@/lib/xlsx";
 import { cx, MESES, MESES_CORTOS, monto } from "@/lib/utils";
 
 type Dimension = "tipo" | "flujo" | "concepto" | "detalle1" | "detalle2" | "empresa" | "cuenta" | "mes" | "dia";
-type Filtrable = "concepto" | "detalle1" | "empresa" | "flujo";
+type Filtrable = "concepto" | "detalle1" | "flujo";
 
 const TIPOS = ["Ingresos", "Egresos", "Entre cuentas propias"];
 const tipoDe = (f: FilaCubo) => (f.traslado ? TIPOS[2] : f.importe < 0 ? TIPOS[1] : TIPOS[0]);
@@ -25,6 +26,11 @@ interface Props {
   desde: string;
   hasta: string;
   hoy: string;
+  /** Primer año con registros. */
+  desdeAnio: number;
+  /** Empresas para elegir con un clic; vacío en la caja menor. */
+  negocios: { id: number; codigo: string; nombre: string }[];
+  empresaInicial: number | null;
   cajaId: number;
   cuentas: { id: number; nombre: string; moneda: "PEN" | "USD"; flujo: "mayor" | "menor"; inicio: number }[];
   empresas: Record<number, string>;
@@ -52,7 +58,7 @@ function etiqueta(d: Dimension | "", t: string): string {
 }
 
 /** Tabla dinámica como la de Excel: se eligen filas, columnas, valores y filtros; los grupos se abren y cierran. */
-export function TablaDinamica({ flujo, filas, porMes, desde, hasta, hoy, cajaId, cuentas, empresas, dinero }: Props) {
+export function TablaDinamica({ flujo, filas, porMes, desde, hasta, hoy, desdeAnio, negocios, empresaInicial, cajaId, cuentas, empresas, dinero }: Props) {
   const router = useRouter();
   const [cargando, iniciar] = useTransition();
   const menor = flujo === "menor";
@@ -68,12 +74,15 @@ export function TablaDinamica({ flujo, filas, porMes, desde, hasta, hoy, cajaId,
   if (!menor) disponibles.push("empresa", "cuenta");
   if (total) disponibles.push("flujo");
   disponibles.push("mes");
-  if (!porMes) disponibles.push("dia");
-  const filtrables: Filtrable[] = menor ? ["concepto", "detalle1"] : total ? ["empresa", "flujo", "concepto", "detalle1"] : ["empresa", "concepto", "detalle1"];
+  if (total && !porMes) disponibles.push("dia");
+  const filtrables: Filtrable[] = total ? ["flujo", "concepto"] : ["concepto", "detalle1"];
 
   const unMes = desde.slice(0, 7) === hasta.slice(0, 7);
   const [grupos, setGrupos] = useState<Dimension[]>(total ? ["tipo", "concepto", "detalle1"] : ["concepto", "detalle1"]);
-  const [columna, setColumna] = useState<Dimension | "">(menor ? (unMes ? "" : "mes") : "empresa");
+  const [empresa, setEmpresa] = useState<number | null>(empresaInicial);
+  const [columnaElegida, setColumna] = useState<Dimension | "">(menor ? (unMes ? "" : "mes") : "empresa");
+  // Con una sola empresa elegida, la columna «Empresa» repetiría el total
+  const columna = empresa !== null && columnaElegida === "empresa" ? "" : columnaElegida;
   const [valor, setValor] = useState<"importe" | "cantidad">("importe");
   const [orden, setOrden] = useState<"az" | "monto">(total ? "monto" : "az");
   // La cuenta de la hoja al empezar; «PEN» y «USD» suman todas las cuentas de esa moneda
@@ -96,12 +105,12 @@ export function TablaDinamica({ flujo, filas, porMes, desde, hasta, hoy, cajaId,
   // Cada registro con su texto en todas las dimensiones
   const registros = useMemo(() => {
     const datos = new Map(cuentas.map((c) => [c.id, c]));
-    return filas.filter((f) => deCuentas.has(f.cuenta) && !(sinTraslados && f.traslado)).map((f) => ({
+    return filas.filter((f) => deCuentas.has(f.cuenta) && (empresa === null || f.negocio === empresa) && !(sinTraslados && f.traslado)).map((f) => ({
       tipo: tipoDe(f), flujo: datos.get(f.cuenta)?.flujo === "menor" ? "Flujo menor" : "Flujo mayor",
       concepto: f.concepto, detalle1: f.detalle1 === SIN_DETALLE ? "(en blanco)" : f.detalle1, detalle2: f.detalle2?.toUpperCase() || "(en blanco)",
       empresa: empresas[f.negocio] ?? "", cuenta: datos.get(f.cuenta)?.nombre ?? "", mes: f.dia.slice(0, 7), dia: f.dia, importe: f.importe, cantidad: f.cantidad,
     }));
-  }, [filas, cuentas, deCuentas, empresas, sinTraslados]);
+  }, [filas, cuentas, deCuentas, empresas, empresa, sinTraslados]);
 
   const { raiz, columnas } = useMemo(() => {
     const r = nuevoNodo("", "", -1);
@@ -129,9 +138,9 @@ export function TablaDinamica({ flujo, filas, porMes, desde, hasta, hoy, cajaId,
 
   // Filas a dibujar, respetando lo que está cerrado
   const plano: Nodo[] = [];
+  const ordenar = (n: Nodo) => [...n.hijos.values()].sort((a, b) => (grupos[a.nivel] === "tipo" ? TIPOS.indexOf(a.texto) - TIPOS.indexOf(b.texto) : orden === "monto" ? Math.abs(b.total) - Math.abs(a.total) : a.texto.localeCompare(b.texto, "es", { numeric: true })));
   const bajar = (n: Nodo) => {
-    const hijos = [...n.hijos.values()].sort((a, b) => (grupos[a.nivel] === "tipo" ? TIPOS.indexOf(a.texto) - TIPOS.indexOf(b.texto) : orden === "monto" ? Math.abs(b.total) - Math.abs(a.total) : a.texto.localeCompare(b.texto, "es", { numeric: true })));
-    for (const h of hijos) {
+    for (const h of ordenar(n)) {
       plano.push(h);
       if (!cerrados.has(h.clave)) bajar(h);
     }
@@ -147,26 +156,53 @@ export function TablaDinamica({ flujo, filas, porMes, desde, hasta, hoy, cajaId,
     });
 
   const texto = (v: number) => (valor === "cantidad" ? (v ? String(v) : "") : cifra(v));
-  const ir = (d: string, h: string) => iniciar(() => router.push(`/resumen?desde=${d}&hasta=${h}`, { scroll: false }));
-  const anio = Number(hoy.slice(0, 4));
-  const mesCompleto = unMes && desde.endsWith("-01") && hasta === ultimoDia(Number(desde.slice(0, 4)), Number(desde.slice(5, 7)));
-  const rangos = [
-    { t: "Hoy", d: hoy, h: hoy },
-    { t: "Este mes", d: `${hoy.slice(0, 7)}-01`, h: ultimoDia(anio, Number(hoy.slice(5, 7))) },
-    { t: "Este año", d: `${anio}-01-01`, h: `${anio}-12-31` },
-  ];
-  const mesesParaElegir = [anio, anio - 1]
-    .flatMap((a) => MESES.map((m, i) => ({ valor: `${a}-${String(i + 1).padStart(2, "0")}`, texto: `${m} ${a}` })).reverse())
-    .filter((o) => o.valor <= hoy.slice(0, 7));
+  const direccion = (d: string, h: string, e: number | null) => {
+    const codigo = negocios.find((n) => n.id === e)?.codigo ?? (total ? "todas" : null);
+    return `/resumen?desde=${d}&hasta=${h}${codigo ? `&empresa=${codigo}` : ""}`;
+  };
+  const ir = (d: string, h: string) => iniciar(() => router.push(direccion(d, h, empresa), { scroll: false }));
+  const elegirEmpresa = (e: number | null) => {
+    setEmpresa(e);
+    window.history.replaceState(null, "", direccion(desde, hasta, e));
+  };
+  const anioVisto = Number(desde.slice(0, 4));
+  const mesCompleto = unMes && desde.endsWith("-01") && hasta === ultimoDia(anioVisto, Number(desde.slice(5, 7)));
+  const anioCompleto = desde === `${anioVisto}-01-01` && hasta === `${anioVisto}-12-31`;
+  const irAMes = (a: number, m: string) => {
+    const p = `${a}-${m}`;
+    if (m === "anio" || p > hoy.slice(0, 7)) ir(`${a}-01-01`, `${a}-12-31`);
+    else ir(`${p}-01`, ultimoDia(a, Number(m)));
+  };
+  const textoPeriodo = mesCompleto ? `${MESES[Number(desde.slice(5, 7)) - 1]} ${anioVisto}` : anioCompleto ? `Año ${anioVisto}` : desde === hasta ? etiqueta("dia", desde) : `${etiqueta("dia", desde)} al ${etiqueta("dia", hasta)}`;
+
+  /** Lo que muestra la tabla, con todos los niveles abiertos. */
+  const exportar = () => {
+    const cabecera = [grupos.map((g) => NOMBRES[g]).join(" / "), ...columnas.map((c) => etiqueta(columna, c)), "Total general"];
+    const salida: FilaExcel[] = [
+      { celdas: [`TABLA DINÁMICA · ${menor ? "FLUJO MENOR" : total ? "FLUJO MAYOR Y MENOR" : "FLUJO MAYOR"}`], negrita: true },
+      { celdas: [[textoPeriodo, negocios.length ? (negocios.find((n) => n.id === empresa)?.nombre ?? "Todas las empresas") : "", menor ? "" : variasCuentas ? `Todas las cuentas en ${moneda}` : (cuentas.find((c) => c.id === Number(cuenta))?.nombre ?? "")].filter(Boolean).join(" · ")] },
+      { celdas: [] }, { celdas: cabecera, negrita: true },
+    ];
+    const poner = (n: Nodo) => {
+      for (const h of ordenar(n)) {
+        salida.push({ celdas: [etiqueta(grupos[h.nivel], h.texto), ...columnas.map((c) => h.valores.get(c) ?? 0), h.total], nivel: h.nivel, negrita: h.nivel === 0 && h.hijos.size > 0 });
+        poner(h);
+      }
+    };
+    poner(raiz);
+    salida.push({ celdas: ["Total general", ...columnas.map((c) => raiz.valores.get(c) ?? 0), raiz.total], negrita: true });
+    descargar(libroExcel("Tabla dinámica", salida), `tabla-dinamica-${mesCompleto ? desde.slice(0, 7) : anioCompleto ? anioVisto : desde}.xlsx`);
+  };
 
   const inicio = cuentas.filter((c) => deCuentas.has(c.id)).reduce((s, c) => s + c.inicio, 0);
   const aparte = total && variasCuentas;
-  const suma = (si: (f: FilaCubo) => boolean) => filas.reduce((s, f) => s + (deCuentas.has(f.cuenta) && si(f) ? f.importe : 0), 0);
+  const suma = (si: (f: FilaCubo) => boolean) => filas.reduce((s, f) => s + (deCuentas.has(f.cuenta) && (empresa === null || f.negocio === empresa) && si(f) ? f.importe : 0), 0);
   const propio = (f: FilaCubo) => aparte && !!f.traslado;
   const entra = suma((f) => f.importe > 0 && !propio(f));
   const sale = suma((f) => f.importe < 0 && !propio(f));
   const traslados = suma(propio);
-  const cierre: [string, number][] = [
+  // El dinero de las cuentas es de las tres empresas: con una elegida solo hay lo que entró y salió
+  const cierre: [string, number][] = empresa !== null ? [["Ingresos", entra], ["Egresos", sale], ["Ingresos menos egresos", entra + sale]] : [
     ["Saldo anterior", inicio], ["Ingresos", entra], ["Egresos", sale],
     ...(Math.abs(traslados) >= 0.005 ? [["Traslados por cuadrar", traslados] as [string, number]] : []),
     ["Saldo final", inicio + entra + sale + traslados],
@@ -257,7 +293,7 @@ export function TablaDinamica({ flujo, filas, porMes, desde, hasta, hoy, cajaId,
   return (
     <div className="space-y-4">
       {/* Cierre del periodo */}
-      <dl className={cx("grid overflow-hidden rounded-xl border border-borde bg-superficie shadow-tarjeta sm:grid-cols-2", cierre.length === 5 ? "lg:grid-cols-5" : "lg:grid-cols-4")}>
+      <dl className={cx("grid overflow-hidden rounded-xl border border-borde bg-superficie shadow-tarjeta sm:grid-cols-2", { 3: "lg:grid-cols-3", 4: "lg:grid-cols-4", 5: "lg:grid-cols-5" }[cierre.length])}>
         {cierre.map(([t, v], i) => (
           <div key={t} title={t === "Traslados por cuadrar" ? "Dinero que salió de una cuenta propia y aún no figura como recibido en otra, o al revés. Si todo está confirmado es cero." : undefined} className={cx("border-b border-r border-borde px-5 py-3", i === cierre.length - 1 && "bg-neta text-white")}>
             <dt className={cx("text-xs font-semibold", i === cierre.length - 1 ? "text-neta-tenue" : "text-tinta-2")}>{t}</dt>
@@ -265,7 +301,7 @@ export function TablaDinamica({ flujo, filas, porMes, desde, hasta, hoy, cajaId,
           </div>
         ))}
       </dl>
-      {dinero}
+      {empresa === null && dinero}
 
       <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_268px]">
         {/* La tabla */}
@@ -274,11 +310,12 @@ export function TablaDinamica({ flujo, filas, porMes, desde, hasta, hoy, cajaId,
             <p className="mr-auto px-1 text-sm font-semibold">
               {valor === "importe" ? "Suma de importe" : "Cantidad de registros"}
               <span className="ml-2 font-normal text-tinta-3">
-                {mesCompleto ? `${MESES[Number(desde.slice(5, 7)) - 1]} ${desde.slice(0, 4)}` : desde === hasta ? etiqueta("dia", desde) : `${etiqueta("dia", desde)} al ${etiqueta("dia", hasta)}`}
+                {negocios.find((n) => n.id === empresa)?.nombre.concat(" · ")}{textoPeriodo}
               </span>
             </p>
             <button type="button" onClick={() => setCerrados(new Set())} className={cx(botonBarra, "text-tinta-2 hover:bg-fondo")}><UnfoldVertical className="size-4" aria-hidden />Expandir</button>
             <button type="button" onClick={() => setCerrados(new Set(conHijos(raiz)))} className={cx(botonBarra, "text-tinta-2 hover:bg-fondo")}><FoldVertical className="size-4" aria-hidden />Contraer</button>
+            <button type="button" onClick={exportar} disabled={!plano.length} className={cx(botonBarra, "border border-borde-fuerte text-tinta hover:bg-fondo disabled:opacity-50")}><FileSpreadsheet className="size-4 text-exito" aria-hidden />Exportar a Excel</button>
           </div>
           <div className={cx("desplazable max-h-[calc(100dvh-13rem)] overflow-auto", !total && "min-h-[300px]")}>
             <table className={cx("w-full border-separate border-spacing-0 text-sm", !total && "uppercase [&_button]:uppercase")}>
@@ -313,7 +350,7 @@ export function TablaDinamica({ flujo, filas, porMes, desde, hasta, hoy, cajaId,
                     </tr>
                   );
                 })}
-                {!plano.length && <tr><td colSpan={columnas.length + 2} className="px-4 py-10 text-tinta-3">No hay registros con estos filtros en las fechas elegidas.</td></tr>}
+                {!plano.length && <tr><td colSpan={columnas.length + 2} className="px-4 py-10 text-tinta-3">No hay registros con estos filtros en el periodo elegido.</td></tr>}
               </tbody>
               {plano.length > 0 && (
                 <tfoot className="sticky bottom-0 z-[2]">
@@ -331,37 +368,38 @@ export function TablaDinamica({ flujo, filas, porMes, desde, hasta, hoy, cajaId,
         {/* Campos, como el panel derecho de Excel */}
         <section aria-label="Campos de la tabla dinámica" className="order-first space-y-4 rounded-xl border border-borde bg-superficie p-4 shadow-tarjeta xl:order-none">
           <div>
-            <p className={rotulo}>Fechas</p>
-            <div className="mb-2 flex gap-1">
-              {rangos.map((r) => (
-                <button key={r.t} type="button" onClick={() => ir(r.d, r.h)} className={cx("h-8 flex-1 rounded-lg border text-xs font-semibold", desde === r.d && hasta === r.h ? "border-primario bg-primario text-white" : "border-borde-fuerte text-tinta-2 hover:bg-superficie-2")}>
-                  {r.t}
-                </button>
-              ))}
+            <p className={rotulo}>Periodo</p>
+            <div className="grid grid-cols-[minmax(0,1fr)_92px] gap-2">
+              <Desplegable
+                aria-label="Mes"
+                valor={mesCompleto ? desde.slice(5, 7) : anioCompleto ? "anio" : ""}
+                marcador={desde === hoy && hasta === hoy ? "Hoy" : "Elegir un mes"}
+                alCambiar={(m) => irAMes(anioVisto, m)}
+                opciones={[{ valor: "anio", texto: "Todo el año" }, ...MESES.map((m, i) => ({ valor: String(i + 1).padStart(2, "0"), texto: m })).filter((o) => `${anioVisto}-${o.valor}` <= hoy.slice(0, 7))]}
+                className={elegir}
+              />
+              <Desplegable
+                aria-label="Año"
+                valor={String(anioVisto)}
+                alCambiar={(a) => irAMes(Number(a), mesCompleto ? desde.slice(5, 7) : "anio")}
+                opciones={Array.from({ length: Number(hoy.slice(0, 4)) - desdeAnio + 1 }, (_, i) => String(Number(hoy.slice(0, 4)) - i)).map((a) => ({ valor: a, texto: a }))}
+                className={elegir}
+              />
             </div>
-            <Desplegable
-              aria-label="Mes"
-              valor={mesCompleto ? desde.slice(0, 7) : ""}
-              marcador="Elegir un mes"
-              alCambiar={(v) => ir(`${v}-01`, ultimoDia(Number(v.slice(0, 4)), Number(v.slice(5))))}
-              opciones={mesesParaElegir}
-              className={elegir}
-            />
-            <form
-              className="mt-2 grid grid-cols-2 gap-2"
-              onSubmit={(e) => {
-                e.preventDefault();
-                const d = new FormData(e.currentTarget);
-                ir(String(d.get("desde")), String(d.get("hasta")));
-              }}
-            >
-              <label className="text-xs text-tinta-2">Desde<input type="date" name="desde" required defaultValue={desde} className={cx(elegir, "mt-0.5 px-1.5 text-xs")} /></label>
-              <label className="text-xs text-tinta-2">Hasta<input type="date" name="hasta" required defaultValue={hasta} className={cx(elegir, "mt-0.5 px-1.5 text-xs")} /></label>
-              <button type="submit" className="col-span-2 flex h-8 items-center justify-center gap-2 rounded-lg border border-borde-fuerte text-sm font-semibold text-tinta hover:bg-superficie-2">
-                {cargando && <LoaderCircle className="size-4 animate-spin" aria-hidden />}Aplicar fechas
-              </button>
-            </form>
           </div>
+
+          {negocios.length > 0 && (
+            <div>
+              <p className={rotulo}>Empresa</p>
+              <div className="grid grid-cols-2 gap-1.5">
+                {[{ id: null, nombre: "TODAS" }, ...negocios].map((n) => (
+                  <button key={n.id ?? "todas"} type="button" aria-pressed={empresa === n.id} onClick={() => elegirEmpresa(n.id)} className={cx("h-9 rounded-lg border text-xs font-semibold", empresa === n.id ? "border-primario bg-primario text-white" : "border-borde-fuerte text-tinta-2 hover:bg-superficie-2")}>
+                    {n.nombre}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
 
           {!menor && (
             <div>
@@ -386,8 +424,9 @@ export function TablaDinamica({ flujo, filas, porMes, desde, hasta, hoy, cajaId,
             </div>
           )}
 
-          {total ? <>{filtrar}<div className="-mx-4 -mb-4"><SeccionPlegable dentro titulo="Cambiar filas y columnas"><div className="space-y-4 p-4">{armar}</div></SeccionPlegable></div></> : <>{armar}{filtrar}</>}
-          {porMes && <p className="text-xs text-tinta-3">En rangos de más de tres meses se suma por mes completo, sin {menor ? "responsable" : "detalle 2"} ni día.</p>}
+          {filtrar}
+          {porMes && <p className="text-xs text-tinta-3">El año se suma por mes, sin {menor ? "responsable" : "detalle 2"}.</p>}
+          <div className="-mx-4 -mb-4"><SeccionPlegable dentro titulo="Cambiar filas y columnas"><div className="space-y-4 p-4">{armar}</div></SeccionPlegable></div>
         </section>
       </div>
     </div>

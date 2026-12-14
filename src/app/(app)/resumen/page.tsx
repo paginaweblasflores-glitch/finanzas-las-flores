@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { DineroPorCuenta, type GrupoDinero } from "@/components/dinero-por-cuenta";
 import { TablaDinamica } from "@/components/tabla-dinamica";
 import { EncabezadoPagina } from "@/components/ui";
-import { leerCatalogos, leerCubo, leerSaldosAl } from "@/lib/cache";
+import { leerCatalogos, leerCubo, leerRango, leerSaldosAl } from "@/lib/cache";
 import { empresaDe, esTraslado } from "@/lib/hojas";
 import { contextoHoja } from "@/lib/hojas-servidor";
 import { exigirModulo } from "@/lib/sesion";
@@ -23,7 +23,9 @@ async function Contenido({ searchParams }: { searchParams: PageProps<"/resumen">
   // Gerencia ve los dos flujos juntos; cada contadora, el suyo
   const flujo = perfil.rol === "gerente" ? "total" : perfil.rol === "flujo_mayor" ? "mayor" : "menor";
   const hoy = hoyLima();
-  const mes = rangoDePeriodo(periodoDe(hoy));
+  const rango = await leerRango(flujo === "total" ? null : flujo);
+  // Sin elegir: el mes actual, o el último que tenga registros
+  const mes = rangoDePeriodo(rango && rango.ultima < hoy ? periodoDe(rango.ultima) : periodoDe(hoy));
   let desde = fechaValida(sp.desde) ?? mes.desde;
   let hasta = fechaValida(sp.hasta) ?? mes.hasta;
   if (desde > hasta) [desde, hasta] = [hasta, desde];
@@ -58,10 +60,11 @@ async function Contenido({ searchParams }: { searchParams: PageProps<"/resumen">
     grupo("Por depositar (Culqi)", "S/", (c) => c.tipo === "por_cobrar"), grupo("En dólares", "US$", () => true),
   ].filter((g) => g.cuentas.length);
   const corte = hasta < hoy ? hasta : hoy;
+  const negocios = cat.negocios.filter((n) => n.activo).map((n) => ({ id: n.id, codigo: n.codigo, nombre: empresaDe(cat.negocios, n.id) }));
 
   return (
     <div className="space-y-4">
-      <EncabezadoPagina titulo="Tabla dinámica" descripcion={flujo === "total" ? "Flujo mayor y flujo menor juntos: ingresos, gastos y saldos de hoy, del mes o del año." : flujo === "menor" ? "Flujo de caja agrupado por concepto y detalle." : "Flujo mayor agrupado por concepto, detalle y empresa."} />
+      <EncabezadoPagina titulo="Tabla dinámica" descripcion={flujo === "total" ? "Flujo mayor y flujo menor juntos: ingresos, gastos y saldos del mes o del año." : flujo === "menor" ? "Flujo de caja agrupado por concepto y detalle." : "Flujo mayor agrupado por concepto, detalle y empresa."} />
       <TablaDinamica
         key={`${desde}${hasta}`}
         flujo={flujo}
@@ -70,6 +73,9 @@ async function Contenido({ searchParams }: { searchParams: PageProps<"/resumen">
         desde={desde}
         hasta={hasta}
         hoy={hoy}
+        desdeAnio={Number((rango?.primera ?? hoy).slice(0, 4))}
+        negocios={flujo === "menor" ? [] : negocios}
+        empresaInicial={negocios.find((n) => n.codigo === sp.empresa)?.id ?? null}
         cajaId={caja}
         cuentas={cuentas.map((c) => ({ id: c.id, nombre: c.nombre, moneda: c.moneda, flujo: c.flujo, inicio: inicioDe(c) }))}
         dinero={dinero.length > 0 && <DineroPorCuenta grupos={dinero} al={`al ${corte.split("-").reverse().join("/")}`} />}

@@ -22,8 +22,8 @@ export function esTraslado(f: { concepto: string; detalle1: string; importe: num
 }
 
 export const SIN_DETALLE = "(sin detalle)";
-/** Cómo se llama cada empresa en la columna «Empresa» del Excel. */
-export const EMPRESA_EXCEL: Record<string, string> = { "las-flores": "CORPORACION", umaru: "HOTEL UMARU", mamina: "MAMINA" };
+/** Cómo se llama cada empresa en la columna «Empresa»: los tres nombres que pidió gerencia. */
+export const EMPRESA_EXCEL: Record<string, string> = { "las-flores": "LAS FLORES", umaru: "UMARU", mamina: "MAMINA" };
 
 /** Lo que se escribe en las hojas se guarda siempre en mayúsculas. */
 export const mayus = (t: string | null | undefined) => (t ?? "").trim().toUpperCase();

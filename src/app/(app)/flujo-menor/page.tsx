@@ -15,7 +15,7 @@ export default function PaginaFlujoMenor({ searchParams }: PageProps<"/flujo-men
   return <Contenido searchParams={searchParams} />;
 }
 
-/** La hoja «FLUJO MENOR» de la Jefa de Contabilidad, con las mismas columnas de su Excel. */
+/** La hoja «FLUJO MENOR» del Jefe Contable, con las mismas columnas de su Excel. */
 async function Contenido({ searchParams }: { searchParams: PageProps<"/flujo-menor">["searchParams"] }) {
   const perfil = await exigirModulo("flujo-menor");
   const sp = (await searchParams) as Record<string, string | undefined>;
