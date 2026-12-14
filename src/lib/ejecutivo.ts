@@ -62,11 +62,12 @@ export function puente(act: Resultado, ant: Resultado, lineas: LineaPyg[], anio:
 /* Ratios                                                               */
 /* ------------------------------------------------------------------ */
 export interface Ratio {
-  grupo: "Rentabilidad" | "Estructura de costos" | "Riesgo operativo";
+  grupo: "Rentabilidad" | "Crecimiento" | "Estructura de costos" | "Riesgo operativo";
   nombre: string;
   formula: string;
   unidad: "porcentaje" | "veces";
-  valor: (r: Resultado) => number | null;
+  /** `ant`: los mismos meses del año anterior, para los ratios de crecimiento. */
+  valor: (r: Resultado, ant?: Resultado | null) => number | null;
   mejor: "alto" | "bajo";
   meta?: number;
   /** Referencia del sector restaurantes de servicio completo. */
@@ -75,17 +76,22 @@ export interface Ratio {
 
 export function listaRatios(p: Record<string, number>): Ratio[] {
   const v = (r: Resultado) => total(r.ingresos);
+  const de = (r: Resultado, linea: string) => -total(r.lineas[linea] ?? []);
   const gastoOper = (r: Resultado) => total(r.utilidadBruta) - total(r.utilidadOperativa);
   return [
     { grupo: "Rentabilidad", nombre: "Margen bruto", formula: "Utilidad bruta / ingresos", unidad: "porcentaje", valor: (r) => ratio(total(r.utilidadBruta), v(r)), mejor: "alto", meta: p.meta_margen_bruto ?? 0.4 },
     { grupo: "Rentabilidad", nombre: "Margen operativo", formula: "Utilidad operativa / ingresos", unidad: "porcentaje", valor: (r) => ratio(total(r.utilidadOperativa), v(r)), mejor: "alto", meta: p.meta_margen_operativo ?? 0.15, sector: "8.5% a 17.5%" },
     { grupo: "Rentabilidad", nombre: "Margen neto", formula: "Utilidad neta / ingresos", unidad: "porcentaje", valor: (r) => ratio(total(r.utilidadNeta), v(r)), mejor: "alto", meta: p.meta_margen_neto ?? 0.1, sector: "3% a 5%" },
     { grupo: "Rentabilidad", nombre: "Conversión de utilidad", formula: "Utilidad neta / utilidad bruta", unidad: "porcentaje", valor: (r) => ratio(total(r.utilidadNeta), total(r.utilidadBruta)), mejor: "alto" },
+    { grupo: "Crecimiento", nombre: "Crecimiento de ventas", formula: "Ingresos / ingresos de los mismos meses del año anterior − 1", unidad: "porcentaje", valor: (r, a) => (a ? variacion(v(r), v(a)) : null), mejor: "alto", meta: p.meta_crecimiento_ventas ?? 0.05 },
+    { grupo: "Crecimiento", nombre: "Crecimiento de utilidad neta", formula: "Utilidad neta / utilidad neta de los mismos meses del año anterior − 1", unidad: "porcentaje", valor: (r, a) => (a ? variacion(total(r.utilidadNeta), total(a.utilidadNeta)) : null), mejor: "alto", meta: p.meta_crecimiento_utilidad ?? 0 },
     { grupo: "Estructura de costos", nombre: "Costo de proveedores", formula: "Proveedores / ingresos", unidad: "porcentaje", valor: (r) => ratio(total(r.proveedores), v(r)), mejor: "bajo", meta: p.meta_proveedores ?? 0.35 },
     { grupo: "Estructura de costos", nombre: "Costo laboral", formula: "Planillas y beneficios / ingresos", unidad: "porcentaje", valor: (r) => ratio(total(r.costoLaboral), v(r)), mejor: "bajo", meta: p.meta_costo_laboral ?? 0.3, sector: "20% a 35%" },
     { grupo: "Estructura de costos", nombre: "Costo primo (prime cost)", formula: "(Proveedores + costo laboral) / ingresos", unidad: "porcentaje", valor: (r) => ratio(total(r.proveedores) + total(r.costoLaboral), v(r)), mejor: "bajo", meta: p.meta_prime_cost ?? 0.65, sector: "55% a 65%" },
     { grupo: "Estructura de costos", nombre: "Gasto operativo", formula: "Gastos operativos / ingresos", unidad: "porcentaje", valor: (r) => ratio(gastoOper(r), v(r)), mejor: "bajo" },
     { grupo: "Estructura de costos", nombre: "Marketing", formula: "Marketing / ingresos", unidad: "porcentaje", valor: (r) => ratio(total(r.marketing), v(r)), mejor: "bajo", meta: p.meta_marketing ?? 0.03 },
+    { grupo: "Estructura de costos", nombre: "Gastos administrativos", formula: "Gastos administrativos / ingresos", unidad: "porcentaje", valor: (r) => ratio(de(r, "gastos_administrativos"), v(r)), mejor: "bajo" },
+    { grupo: "Estructura de costos", nombre: "Inversión y obras", formula: "(Inversión + obras) / ingresos", unidad: "porcentaje", valor: (r) => ratio(de(r, "inversion") + de(r, "obras"), v(r)), mejor: "bajo" },
     { grupo: "Riesgo operativo", nombre: "Margen de contribución", formula: "(Ingresos − costos variables) / ingresos", unidad: "porcentaje", valor: (r) => puntoEquilibrio(r).pctContribucion, mejor: "alto" },
     { grupo: "Riesgo operativo", nombre: "Margen de seguridad", formula: "(Ingresos − punto de equilibrio) / ingresos", unidad: "porcentaje", valor: (r) => { const e = puntoEquilibrio(r); return e.pe !== null && e.ventas ? (e.ventas - e.pe) / e.ventas : null; }, mejor: "alto" },
     { grupo: "Riesgo operativo", nombre: "Apalancamiento operativo", formula: "Margen de contribución / utilidad operativa", unidad: "veces", valor: (r) => { const u = total(r.utilidadOperativa); return u > 0 ? puntoEquilibrio(r).contribucion / u : null; }, mejor: "bajo" },
@@ -100,6 +106,29 @@ export function estadoRatio(r: Ratio, v: number | null): Estado {
   if (v === null || r.meta === undefined) return null;
   const d = r.mejor === "alto" ? v - r.meta : r.meta - v;
   return d >= 0 ? "bien" : d >= -0.05 ? "atencion" : "mal";
+}
+
+/* ------------------------------------------------------------------ */
+/* Todos los años, uno al lado del otro                                 */
+/* ------------------------------------------------------------------ */
+export interface AnioHistoria {
+  anio: number;
+  r: Resultado;
+  /** Los mismos meses del año anterior. null si alguno de esos meses no tiene datos: el crecimiento saldría falso. */
+  ant: Resultado | null;
+  completo: boolean;
+}
+
+/** Del más antiguo al más reciente, solo años con ingresos. El año en curso entra con sus meses terminados. */
+export function historia(filas: FilaPyg[], lineas: LineaPyg[], anios: number[], hoy: string): AnioHistoria[] {
+  const anioHoy = Number(hoy.slice(0, 4));
+  const mesHoy = Number(hoy.slice(5, 7));
+  return [...anios].sort((a, b) => a - b).map((anio) => {
+    const todo = calcularResultado(filas, lineas, anio);
+    const r = anio === anioHoy ? recortar(todo, todo.mesesConDatos.filter((m) => m < mesHoy)) : todo;
+    const previo = recortar(calcularResultado(filas, lineas, anio - 1), r.mesesConDatos);
+    return { anio, r, ant: previo.mesesConDatos.length === r.mesesConDatos.length && total(previo.ingresos) ? previo : null, completo: r.mesesConDatos.length === 12 };
+  }).filter((x) => total(x.r.ingresos) > 0);
 }
 
 /* ------------------------------------------------------------------ */
@@ -176,6 +205,34 @@ export function pronosticar(filas: FilaPyg[], lineas: LineaPyg[], hoy: string, p
   };
 }
 
+/** Cómo cerraría el año: los meses terminados, tal como fueron, más los que faltan según el pronóstico. */
+export interface Cierre {
+  anio: number;
+  real: { meses: number[]; ingresos: number; neta: number };
+  falta: number[];
+  escenarios: { nombre: string; ingresos: number; neta: number; porVenir: { ingresos: number; neta: number } }[];
+  /** Año anterior completo; null si le faltan meses. */
+  previo: { ingresos: number; neta: number } | null;
+}
+
+export function estimarCierre(p: Pronostico, filas: FilaPyg[], lineas: LineaPyg[], hoy: string): Cierre | null {
+  const anio = Number(hoy.slice(0, 4));
+  const porVenir = p.futuro.filter((f) => f.anio === anio);
+  const real = p.real.filter((x) => x.anio === anio);
+  if (!real.length || !porVenir.length) return null;
+  const suma = (l: { ingresos: number; neta: number }[]) => ({ ingresos: l.reduce((s, x) => s + x.ingresos, 0), neta: l.reduce((s, x) => s + x.neta, 0) });
+  const hecho = suma(real);
+  const antes = calcularResultado(filas, lineas, anio - 1);
+  return {
+    anio, real: { meses: real.map((x) => x.mes), ...hecho }, falta: porVenir.map((f) => f.mes),
+    escenarios: p.escenarios.map((e, j) => {
+      const f = suma(porVenir.map((x) => x.escenarios[j]));
+      return { nombre: e.nombre, ingresos: hecho.ingresos + f.ingresos, neta: hecho.neta + f.neta, porVenir: f };
+    }),
+    previo: antes.mesesConDatos.length === 12 ? { ingresos: total(antes.ingresos), neta: total(antes.utilidadNeta) } : null,
+  };
+}
+
 /* ------------------------------------------------------------------ */
 /* Comentario ejecutivo: reglas sobre las cifras, ordenado por impacto   */
 /* ------------------------------------------------------------------ */
@@ -195,7 +252,7 @@ export interface UnidadNegocio {
 }
 
 export function comentar({ act, ant, lineas, parametros, unidades, disponible, anio }: {
-  act: Resultado; ant: Resultado | null; lineas: LineaPyg[]; parametros: Record<string, number>; unidades: UnidadNegocio[]; disponible: number; anio: number;
+  act: Resultado; ant: Resultado | null; lineas: LineaPyg[]; parametros: Record<string, number>; unidades: UnidadNegocio[]; /** null: viendo una sola empresa (el efectivo es de todas). */ disponible: number | null; anio: number;
 }): Hallazgo[] {
   const h: Hallazgo[] = [];
   const ventas = total(act.ingresos);
@@ -270,7 +327,7 @@ export function comentar({ act, ant, lineas, parametros, unidades, disponible, a
   }
 
   const gastoMes = (ventas - total(act.utilidadNeta)) / meses;
-  if (gastoMes > 0) {
+  if (gastoMes > 0 && disponible !== null) {
     const dias = (disponible / gastoMes) * 30;
     h.push({
       tono: dias >= 30 ? "favorable" : "desfavorable", impacto: gastoMes * 0.1, titulo: `El dinero disponible cubre ${Math.max(0, Math.round(dias))} días de operación`,

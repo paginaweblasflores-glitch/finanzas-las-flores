@@ -4,10 +4,12 @@ import Link from "next/link";
 import { Fragment, Suspense } from "react";
 import { BotonImprimir } from "@/components/boton-imprimir";
 import { leerCatalogos, leerPyg } from "@/lib/cache";
-import { calcularResultado, total } from "@/lib/pyg";
+import { armarCorte } from "@/lib/corte";
+import { mesesDelInforme } from "@/lib/ejecutivo";
+import { calcularResultado, total as sumar } from "@/lib/pyg";
 import { exigirModulo } from "@/lib/sesion";
 import type { LineaPyg } from "@/lib/tipos";
-import { fechaLarga, hoyLima, MESES_CORTOS, monto, porcentaje, nombreFormal } from "@/lib/utils";
+import { fechaLarga, hoyLima, MESES, MESES_CORTOS, monto, porcentaje, nombreFormal } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Estado de resultados · impresión" };
 
@@ -44,6 +46,11 @@ async function Reporte({ searchParams }: { searchParams: PageProps<"/imprimir/es
   const negocio = cat.negocios.find((n) => n.codigo === sp.negocio) ?? null;
   const lineas = cat.lineas.filter((l) => l.grupo !== "fuera");
   const r = calcularResultado(await leerPyg(anio, anio, negocio?.id ?? null), lineas, anio);
+  // Igual que en pantalla: el mes en curso se ve, pero no suma
+  const { meses: suman } = mesesDelInforme(armarCorte("anio", anio, 1), hoy);
+  const total = (a: number[]) => sumar(a.filter((_, i) => suman.includes(i + 1)));
+  const mesHoy = Number(hoy.slice(5, 7));
+  const aparte = anio === Number(hoy.slice(0, 4)) && !suman.includes(mesHoy) ? mesHoy : null;
   const ing = total(r.ingresos);
   // Como en pantalla: solo los cinco totales, salvo que se pida el detalle
   const conDetalle = sp.detalle === "1";
@@ -70,7 +77,7 @@ async function Reporte({ searchParams }: { searchParams: PageProps<"/imprimir/es
         <thead>
           <tr className="border-b border-black">
             <th className="py-1 text-left">Concepto</th>
-            {MESES_CORTOS.map((m) => <th key={m} className="px-1 text-right">{m}</th>)}
+            {MESES_CORTOS.map((m, i) => <th key={m} className="px-1 text-right">{m}{i + 1 === aparte ? " *" : ""}</th>)}
             <th className="px-1 text-right">Total</th>
             <th className="px-1 text-right">%</th>
           </tr>
@@ -80,7 +87,7 @@ async function Reporte({ searchParams }: { searchParams: PageProps<"/imprimir/es
             <Fragment key={s.grupo}>
               {conDetalle && lineas.filter((l) => l.grupo === s.grupo).map((l) => {
                 const v = r.lineas[l.codigo];
-                if (Math.abs(total(v)) < 0.005) return null;
+                if (v.every((x) => Math.abs(x) < 0.005)) return null;
                 return (
                   <tr key={l.codigo} className="border-b border-gray-200">
                     <td className="py-0.5 pl-3">{l.nombre}</td>
@@ -100,6 +107,7 @@ async function Reporte({ searchParams }: { searchParams: PageProps<"/imprimir/es
           ))}
         </tbody>
       </table>
+      {aparte && <p className="mt-2">* {MESES[aparte - 1]} está en curso: se muestra, pero no suma en el total.</p>}
     </main>
   );
 }

@@ -3,6 +3,7 @@ import { BotonImprimir } from "@/components/boton-imprimir";
 import { GraficoLineas } from "@/components/graficos/lineas";
 import { GraficoPuente } from "@/components/graficos/puente";
 import { SelectorCorte } from "@/components/selector-corte";
+import { AvisoGastos, SelectorEmpresa, SinRegistros } from "@/components/selector-empresa";
 import { FilaPlegable, SeccionPlegable } from "@/components/plegable";
 import { EncabezadoPagina, Indicadores, tabla, Tarjeta, TituloTarjeta, type Indicador } from "@/components/ui";
 import { ChartNoAxesColumnIncreasing, CircleDollarSign, Landmark, Store } from "lucide-react";
@@ -11,6 +12,7 @@ import { leerCorte } from "@/lib/corte";
 import {
   calcularResultado, comentar, enteros, mesesDelInforme, nombreMeses, pct, puente, puntos, recortar, titular, total, variacion, type UnidadNegocio,
 } from "@/lib/ejecutivo";
+import { gastosSinRegistrar, leerEmpresa } from "@/lib/empresa";
 import { puntoEquilibrio, ratio, type Resultado } from "@/lib/pyg";
 import { exigirModulo } from "@/lib/sesion";
 import { cx, fechaLarga, hoyLima, MESES_CORTOS } from "@/lib/utils";
@@ -27,7 +29,7 @@ const conSigno = (v: number) => `${v > 0 ? "+" : ""}${enteros(v, false)}`;
 const pctSigno = (v: number | null) => (v === null ? "—" : `${v > 0 ? "+" : ""}${pct(v)}`);
 
 /**
- * Informe ejecutivo consolidado, con el orden de un informe de directorio:
+ * Informe ejecutivo de la empresa elegida (o de todas), con el orden de un informe de directorio:
  * mensaje principal → cuatro cifras contra el año anterior → utilidades mes a mes → resultado resumido y negocios.
  * Lo demás (cifras por mes, qué explica el cambio, análisis) se abre solo si se quiere ver.
  */
@@ -41,8 +43,10 @@ async function Contenido({ searchParams }: { searchParams: PageProps<"/indicador
   const { meses, enCurso } = mesesDelInforme(corte, hoy);
   const lineas = cat.lineas.filter((l) => l.grupo !== "fuera");
   const negocios = cat.negocios.filter((n) => n.activo);
+  const empresa = leerEmpresa(sp, cat.negocios);
 
-  const [filas, ...porNegocio] = await Promise.all([leerPyg(anio - 1, anio, null), ...negocios.map((n) => leerPyg(anio - 1, anio, n.id))]);
+  const [filasTodas, ...porNegocio] = await Promise.all([leerPyg(anio - 1, anio, null), ...negocios.map((n) => leerPyg(anio - 1, anio, n.id))]);
+  const filas = empresa.id === null ? filasTodas : porNegocio[negocios.findIndex((n) => n.id === empresa.id)];
   const anual = calcularResultado(filas, lineas, anio);
   const act = recortar(anual, meses);
   const previoCompleto = recortar(calcularResultado(filas, lineas, anio - 1), meses);
@@ -53,12 +57,15 @@ async function Contenido({ searchParams }: { searchParams: PageProps<"/indicador
     act: recortar(calcularResultado(porNegocio[i], lineas, anio), meses), ant: recortar(calcularResultado(porNegocio[i], lineas, anio - 1), meses),
   }));
 
+  const juntas = recortar(calcularResultado(filasTodas, lineas, anio), meses);
+  const juntasAntes = recortar(calcularResultado(filasTodas, lineas, anio - 1), meses);
+
   const ventas = total(act.ingresos);
   const deVentas = (r: Resultado, k: "utilidadBruta" | "utilidadOperativa" | "utilidadNeta") => ratio(total(r[k]), total(r.ingresos));
   const primo = (r: Resultado) => ratio(total(r.proveedores) + total(r.costoLaboral), total(r.ingresos));
   const activas = new Set(cat.cuentas.filter((c) => c.moneda === "PEN" && c.tipo !== "por_cobrar").map((c) => c.id));
   const disponible = saldos.filter((s) => activas.has(s.cuenta_id)).reduce((s, c) => s + c.saldo, 0);
-  const hallazgos = comentar({ act, ant, lineas, parametros: cat.parametros, unidades, disponible, anio }).slice(0, 6);
+  const hallazgos = comentar({ act, ant, lineas, parametros: cat.parametros, unidades: empresa.id === null ? unidades : [], disponible: empresa.id === null ? disponible : null, anio }).slice(0, 6);
   const equilibrio = puntoEquilibrio(act);
 
   // ---- Las cuatro cifras principales ----
@@ -110,21 +117,28 @@ async function Contenido({ searchParams }: { searchParams: PageProps<"/indicador
     lineas: lineas.filter((l) => l.grupo === grupo).map((l) => ({ nombre: l.nombre, a: total(act.lineas[l.codigo] ?? []), b: ant ? total(ant.lineas[l.codigo] ?? []) : null })).filter((l) => Math.abs(l.a) >= 0.5 || Math.abs(l.b ?? 0) >= 0.5),
   }));
 
+  const encabezado = (
+    <EncabezadoPagina
+      titulo="Informe ejecutivo"
+      descripcion={<>{empresa.nombre} · {nombreMeses(meses, anio)}{enCurso ? " (en curso)" : ant ? ` frente a ${nombreMeses(meses, anio - 1).toLowerCase()}` : ""} · en soles</>}
+      acciones={
+        <>
+          <SelectorEmpresa empresa={empresa} negocios={negocios} ruta="/indicadores" params={sp} />
+          <SelectorCorte corte={corte} anios={anios} ruta="/indicadores" params={sp} hoy={hoy} />
+          <span className="no-imprimir"><BotonImprimir /></span>
+        </>
+      }
+    />
+  );
+  if (!anual.mesesConDatos.length) return <div className="space-y-5">{encabezado}<SinRegistros empresa={empresa} anio={anio} /></div>;
+
   return (
     <div className="space-y-5">
-      <EncabezadoPagina
-        titulo="Informe ejecutivo"
-        descripcion={<>Corporación Las Flores, consolidado · {nombreMeses(meses, anio)}{enCurso ? " (en curso)" : ant ? ` frente a ${nombreMeses(meses, anio - 1).toLowerCase()}` : ""} · en soles</>}
-        acciones={
-          <>
-            <SelectorCorte corte={corte} anios={anios} ruta="/indicadores" params={sp} hoy={hoy} />
-            <span className="no-imprimir"><BotonImprimir /></span>
-          </>
-        }
-      />
+      {encabezado}
 
       {/* Mensaje principal y las cuatro cifras */}
       <p className="max-w-4xl text-lg font-semibold leading-snug">{titular(act, ant, anio)}</p>
+      {anio === Number(hoy.slice(0, 4)) && <AvisoGastos faltan={gastosSinRegistrar(cat, saldos, empresa)} />}
       <Indicadores lista={principales} />
 
       {/* Utilidades mes a mes */}
@@ -194,10 +208,10 @@ async function Contenido({ searchParams }: { searchParams: PageProps<"/indicador
             <table className="w-full min-w-[480px] text-sm">
               <thead><tr><th className={cx(th, "text-left")}>Negocio</th><th className={cx(th, "text-right")}>Ingresos</th><th className={cx(th, "text-right")}>Utilidad neta</th><th className={cx(th, "text-right")}>Margen neto</th></tr></thead>
               <tbody>
-                {[...unidades, { nombre: "Consolidado", color: "", act, ant: previoCompleto }].map((u) => {
+                {[...unidades, { nombre: "Consolidado", color: "", act: juntas, ant: juntasAntes }].map((u) => {
                   const v = total(u.act.ingresos);
                   const n = total(u.act.utilidadNeta);
-                  const c = ant ? variacion(v, total(u.ant.ingresos)) : null;
+                  const c = !enCurso ? variacion(v, total(u.ant.ingresos)) : null;
                   const suma = !u.color;
                   return (
                     <FilaPlegable
@@ -207,7 +221,7 @@ async function Contenido({ searchParams }: { searchParams: PageProps<"/indicador
                       className={suma ? "bg-neta text-white hover:bg-[#1b3a66]" : undefined}
                       celdas={<><td className={cx(td, "font-semibold")}>{v ? enteros(v, false) : "—"}</td><td className={cx(td, "font-bold", n < 0 && (suma ? "text-neta-peligro" : "text-peligro"))}>{n ? enteros(n, false) : "—"}</td><td className={td}>{v ? pct(deVentas(u.act, "utilidadNeta")) : "—"}</td></>}
                       detalle={v > 0 && [
-                        ["Parte de los ingresos de la corporación", pct(ratio(v, ventas)), ""],
+                        ["Parte de los ingresos de la corporación", pct(ratio(v, total(juntas.ingresos))), ""],
                         [`Crecimiento frente a ${anio - 1}`, pctSigno(c), tono(c)],
                         ["Margen operativo", pct(deVentas(u.act, "utilidadOperativa")), ""],
                       ].map(([t, x, color]) => (

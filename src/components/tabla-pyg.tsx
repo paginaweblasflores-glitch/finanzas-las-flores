@@ -3,7 +3,7 @@
 import { Fragment, useState } from "react";
 import { ChevronRight, FoldVertical, UnfoldVertical } from "lucide-react";
 import type { LineaPyg } from "@/lib/tipos";
-import { cx, MESES_CORTOS, monto, porcentaje } from "@/lib/utils";
+import { cx, MESES, MESES_CORTOS, monto, porcentaje } from "@/lib/utils";
 
 export interface DatosTablaPyg {
   lineas: LineaPyg[];
@@ -27,7 +27,6 @@ const SECCIONES: { grupo: LineaPyg["grupo"]; subtotal: keyof DatosTablaPyg["subt
   { grupo: "impuesto", subtotal: "utilidadNeta", nombre: "Utilidad neta", color: "bg-neta", resta: "Impuestos" },
 ];
 
-const suma = (a: number[]) => a.reduce((s, v) => s + v, 0);
 const entero = new Intl.NumberFormat("es-PE", { maximumFractionDigits: 0 });
 
 /** Soles enteros: en esta pantalla importan las cifras grandes. El importe exacto sale al pasar el mouse. */
@@ -39,10 +38,15 @@ function Cifra({ v, fuerte, oscura }: { v: number; fuerte?: boolean; oscura?: bo
 /**
  * Estado de resultados en tres niveles: solo los cinco totales a la vista; al hacer clic en uno se abren sus líneas,
  * y en cada línea, los conceptos de donde sale. `meses`: columnas a mostrar (1 a 12).
+ * `suman`: los que entran en el total. `enCurso`: el mes que todavía no termina.
  */
-export function TablaPyg({ datos, meses = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] }: { datos: DatosTablaPyg; meses?: number[] }) {
+export function TablaPyg({ datos, meses, suman, enCurso }: { datos: DatosTablaPyg; meses: number[]; suman: number[]; enCurso: number | null }) {
   const dentro = new Set(meses);
   const col = (arr: number[]) => meses.map((m) => arr[m - 1] ?? 0);
+  const enTotal = new Set(suman);
+  /** Suma de una fila, sin el mes en curso. */
+  const suma = (fila: number[]) => fila.reduce((s, v, i) => (enTotal.has(meses[i]) ? s + v : s), 0);
+  const aparte = enCurso !== null && dentro.has(enCurso) && !enTotal.has(enCurso);
   const [abiertas, setAbiertas] = useState<Set<string>>(() => new Set());
   const ingresos = col(datos.subtotales.ingresos);
   const totalIngresos = suma(ingresos);
@@ -57,20 +61,20 @@ export function TablaPyg({ datos, meses = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12
   const todos = SECCIONES.map((s) => s.grupo as string);
   const algunaAbierta = todos.some((g) => abiertas.has(g));
 
-  const celda = "px-1.5 text-right whitespace-nowrap";
+  const celda = "px-1 text-right whitespace-nowrap";
   const primera = "sticky left-0 z-[1] text-left";
   const pct = (v: number, base: number) => (base ? `${v < 0 ? "−" : ""}${porcentaje(Math.abs(v) / base)}` : "—");
 
   return (
     <div>
       <div className="desplazable overflow-x-auto">
-        <table className={cx("w-full", meses.length > 6 ? "min-w-[1040px] text-[13px]" : "min-w-[560px] text-sm")}>
+        <table className={cx("w-full", meses.length > 6 ? "min-w-[1040px] text-[13px]" : cx("text-sm", meses.length > 1 && "min-w-[560px]"))}>
           <thead>
             <tr className="border-b border-borde-cabecera bg-cabecera text-xs font-semibold text-tinta">
-              <th className={cx(primera, "min-w-[200px] bg-cabecera px-4 py-3")}>En soles</th>
-              {meses.map((m) => <th key={m} className="px-1.5 py-3 text-right">{MESES_CORTOS[m - 1]}</th>)}
-              <th className="px-1.5 py-3 text-right">Total</th>
-              <th className="whitespace-nowrap py-3 pl-2 pr-4 text-right">% ingr.</th>
+              <th className={cx(primera, "min-w-[176px] bg-cabecera px-4 py-3")}>En soles</th>
+              {meses.map((m) => <th key={m} className="px-1 py-3 text-right align-top">{MESES_CORTOS[m - 1]}{m === enCurso && <span className="block text-[11px] font-normal text-tinta-3">en curso</span>}</th>)}
+              <th className="px-1 py-3 text-right align-top">Total{aparte && <span className="block whitespace-nowrap text-[11px] font-normal text-tinta-3">a {MESES[suman[suman.length - 1] - 1].toLowerCase()}</span>}</th>
+              <th className="whitespace-nowrap py-3 pl-1.5 pr-3 text-right align-top">% ingr.</th>
             </tr>
           </thead>
           <tbody>
@@ -87,7 +91,7 @@ export function TablaPyg({ datos, meses = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12
               return (
                 <Fragment key={sec.grupo}>
                   <tr onClick={() => alternar(sec.grupo)} className={cx("group cursor-pointer border-b border-borde", fondo)}>
-                    <th scope="row" className={cx(primera, fondo, "px-4 py-3 align-top transition-colors", encima)}>
+                    <th scope="row" className={cx(primera, fondo, "py-3 pl-4 pr-2 align-top transition-colors", encima)}>
                       <span aria-hidden className={cx("absolute inset-y-2 left-0 w-1 rounded-r-full", neta ? "bg-neta-tenue" : sec.color)} />
                       <button type="button" aria-expanded={abierta} onClick={(e) => { e.stopPropagation(); alternar(sec.grupo); }} className="flex items-center gap-1.5 text-left text-sm font-bold">
                         <ChevronRight className={cx("size-4 shrink-0 transition-transform", tenue, abierta && "rotate-90")} aria-hidden />
@@ -102,7 +106,7 @@ export function TablaPyg({ datos, meses = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12
                       </td>
                     ))}
                     <td className={cx(celda, "py-3 align-top font-bold transition-colors", !neta && "bg-superficie-2", encima)}><Cifra v={t} fuerte oscura={neta} /></td>
-                    <td className={cx("cifra py-3 pl-2 pr-4 text-right align-top font-semibold transition-colors", encima)}>{pct(t, totalIngresos)}</td>
+                    <td className={cx("cifra py-3 pl-1.5 pr-3 text-right align-top font-semibold transition-colors", encima)}>{pct(t, totalIngresos)}</td>
                   </tr>
 
                   {abierta && sec.resta && (
@@ -110,7 +114,7 @@ export function TablaPyg({ datos, meses = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12
                       <th scope="row" className={cx(primera, "bg-superficie-2 py-2 pl-[38px] pr-4 font-medium")}>{sec.resta}</th>
                       {grupo.map((v, i) => <td key={i} className={cx(celda, "py-2")}><Cifra v={v} /></td>)}
                       <td className={cx(celda, "py-2")}><Cifra v={suma(grupo)} /></td>
-                      <td className="cifra pl-2 pr-4 py-2 text-right text-tinta-3">{pct(suma(grupo), totalIngresos)}</td>
+                      <td className="cifra pl-1.5 pr-3 py-2 text-right text-tinta-3">{pct(suma(grupo), totalIngresos)}</td>
                     </tr>
                   )}
 
@@ -140,16 +144,16 @@ export function TablaPyg({ datos, meses = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12
                           </th>
                           {valores.map((v, i) => <td key={i} className={cx(celda, "py-2", hay && "group-hover:bg-fondo")}><Cifra v={v} /></td>)}
                           <td className={cx(celda, "py-2 font-medium", hay && "group-hover:bg-fondo")}><Cifra v={suma(valores)} /></td>
-                          <td className={cx("cifra pl-2 pr-4 py-2 text-right text-tinta-3", hay && "group-hover:bg-fondo")}>{pct(suma(valores), totalIngresos)}</td>
+                          <td className={cx("cifra pl-1.5 pr-3 py-2 text-right text-tinta-3", hay && "group-hover:bg-fondo")}>{pct(suma(valores), totalIngresos)}</td>
                         </tr>
-                        {lineaAbierta && [...conceptos].sort((a, b) => Math.abs(suma(b[1].meses)) - Math.abs(suma(a[1].meses))).map(([nombre, g]) => (
+                        {lineaAbierta && [...conceptos].sort((a, b) => Math.abs(suma(col(b[1].meses))) - Math.abs(suma(col(a[1].meses)))).map(([nombre, g]) => (
                           <tr key={nombre} className="border-b border-borde/40 bg-fondo text-xs text-tinta-2">
                             <th scope="row" className={cx(primera, "bg-fondo py-1.5 pl-[64px] pr-4 font-normal")}>
                               {nombre} <span className="whitespace-nowrap text-tinta-3">· {g.flujo === "mayor" ? "flujo mayor" : "flujo menor"}</span>
                             </th>
                             {col(g.meses).map((v, i) => <td key={i} className={cx(celda, "py-1.5")}><Cifra v={v} /></td>)}
-                            <td className={cx(celda, "py-1.5")}><Cifra v={suma(g.meses)} /></td>
-                            <td className="cifra pl-2 pr-4 py-1.5 text-right text-tinta-3">{pct(suma(g.meses), totalIngresos)}</td>
+                            <td className={cx(celda, "py-1.5")}><Cifra v={suma(col(g.meses))} /></td>
+                            <td className="cifra pl-1.5 pr-3 py-1.5 text-right text-tinta-3">{pct(suma(col(g.meses)), totalIngresos)}</td>
                           </tr>
                         ))}
                       </Fragment>
@@ -161,8 +165,9 @@ export function TablaPyg({ datos, meses = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12
           </tbody>
         </table>
       </div>
-      <div className="flex justify-end px-3 py-2">
-        <button type="button" onClick={() => setAbiertas(algunaAbierta ? new Set() : new Set(todos))} className="flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-sm font-medium text-tinta-3 hover:bg-fondo hover:text-tinta-2">
+      <div className="flex items-center justify-between gap-4 px-3 py-2">
+        <p className="pl-1 text-xs text-tinta-3">{aparte && `${MESES[enCurso - 1]} no ha terminado: se muestra, pero entra en el total recién cuando cierre.`}</p>
+        <button type="button" onClick={() => setAbiertas(algunaAbierta ? new Set() : new Set(todos))} className="flex h-8 shrink-0 items-center gap-1.5 rounded-lg px-2.5 text-sm font-medium text-tinta-3 hover:bg-fondo hover:text-tinta-2">
           {algunaAbierta ? <FoldVertical className="size-4" aria-hidden /> : <UnfoldVertical className="size-4" aria-hidden />}
           {algunaAbierta ? "Ver solo los totales" : "Ver el detalle"}
         </button>

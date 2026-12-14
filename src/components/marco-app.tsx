@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { createContext, Suspense, use, useEffect, useRef, useState, useTransition, type ReactNode } from "react";
 import {
   Bell, FileSpreadsheet, Gauge, History, Landmark, LogOut, Menu, PanelLeftClose, PanelLeftOpen, Percent, Settings, Sheet, ShieldCheck,
@@ -88,6 +88,8 @@ export function PantallaLista() {
 
 export function MarcoApp({ menuOculto, perfil, notificaciones, children }: Props) {
   const ruta = usePathname();
+  // La empresa que mira la gerencia se mantiene al pasar de un módulo a otro
+  const empresa = useSearchParams().get("empresa");
   // El cajón móvil queda abierto solo para la ruta en que se abrió: al navegar se cierra solo.
   const [rutaAbierta, setRutaAbierta] = useState<string | null>(null);
   const abierto = rutaAbierta === ruta;
@@ -150,7 +152,7 @@ export function MarcoApp({ menuOculto, perfil, notificaciones, children }: Props
                   return (
                     <li key={i.href}>
                       <Link
-                        href={i.href}
+                        href={empresa && g.titulo === "Gerencia" ? `${i.href}?empresa=${encodeURIComponent(empresa)}` : i.href}
                         prefetch={modulos.indexOf(i.href) < precargadas}
                         aria-current={activo ? "page" : undefined}
                         title={mini ? i.etiqueta : undefined}
