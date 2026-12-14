@@ -27,12 +27,10 @@ const SECCIONES: { grupo: LineaPyg["grupo"]; subtotal: keyof DatosTablaPyg["subt
   { grupo: "impuesto", subtotal: "utilidadNeta", nombre: "Utilidad neta", color: "bg-neta", resta: "Impuestos" },
 ];
 
-const entero = new Intl.NumberFormat("es-PE", { maximumFractionDigits: 0 });
-
-/** Soles enteros: en esta pantalla importan las cifras grandes. El importe exacto sale al pasar el mouse. */
+/** Con sus dos decimales, como en el Excel. */
 function Cifra({ v, fuerte, oscura }: { v: number; fuerte?: boolean; oscura?: boolean }) {
-  if (Math.abs(v) < 0.5) return <span className="text-tinta-3/60">—</span>;
-  return <span title={`S/ ${v < 0 ? "−" : ""}${monto(Math.abs(v))}`} className={cx("cifra", v < 0 && fuerte && (oscura ? "text-neta-peligro" : "text-peligro"))}>{v < 0 ? "−" : ""}{entero.format(Math.abs(v))}</span>;
+  if (Math.abs(v) < 0.005) return <span className="text-tinta-3/60">—</span>;
+  return <span className={cx("cifra", v < 0 && fuerte && (oscura ? "text-neta-peligro" : "text-peligro"))}>{v < 0 ? "−" : ""}{monto(Math.abs(v))}</span>;
 }
 
 /**
@@ -61,19 +59,19 @@ export function TablaPyg({ datos, meses, suman, enCurso, parciales }: { datos: D
   const todos = SECCIONES.map((s) => s.grupo as string);
   const algunaAbierta = todos.some((g) => abiertas.has(g));
 
-  const celda = "px-1 text-right whitespace-nowrap";
+  const celda = "px-1.5 text-right whitespace-nowrap";
   const primera = "sticky left-0 z-[1] text-left";
   const pct = (v: number, base: number) => (base ? `${v < 0 ? "−" : ""}${porcentaje(Math.abs(v) / base)}` : "—");
 
   return (
     <div>
       <div className="desplazable overflow-x-auto">
-        <table className={cx("w-full", meses.length > 6 ? "min-w-[1040px] text-[13px]" : cx("text-sm", meses.length > 1 && "min-w-[560px]"))}>
+        <table className={cx("w-full", meses.length > 6 ? "min-w-[1240px] text-xs" : cx("text-sm", meses.length > 1 && "min-w-[560px]"))}>
           <thead>
             <tr className="border-b border-borde-cabecera bg-cabecera text-xs font-semibold text-tinta">
               <th className={cx(primera, "min-w-[176px] bg-cabecera px-4 py-3")}>En soles</th>
-              {meses.map((m) => <th key={m} className="px-1 py-3 text-right align-top">{MESES_CORTOS[m - 1]}{(m === enCurso || parciales.includes(m)) && <span className="block text-[11px] font-normal text-tinta-3">{m === enCurso ? "en curso" : "parcial"}</span>}</th>)}
-              <th className="px-1 py-3 text-right align-top">Total{aparte && !parciales.length && suman.length > 0 && <span className="block whitespace-nowrap text-[11px] font-normal text-tinta-3">a {MESES[suman[suman.length - 1] - 1].toLowerCase()}</span>}</th>
+              {meses.map((m) => <th key={m} className="px-1.5 py-3 text-right align-top">{MESES_CORTOS[m - 1]}{(m === enCurso || parciales.includes(m)) && <span className="block text-[11px] font-normal text-tinta-3">{m === enCurso ? "en curso" : "parcial"}</span>}</th>)}
+              <th className="px-1.5 py-3 text-right align-top">Total{aparte && !parciales.length && suman.length > 0 && <span className="block whitespace-nowrap text-[11px] font-normal text-tinta-3">a {MESES[suman[suman.length - 1] - 1].toLowerCase()}</span>}</th>
               <th className="whitespace-nowrap py-3 pl-1.5 pr-3 text-right align-top">% ingr.</th>
             </tr>
           </thead>
@@ -102,7 +100,7 @@ export function TablaPyg({ datos, meses, suman, enCurso, parciales }: { datos: D
                     {sub.map((v, i) => (
                       <td key={i} className={cx(celda, "py-3 align-top font-semibold transition-colors", encima)}>
                         <Cifra v={v} fuerte oscura={neta} />
-                        {sec.resta && <span className={cx("cifra block text-xs font-normal", tenue)}>{Math.abs(v) < 0.5 ? "" : pct(v, ingresos[i])}</span>}
+                        {sec.resta && <span className={cx("cifra block text-xs font-normal", tenue)}>{Math.abs(v) < 0.005 ? "" : pct(v, ingresos[i])}</span>}
                       </td>
                     ))}
                     <td className={cx(celda, "py-3 align-top font-bold transition-colors", !neta && "bg-superficie-2", encima)}><Cifra v={t} fuerte oscura={neta} /></td>
