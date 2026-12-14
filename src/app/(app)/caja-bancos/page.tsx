@@ -6,6 +6,7 @@ import { SelectorPeriodo } from "@/components/selector-periodo";
 import { EncabezadoPagina, EstadoVacio, Indicadores, Insignia, tabla, Tarjeta, TituloTarjeta, type Indicador } from "@/components/ui";
 import { leerCatalogos, leerEntregasPendientes, leerMovimientos, leerPyg, leerSaldos, leerSaldosAl } from "@/lib/cache";
 import { calcularResultado, enteros, total } from "@/lib/ejecutivo";
+import { soloCompletos } from "@/lib/pyg";
 import { SIN_DETALLE } from "@/lib/hojas";
 import { efecto } from "@/lib/movimientos";
 import { exigirModulo } from "@/lib/sesion";
@@ -54,7 +55,7 @@ async function Contenido({ searchParams }: { searchParams: PageProps<"/caja-banc
   const lineas = cat.lineas.filter((l) => l.grupo !== "fuera");
   const gastos = [1, 2, 3].map((k) => {
     const i = anioHoy * 12 + mesHoy - 1 - k;
-    const r = calcularResultado(filasPyg, lineas, Math.floor(i / 12));
+    const r = soloCompletos(calcularResultado(filasPyg, lineas, Math.floor(i / 12)));
     const m = i % 12;
     return r.ingresos[m] - r.utilidadNeta[m];
   }).filter((v) => v > 0);
@@ -88,7 +89,7 @@ async function Contenido({ searchParams }: { searchParams: PageProps<"/caja-banc
 
   const principales: Indicador[] = [
     { nombre: "Dinero disponible hoy", valor: enteros(disponible), color: "neta", icono: Wallet, pie: `Bancos, efectivo y cajas${dolares ? `, más US$ ${enteros(dolares, false)}` : ""}` },
-    { nombre: "Alcanza para", valor: dias === null ? "—" : `${dias} días`, color: "ingresos", icono: CalendarClock, pie: gastoMes ? `Con un gasto de ${enteros(gastoMes)} al mes` : "Sin meses cerrados para calcular" },
+    { nombre: "Alcanza para", valor: dias === null ? "—" : `${dias} días`, color: "ingresos", icono: CalendarClock, pie: gastoMes ? `Con un gasto de ${enteros(gastoMes)} al mes` : "Falta un mes completo para calcular" },
     { nombre: "Culqi por depositar", valor: enteros(porDepositar), color: "operativa", icono: CreditCard, pie: porDepositar < 0 ? "Culqi abonó más de lo registrado: revisar" : "Ventas con tarjeta aún no abonadas" },
     { nombre: "En camino a las cajas", valor: enteros(transito), color: "bruta", icono: Truck, pie: transito ? `${pendientes.length} por confirmar` : "Todo confirmado" },
   ];

@@ -53,3 +53,4 @@ AGENTS.md
 Thumbs.db
 *.pem
 database/12_datos_prueba_excel.sql
+database/15_solo_datos_reales.sql

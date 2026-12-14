@@ -55,11 +55,11 @@ export function armarCorte(escala: Escala, anio: number, parte: number): Corte {
 }
 
 /** Lee el corte de la URL. Si falta la parte, usa la que contiene el mes actual. */
-export function leerCorte(sp: Record<string, string | undefined>, anios: number[], hoy: string): Corte {
+export function leerCorte(sp: Record<string, string | undefined>, anios: number[], hoy: string, inicial?: number): Corte {
   const anioHoy = Number(hoy.slice(0, 4));
   const mesHoy = Number(hoy.slice(5, 7));
   const escala: Escala = ESCALAS.some((e) => e.valor === sp.escala) ? (sp.escala as Escala) : "anio";
-  const anio = anios.includes(Number(sp.anio)) ? Number(sp.anio) : anioHoy;
+  const anio = anios.includes(Number(sp.anio)) ? Number(sp.anio) : (inicial ?? anioHoy);
   const total = PARTES[escala];
   const porDefecto = anio === anioHoy ? Math.ceil(mesHoy / (12 / total)) : total;
   const pedida = Number(sp.parte);

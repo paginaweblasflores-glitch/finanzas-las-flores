@@ -38,9 +38,9 @@ function Cifra({ v, fuerte, oscura }: { v: number; fuerte?: boolean; oscura?: bo
 /**
  * Estado de resultados en tres niveles: solo los cinco totales a la vista; al hacer clic en uno se abren sus líneas,
  * y en cada línea, los conceptos de donde sale. `meses`: columnas a mostrar (1 a 12).
- * `suman`: los que entran en el total. `enCurso`: el mes que todavía no termina.
+ * `suman`: los que entran en el total. `enCurso`: el mes que todavía no termina. `parciales`: meses con ventas sin gastos, o al revés.
  */
-export function TablaPyg({ datos, meses, suman, enCurso }: { datos: DatosTablaPyg; meses: number[]; suman: number[]; enCurso: number | null }) {
+export function TablaPyg({ datos, meses, suman, enCurso, parciales }: { datos: DatosTablaPyg; meses: number[]; suman: number[]; enCurso: number | null; parciales: number[] }) {
   const dentro = new Set(meses);
   const col = (arr: number[]) => meses.map((m) => arr[m - 1] ?? 0);
   const enTotal = new Set(suman);
@@ -72,8 +72,8 @@ export function TablaPyg({ datos, meses, suman, enCurso }: { datos: DatosTablaPy
           <thead>
             <tr className="border-b border-borde-cabecera bg-cabecera text-xs font-semibold text-tinta">
               <th className={cx(primera, "min-w-[176px] bg-cabecera px-4 py-3")}>En soles</th>
-              {meses.map((m) => <th key={m} className="px-1 py-3 text-right align-top">{MESES_CORTOS[m - 1]}{m === enCurso && <span className="block text-[11px] font-normal text-tinta-3">en curso</span>}</th>)}
-              <th className="px-1 py-3 text-right align-top">Total{aparte && <span className="block whitespace-nowrap text-[11px] font-normal text-tinta-3">a {MESES[suman[suman.length - 1] - 1].toLowerCase()}</span>}</th>
+              {meses.map((m) => <th key={m} className="px-1 py-3 text-right align-top">{MESES_CORTOS[m - 1]}{(m === enCurso || parciales.includes(m)) && <span className="block text-[11px] font-normal text-tinta-3">{m === enCurso ? "en curso" : "parcial"}</span>}</th>)}
+              <th className="px-1 py-3 text-right align-top">Total{aparte && !parciales.length && suman.length > 0 && <span className="block whitespace-nowrap text-[11px] font-normal text-tinta-3">a {MESES[suman[suman.length - 1] - 1].toLowerCase()}</span>}</th>
               <th className="whitespace-nowrap py-3 pl-1.5 pr-3 text-right align-top">% ingr.</th>
             </tr>
           </thead>

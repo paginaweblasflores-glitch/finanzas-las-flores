@@ -3,7 +3,7 @@
  * ratios, pronóstico móvil y comentario ejecutivo. Todo sale del estado de resultados; nada se escribe a mano.
  */
 import type { Corte } from "@/lib/corte";
-import { calcularResultado, gastoPorRubro, puntoEquilibrio, ratio, recortar, total, type Resultado } from "@/lib/pyg";
+import { calcularResultado, gastoPorRubro, mesesCompletos, puntoEquilibrio, ratio, recortar, soloCompletos, total, type Resultado } from "@/lib/pyg";
 import type { FilaPyg, LineaPyg } from "@/lib/tipos";
 import { MESES } from "@/lib/utils";
 
@@ -119,14 +119,19 @@ export interface AnioHistoria {
   completo: boolean;
 }
 
+/** El año con que abre gerencia: el actual si ya tiene un mes completo; si no, el último que lo tenga. */
+export function anioInicial(filas: FilaPyg[], lineas: LineaPyg[], anios: number[], hoy: string): number {
+  return [...anios].sort((a, b) => b - a).find((a) => mesesCompletos(calcularResultado(filas, lineas, a)).length) ?? Number(hoy.slice(0, 4));
+}
+
 /** Del más antiguo al más reciente, solo años con ingresos. El año en curso entra con sus meses terminados. */
 export function historia(filas: FilaPyg[], lineas: LineaPyg[], anios: number[], hoy: string): AnioHistoria[] {
   const anioHoy = Number(hoy.slice(0, 4));
   const mesHoy = Number(hoy.slice(5, 7));
   return [...anios].sort((a, b) => a - b).map((anio) => {
-    const todo = calcularResultado(filas, lineas, anio);
+    const todo = soloCompletos(calcularResultado(filas, lineas, anio));
     const r = anio === anioHoy ? recortar(todo, todo.mesesConDatos.filter((m) => m < mesHoy)) : todo;
-    const previo = recortar(calcularResultado(filas, lineas, anio - 1), r.mesesConDatos);
+    const previo = recortar(soloCompletos(calcularResultado(filas, lineas, anio - 1)), r.mesesConDatos);
     return { anio, r, ant: previo.mesesConDatos.length === r.mesesConDatos.length && total(previo.ingresos) ? previo : null, completo: r.mesesConDatos.length === 12 };
   }).filter((x) => total(x.r.ingresos) > 0);
 }
@@ -157,7 +162,7 @@ export function pronosticar(filas: FilaPyg[], lineas: LineaPyg[], hoy: string, p
   const porAnio = new Map<number, Resultado>();
   const de = (a: number) => {
     let r = porAnio.get(a);
-    if (!r) porAnio.set(a, (r = calcularResultado(filas, lineas, a)));
+    if (!r) porAnio.set(a, (r = soloCompletos(calcularResultado(filas, lineas, a))));
     return r;
   };
   // Índice de mes corrido: año × 12 + (mes − 1)
@@ -222,7 +227,7 @@ export function estimarCierre(p: Pronostico, filas: FilaPyg[], lineas: LineaPyg[
   if (!real.length || !porVenir.length) return null;
   const suma = (l: { ingresos: number; neta: number }[]) => ({ ingresos: l.reduce((s, x) => s + x.ingresos, 0), neta: l.reduce((s, x) => s + x.neta, 0) });
   const hecho = suma(real);
-  const antes = calcularResultado(filas, lineas, anio - 1);
+  const antes = soloCompletos(calcularResultado(filas, lineas, anio - 1));
   return {
     anio, real: { meses: real.map((x) => x.mes), ...hecho }, falta: porVenir.map((f) => f.mes),
     escenarios: p.escenarios.map((e, j) => {

@@ -5,7 +5,8 @@ import { FilaPlegable, SeccionPlegable } from "@/components/plegable";
 import { EncabezadoPagina, Insignia, tabla, Tarjeta } from "@/components/ui";
 import { leerAnios, leerCatalogos, leerPyg, leerSaldos } from "@/lib/cache";
 import { leerCorte } from "@/lib/corte";
-import { calcularResultado, estadoRatio, historia, listaRatios, mesesDelInforme, nombreMeses, pct, puntos, recortar, textoRatio, total } from "@/lib/ejecutivo";
+import { anioInicial, calcularResultado, estadoRatio, historia, listaRatios, mesesDelInforme, nombreMeses, pct, puntos, recortar, textoRatio, total } from "@/lib/ejecutivo";
+import { mesesParciales, soloCompletos } from "@/lib/pyg";
 import { gastosSinRegistrar, leerEmpresa } from "@/lib/empresa";
 import { exigirModulo } from "@/lib/sesion";
 import { cx, hoyLima, MESES_CORTOS } from "@/lib/utils";
@@ -28,20 +29,21 @@ async function Contenido({ searchParams }: { searchParams: PageProps<"/ratios">[
   const [cat, anios, saldos] = await Promise.all([leerCatalogos(), leerAnios(), leerSaldos()]);
   const empresa = leerEmpresa(sp, cat.negocios);
   const hoy = hoyLima();
-  const corte = leerCorte(sp, anios, hoy);
+  const lineas = cat.lineas.filter((l) => l.grupo !== "fuera");
+  const filas = await leerPyg(Math.min(...anios), Math.max(...anios), empresa.id);
+  const corte = leerCorte(sp, anios, hoy, anioInicial(filas, lineas, anios, hoy));
   const { anio } = corte;
   const { meses, enCurso } = mesesDelInforme(corte, hoy);
-  const lineas = cat.lineas.filter((l) => l.grupo !== "fuera");
-  const primero = Math.min(...anios, anio - 1);
-  const filas = await leerPyg(primero, Math.max(...anios), empresa.id);
 
-  const anual = calcularResultado(filas, lineas, anio);
+  const registrado = calcularResultado(filas, lineas, anio);
+  const anual = soloCompletos(registrado);
+  const parciales = mesesParciales(registrado).filter((p) => meses.includes(p.mes));
   const act = recortar(anual, meses);
-  const previo = recortar(calcularResultado(filas, lineas, anio - 1), meses);
+  const previo = recortar(soloCompletos(calcularResultado(filas, lineas, anio - 1)), meses);
   const ant = !enCurso && total(previo.ingresos) ? previo : null;
-  const trasanterior = recortar(calcularResultado(filas, lineas, anio - 2), meses);
+  const trasanterior = recortar(soloCompletos(calcularResultado(filas, lineas, anio - 2)), meses);
   const antAnt = total(trasanterior.ingresos) ? trasanterior : null;
-  const previoAnual = calcularResultado(filas, lineas, anio - 1);
+  const previoAnual = soloCompletos(calcularResultado(filas, lineas, anio - 1));
   const ratios = listaRatios(cat.parametros);
   const clave = ratios.filter((r) => CLAVE[r.nombre]);
   const grupos = [...new Set(ratios.map((r) => r.grupo))].map((g) => ({ g, de: ratios.filter((r) => r.grupo === g && !CLAVE[r.nombre]) }));
@@ -71,7 +73,7 @@ async function Contenido({ searchParams }: { searchParams: PageProps<"/ratios">[
       />
       {anio === anioHoy && <AvisoGastos faltan={gastosSinRegistrar(cat, saldos, empresa)} />}
 
-      {!anual.mesesConDatos.length ? <SinRegistros empresa={empresa} anio={anio} /> : <>
+      {!anual.mesesConDatos.length ? <SinRegistros empresa={empresa} anio={anio} parciales={parciales} /> : <>
       <Tarjeta className="overflow-hidden">
         <div className="desplazable overflow-x-auto">
           <table className="w-full text-sm sm:min-w-[560px]">

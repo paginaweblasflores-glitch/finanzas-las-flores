@@ -80,6 +80,14 @@ export function recortar(r: Resultado, meses: number[]): Resultado {
   };
 }
 
+/**
+ * Un mes tiene resultado cuando están sus dos partes: las ventas (flujo mayor) y las compras (flujo menor).
+ * Con una sola, la utilidad saldría falsa; esos montos se ven en el estado de resultados, pero no suman.
+ */
+export const mesesCompletos = (r: Resultado) => r.mesesConDatos.filter((m) => r.ingresos[m - 1] > 0 && r.proveedores[m - 1] > 0);
+export const soloCompletos = (r: Resultado) => recortar(r, mesesCompletos(r));
+export const mesesParciales = (r: Resultado) => r.mesesConDatos.filter((m) => !mesesCompletos(r).includes(m)).map((mes) => ({ mes, falta: r.ingresos[mes - 1] > 0 ? ("gastos" as const) : ("ventas" as const) }));
+
 /** ¿A dónde se fue el dinero? Gasto del periodo agrupado en rubros fáciles de leer (montos positivos). */
 export function gastoPorRubro(r: Resultado, lineas: LineaPyg[]): { nombre: string; valor: number }[] {
   const rubros: [string, string[]][] = [

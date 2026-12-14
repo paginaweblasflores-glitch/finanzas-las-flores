@@ -11,9 +11,10 @@ import { leerAnios, leerCatalogos, leerPyg, leerSaldos } from "@/lib/cache";
 import { leerCorte } from "@/lib/corte";
 import {
   calcularResultado, comentar, enteros, mesesDelInforme, nombreMeses, pct, puente, puntos, recortar, titular, total, variacion, type UnidadNegocio,
+  anioInicial,
 } from "@/lib/ejecutivo";
 import { gastosSinRegistrar, leerEmpresa } from "@/lib/empresa";
-import { puntoEquilibrio, ratio, type Resultado } from "@/lib/pyg";
+import { mesesParciales, puntoEquilibrio, ratio, soloCompletos, type Resultado } from "@/lib/pyg";
 import { exigirModulo } from "@/lib/sesion";
 import { cx, fechaLarga, hoyLima, MESES_CORTOS } from "@/lib/utils";
 
@@ -38,27 +39,29 @@ async function Contenido({ searchParams }: { searchParams: PageProps<"/indicador
   const sp = (await searchParams) as Record<string, string | undefined>;
   const [cat, anios, saldos] = await Promise.all([leerCatalogos(), leerAnios(), leerSaldos()]);
   const hoy = hoyLima();
-  const corte = leerCorte(sp, anios, hoy);
-  const { anio } = corte;
-  const { meses, enCurso } = mesesDelInforme(corte, hoy);
   const lineas = cat.lineas.filter((l) => l.grupo !== "fuera");
   const negocios = cat.negocios.filter((n) => n.activo);
   const empresa = leerEmpresa(sp, cat.negocios);
+  const corte = leerCorte(sp, anios, hoy, anioInicial(await leerPyg(Math.min(...anios), Math.max(...anios), empresa.id), lineas, anios, hoy));
+  const { anio } = corte;
+  const { meses, enCurso } = mesesDelInforme(corte, hoy);
 
   const [filasTodas, ...porNegocio] = await Promise.all([leerPyg(anio - 1, anio, null), ...negocios.map((n) => leerPyg(anio - 1, anio, n.id))]);
   const filas = empresa.id === null ? filasTodas : porNegocio[negocios.findIndex((n) => n.id === empresa.id)];
-  const anual = calcularResultado(filas, lineas, anio);
+  const registrado = calcularResultado(filas, lineas, anio);
+  const anual = soloCompletos(registrado);
+  const parciales = mesesParciales(registrado).filter((p) => meses.includes(p.mes));
   const act = recortar(anual, meses);
-  const previoCompleto = recortar(calcularResultado(filas, lineas, anio - 1), meses);
+  const previoCompleto = recortar(soloCompletos(calcularResultado(filas, lineas, anio - 1)), meses);
   // Un mes en curso no se compara contra uno completo
   const ant = !enCurso && total(previoCompleto.ingresos) ? previoCompleto : null;
+  // Los negocios y el total usan los mismos meses, para que la suma cuadre
+  const juntas = recortar(soloCompletos(calcularResultado(filasTodas, lineas, anio)), meses);
+  const juntasAntes = recortar(soloCompletos(calcularResultado(filasTodas, lineas, anio - 1)), meses);
   const unidades: (UnidadNegocio & { color: string })[] = negocios.map((n, i) => ({
     nombre: n.nombre, color: n.color,
-    act: recortar(calcularResultado(porNegocio[i], lineas, anio), meses), ant: recortar(calcularResultado(porNegocio[i], lineas, anio - 1), meses),
+    act: recortar(calcularResultado(porNegocio[i], lineas, anio), juntas.mesesConDatos), ant: recortar(calcularResultado(porNegocio[i], lineas, anio - 1), juntasAntes.mesesConDatos),
   }));
-
-  const juntas = recortar(calcularResultado(filasTodas, lineas, anio), meses);
-  const juntasAntes = recortar(calcularResultado(filasTodas, lineas, anio - 1), meses);
 
   const ventas = total(act.ingresos);
   const deVentas = (r: Resultado, k: "utilidadBruta" | "utilidadOperativa" | "utilidadNeta") => ratio(total(r[k]), total(r.ingresos));
@@ -130,7 +133,7 @@ async function Contenido({ searchParams }: { searchParams: PageProps<"/indicador
       }
     />
   );
-  if (!anual.mesesConDatos.length) return <div className="space-y-5">{encabezado}<SinRegistros empresa={empresa} anio={anio} /></div>;
+  if (!anual.mesesConDatos.length) return <div className="space-y-5">{encabezado}<SinRegistros empresa={empresa} anio={anio} parciales={parciales} /></div>;
 
   return (
     <div className="space-y-5">

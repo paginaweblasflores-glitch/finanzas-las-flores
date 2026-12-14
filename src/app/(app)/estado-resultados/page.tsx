@@ -3,14 +3,14 @@ import Link from "next/link";
 import { Printer } from "lucide-react";
 import { ComparativoAnios } from "@/components/comparativo-anios";
 import { SelectorCorte } from "@/components/selector-corte";
-import { AvisoGastos, SelectorEmpresa, SinRegistros } from "@/components/selector-empresa";
+import { AvisoGastos, AvisoParciales, SelectorEmpresa, SinRegistros } from "@/components/selector-empresa";
 import { TablaPyg } from "@/components/tabla-pyg";
 import { claseBoton, EncabezadoPagina, Tarjeta } from "@/components/ui";
 import { leerAnios, leerCatalogos, leerDetallePyg, leerPyg, leerSaldos } from "@/lib/cache";
 import { leerCorte } from "@/lib/corte";
-import { historia, mesesDelInforme } from "@/lib/ejecutivo";
+import { anioInicial, historia, mesesDelInforme } from "@/lib/ejecutivo";
 import { gastosSinRegistrar, leerEmpresa } from "@/lib/empresa";
-import { calcularResultado, recortar } from "@/lib/pyg";
+import { calcularResultado, mesesParciales, recortar } from "@/lib/pyg";
 import { exigirModulo } from "@/lib/sesion";
 import { hoyLima } from "@/lib/utils";
 
@@ -27,13 +27,16 @@ async function Contenido({ searchParams }: { searchParams: PageProps<"/estado-re
   const [cat, anios, saldos] = await Promise.all([leerCatalogos(), leerAnios(), leerSaldos()]);
   const empresa = leerEmpresa(sp, cat.negocios);
   const hoy = hoyLima();
-  const corte = leerCorte(sp, anios, hoy);
-  const { anio } = corte;
-  const [filas, detalle] = await Promise.all([leerPyg(Math.min(...anios), Math.max(...anios), empresa.id), leerDetallePyg(anio, empresa.id)]);
   const lineas = cat.lineas.filter((l) => l.grupo !== "fuera");
+  const filas = await leerPyg(Math.min(...anios), Math.max(...anios), empresa.id);
+  const corte = leerCorte(sp, anios, hoy, anioInicial(filas, lineas, anios, hoy));
+  const { anio } = corte;
+  const detalle = await leerDetallePyg(anio, empresa.id);
   const r = recortar(calcularResultado(filas, lineas, anio), corte.meses);
   // El mes que todavía no termina se ve, pero no suma: así el total es el mismo del informe ejecutivo
-  const { meses: suman } = mesesDelInforme(corte, hoy);
+  const { meses } = mesesDelInforme(corte, hoy);
+  const parciales = mesesParciales(r).filter((p) => meses.includes(p.mes));
+  const suman = meses.filter((m) => !parciales.some((p) => p.mes === m));
   const mesHoy = anio === Number(hoy.slice(0, 4)) ? Number(hoy.slice(5, 7)) : null;
 
   return (
@@ -52,12 +55,14 @@ async function Contenido({ searchParams }: { searchParams: PageProps<"/estado-re
         }
       />
       {mesHoy !== null && <AvisoGastos faltan={gastosSinRegistrar(cat, saldos, empresa)} />}
+      <AvisoParciales parciales={parciales} />
       {r.mesesConDatos.length ? (
       <Tarjeta className="overflow-hidden">
         <TablaPyg
           meses={corte.meses}
           suman={suman}
           enCurso={mesHoy}
+          parciales={parciales.map((p) => p.mes)}
           datos={{
             lineas,
             matriz: r.lineas,

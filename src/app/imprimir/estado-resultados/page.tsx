@@ -6,7 +6,7 @@ import { BotonImprimir } from "@/components/boton-imprimir";
 import { leerCatalogos, leerPyg } from "@/lib/cache";
 import { armarCorte } from "@/lib/corte";
 import { mesesDelInforme } from "@/lib/ejecutivo";
-import { calcularResultado, total as sumar } from "@/lib/pyg";
+import { calcularResultado, mesesParciales, total as sumar } from "@/lib/pyg";
 import { exigirModulo } from "@/lib/sesion";
 import type { LineaPyg } from "@/lib/tipos";
 import { fechaLarga, hoyLima, MESES, MESES_CORTOS, monto, porcentaje, nombreFormal } from "@/lib/utils";
@@ -47,10 +47,12 @@ async function Reporte({ searchParams }: { searchParams: PageProps<"/imprimir/es
   const lineas = cat.lineas.filter((l) => l.grupo !== "fuera");
   const r = calcularResultado(await leerPyg(anio, anio, negocio?.id ?? null), lineas, anio);
   // Igual que en pantalla: el mes en curso se ve, pero no suma
-  const { meses: suman } = mesesDelInforme(armarCorte("anio", anio, 1), hoy);
+  const { meses: cerrados } = mesesDelInforme(armarCorte("anio", anio, 1), hoy);
+  const parciales = mesesParciales(r).map((p) => p.mes).filter((m) => cerrados.includes(m));
+  const suman = cerrados.filter((m) => !parciales.includes(m));
   const total = (a: number[]) => sumar(a.filter((_, i) => suman.includes(i + 1)));
   const mesHoy = Number(hoy.slice(5, 7));
-  const aparte = anio === Number(hoy.slice(0, 4)) && !suman.includes(mesHoy) ? mesHoy : null;
+  const aparte = anio === Number(hoy.slice(0, 4)) && !cerrados.includes(mesHoy) ? mesHoy : null;
   const ing = total(r.ingresos);
   // Como en pantalla: solo los cinco totales, salvo que se pida el detalle
   const conDetalle = sp.detalle === "1";
@@ -77,7 +79,7 @@ async function Reporte({ searchParams }: { searchParams: PageProps<"/imprimir/es
         <thead>
           <tr className="border-b border-black">
             <th className="py-1 text-left">Concepto</th>
-            {MESES_CORTOS.map((m, i) => <th key={m} className="px-1 text-right">{m}{i + 1 === aparte ? " *" : ""}</th>)}
+            {MESES_CORTOS.map((m, i) => <th key={m} className="px-1 text-right">{m}{i + 1 === aparte ? " *" : parciales.includes(i + 1) ? " **" : ""}</th>)}
             <th className="px-1 text-right">Total</th>
             <th className="px-1 text-right">%</th>
           </tr>
@@ -107,6 +109,7 @@ async function Reporte({ searchParams }: { searchParams: PageProps<"/imprimir/es
           ))}
         </tbody>
       </table>
+      {parciales.length > 0 && <p className="mt-2">** Mes con ventas sin gastos, o con gastos sin ventas: se muestra, pero no suma en el total.</p>}
       {aparte && <p className="mt-2">* {MESES[aparte - 1]} está en curso: se muestra, pero no suma en el total.</p>}
     </main>
   );
