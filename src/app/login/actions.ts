@@ -1,12 +1,14 @@
 "use server";
 
 import { updateTag } from "next/cache";
-import { headers } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { crearClienteServidor } from "@/lib/supabase/server";
 import { describirDispositivo } from "@/lib/dispositivo";
 import { ETIQUETAS } from "@/lib/cache";
+import { COOKIE_INICIO, INICIO } from "@/lib/inicio";
+import type { Rol } from "@/lib/tipos";
 
 const esquema = z.object({
   usuario: z.string().trim().min(1, "Selecciona tu usuario.").uuid("Selecciona tu usuario."),
@@ -27,7 +29,7 @@ export async function iniciarSesion(_previo: EstadoLogin, datos: FormData): Prom
   const incorrecto = { error: "Usuario o contraseña incorrectos.", usuario };
   if (!correo) return incorrecto;
 
-  const { error } = await supabase.auth.signInWithPassword({ email: correo as string, password: clave });
+  const { data: sesion, error } = await supabase.auth.signInWithPassword({ email: correo as string, password: clave });
   if (error) return incorrecto;
 
   // Alerta de ingreso: desde qué equipo y red entró
@@ -35,13 +37,19 @@ export async function iniciarSesion(_previo: EstadoLogin, datos: FormData): Prom
   const ua = h.get("user-agent") ?? "";
   const ip = (h.get("x-forwarded-for") ?? h.get("x-real-ip") ?? "").split(",")[0]?.trim() || null;
   const { navegador, sistema, dispositivo } = describirDispositivo(ua);
-  await supabase.rpc("seg_registrar_acceso", {
-    p_ip: ip, p_navegador: navegador, p_sistema: sistema, p_dispositivo: dispositivo, p_user_agent: ua,
-  });
+  const [, { data: perfil }] = await Promise.all([
+    supabase.rpc("seg_registrar_acceso", {
+      p_ip: ip, p_navegador: navegador, p_sistema: sistema, p_dispositivo: dispositivo, p_user_agent: ua,
+    }),
+    supabase.from("org_perfiles").select("rol").eq("id", sesion.user.id).maybeSingle(),
+  ]);
   // La campana del gerente debe mostrar este ingreso al instante
   updateTag(ETIQUETAS.accesos);
 
-  redirect("/panel");
+  // Directo a su primera pantalla: sin pasar por /panel, que solo redirige
+  const inicio = INICIO[perfil?.rol as Rol] ?? "/panel";
+  (await cookies()).set(COOKIE_INICIO, inicio, { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/", maxAge: 31536000 });
+  redirect(inicio);
 }
 
 export async function cerrarSesion() {

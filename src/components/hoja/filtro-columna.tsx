@@ -1,24 +1,27 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { ChevronDown, ListFilter, Search } from "lucide-react";
 import { cx } from "@/lib/utils";
 
 interface Props {
   titulo: string;
-  /** Valores distintos de la columna. */
-  valores: string[];
+  /** Valores distintos de la columna. Se calculan solo al abrir la lista. */
+  valores: () => string[];
   /** Valores marcados; null = todos. */
   marcados: Set<string> | null;
   alCambiar: (v: Set<string> | null) => void;
   formato?: (v: string) => string;
+  /** En las hojas: el título mismo abre la lista, sin flecha a la vista. */
+  comoTitulo?: boolean;
 }
 
-/** Autofiltro de Excel: la flecha del encabezado abre la lista de valores con casillas. */
-export function FiltroColumna({ titulo, valores, marcados, alCambiar, formato = (v) => v || "(Vacías)" }: Props) {
+/** Autofiltro de Excel: lista de valores con casillas. */
+export function FiltroColumna({ titulo, valores: calcular, marcados, alCambiar, formato = (v) => v || "(Vacías)", comoTitulo }: Props) {
   const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
   const [busca, setBusca] = useState("");
+  const valores = useMemo(() => (pos ? calcular() : []), [pos]); // eslint-disable-line react-hooks/exhaustive-deps -- la lista se fija al abrir
   const boton = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLDivElement>(null);
 
@@ -57,11 +60,11 @@ export function FiltroColumna({ titulo, valores, marcados, alCambiar, formato = 
           if (pos) return setPos(null);
           const r = boton.current!.getBoundingClientRect();
           setBusca("");
-          setPos({ top: r.bottom + 4, left: Math.max(8, Math.min(r.right - 250, window.innerWidth - 262)) });
+          setPos({ top: r.bottom + 4, left: Math.max(8, Math.min(comoTitulo ? r.left : r.right - 250, window.innerWidth - 262)) });
         }}
-        className={cx("grid size-[18px] shrink-0 place-items-center rounded border", marcados ? "border-primario bg-primario text-white" : "border-black/25 bg-white text-[#333] hover:bg-[#eef3fd]")}
+        className={comoTitulo ? cx("block h-full w-full truncate px-1.5 text-center font-bold uppercase", marcados && "underline decoration-2 underline-offset-4") : cx("grid size-[18px] shrink-0 place-items-center rounded border", marcados ? "border-primario bg-primario text-white" : "border-black/25 bg-white text-[#333] hover:bg-[#eef3fd]")}
       >
-        {marcados ? <ListFilter className="size-3" aria-hidden /> : <ChevronDown className="size-3" aria-hidden />}
+        {comoTitulo ? titulo : marcados ? <ListFilter className="size-3" aria-hidden /> : <ChevronDown className="size-3" aria-hidden />}
       </button>
       {pos && createPortal(
         <div ref={panel} style={pos} role="dialog" aria-label={`Filtro de ${titulo}`} className="fixed z-[70] w-[250px] rounded-lg border border-borde-fuerte bg-superficie text-[13px] text-tinta shadow-flotante">
@@ -82,7 +85,7 @@ export function FiltroColumna({ titulo, valores, marcados, alCambiar, formato = 
               <li key={v}>
                 <label className="flex cursor-pointer items-center gap-2 px-3 py-1 hover:bg-superficie-2">
                   <input type="checkbox" checked={esta(v)} onChange={() => alternar(v)} className="size-3.5 shrink-0 accent-primario" />
-                  <span className="truncate">{formato(v)}</span>
+                  <span className={cx("truncate", comoTitulo && "uppercase")}>{formato(v)}</span>
                 </label>
               </li>
             ))}

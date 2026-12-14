@@ -25,6 +25,9 @@ export const SIN_DETALLE = "(sin detalle)";
 /** Cómo se llama cada empresa en la columna «Empresa» del Excel. */
 export const EMPRESA_EXCEL: Record<string, string> = { "las-flores": "CORPORACION", umaru: "HOTEL UMARU", mamina: "MAMINA" };
 
+/** Lo que se escribe en las hojas se guarda siempre en mayúsculas. */
+export const mayus = (t: string | null | undefined) => (t ?? "").trim().toUpperCase();
+
 export const redondear = (n: number) => Math.round((n + Number.EPSILON * Math.sign(n)) * 100) / 100;
 const igual = (a: number, b: number) => Math.abs(a - b) < 0.005;
 
@@ -206,8 +209,8 @@ export function interpretarMenor(f: FilaEscrita, ctx: ContextoHoja): Interpretac
   return {
     ok: true,
     principal: {
-      fecha: f.fecha, negocio_id: caja.negocio_id ?? ctx.negocios[0].id, descripcion: f.detalle2.trim(), responsable: f.responsable.trim(),
-      comprobante: f.comprobante.trim(), tipo, cuenta_id: caja.id, cuenta_destino_id: null, subcategoria_id: sub, medio_pago: "efectivo", importe: monto,
+      fecha: f.fecha, negocio_id: caja.negocio_id ?? ctx.negocios[0].id, descripcion: mayus(f.detalle2), responsable: mayus(f.responsable),
+      comprobante: mayus(f.comprobante), tipo, cuenta_id: caja.id, cuenta_destino_id: null, subcategoria_id: sub, medio_pago: "efectivo", importe: monto,
     },
     hijos: [],
     resumen: `${tipo === "ingreso" ? "Entra a" : "Sale de"} su caja ${cifra(monto, caja.moneda)}`,
@@ -265,7 +268,7 @@ export function interpretarMayor(f: FilaEscrita, ctx: ContextoHoja): Interpretac
     return {
       ok: true,
       principal: {
-        ...p, subcategoria_id: s, fecha: f.fecha, negocio_id: f.negocioId!, descripcion: f.detalle2.trim(), responsable: null, comprobante: f.comprobante.trim(),
+        ...p, subcategoria_id: s, fecha: f.fecha, negocio_id: f.negocioId!, descripcion: mayus(f.detalle2), responsable: null, comprobante: mayus(f.comprobante),
       },
       hijos, resumen,
     };
@@ -278,7 +281,7 @@ export function interpretarMayor(f: FilaEscrita, ctx: ContextoHoja): Interpretac
     if (!a.b.culqiId || !subCulqi) return falla(claveCelda(a.b.cuentaId, "real"), "Esa cuenta no tiene Culqi.");
     hijosAbono.push({
       tipo: "transferencia", cuenta_id: a.b.culqiId, cuenta_destino_id: a.b.cuentaId, subcategoria_id: subCulqi, medio_pago: "tarjeta",
-      importe: a.v, descripcion: "Abono de Culqi",
+      importe: a.v, descripcion: "ABONO DE CULQI",
     });
   }
   const textoAbono = abonos.map((a) => ` · abono de Culqi ${cifra(a.v, a.b.moneda)} a ${nombre(a.b.cuentaId)}`).join("");
@@ -296,7 +299,7 @@ export function interpretarMayor(f: FilaEscrita, ctx: ContextoHoja): Interpretac
     if (subC && comision > 0) {
       hijos.unshift({
         tipo: "egreso", cuenta_id: b.culqiId, cuenta_destino_id: null, subcategoria_id: subC, medio_pago: "tarjeta",
-        importe: comision, descripcion: `Comisión Culqi ${(ctx.tasaCulqi * 100).toFixed(1)}%`,
+        importe: comision, descripcion: `COMISIÓN CULQI ${(ctx.tasaCulqi * 100).toFixed(1)}%`,
       });
     }
     if (importe !== 0 && !igual(Math.abs(importe), v)) return falla("importe", `El importe debe ser −${cifra(v, b.moneda)}, igual que CULQI.`);
@@ -329,7 +332,7 @@ export function interpretarMayor(f: FilaEscrita, ctx: ContextoHoja): Interpretac
     const d = redondear(salio - llego);
     if (Math.abs(d) < 0.005) return [];
     if (d < 0 || d > Math.max(50, llego * 0.02) || !subComision) return null;
-    return [{ tipo: "egreso", cuenta_id: b.cuentaId, cuenta_destino_id: null, subcategoria_id: subComision, medio_pago: "transferencia", importe: d, descripcion: "Comisión por transferencia" }];
+    return [{ tipo: "egreso", cuenta_id: b.cuentaId, cuenta_destino_id: null, subcategoria_id: subComision, medio_pago: "transferencia", importe: d, descripcion: "COMISIÓN POR TRANSFERENCIA" }];
   };
 
   if (entra && sale) {
@@ -408,7 +411,7 @@ export interface FilaHoja {
   estado: "confirmado" | "pendiente" | "rechazado";
   anulado: boolean;
   motivo: string | null;
-  /** La registró el usuario: puede corregirla con su clave. */
+  /** La registró el usuario: puede corregirla. */
   propia: boolean;
 }
 
@@ -497,8 +500,8 @@ export function filasMayor(movimientos: Movimiento[], ctx: ContextoHoja, inicio:
     const k = concepto(m.subcategoria_id);
     filas.push({
       id: m.id, fecha: m.fecha, negocioId: m.negocio_id, empresa: empresaDe(ctx.negocios, m.negocio_id),
-      concepto: k?.concepto ?? "Transferencias", detalle1: k?.detalle ?? "", detalle2: m.responsable ?? m.descripcion ?? "", responsable: "",
-      comprobante: m.comprobante ?? "", importe: redondear(importe), saldo: redondear(saldo), bancos: celdas,
+      concepto: k?.concepto ?? "Transferencias", detalle1: k?.detalle ?? "", detalle2: mayus(m.responsable ?? m.descripcion), responsable: "",
+      comprobante: mayus(m.comprobante), importe: redondear(importe), saldo: redondear(saldo), bancos: celdas,
       saldos: saldos.map(redondear), general: redondear(bloques.reduce((s, b, i) => s + (b.enGeneral ? saldos[i] : 0), 0)),
       estado: m.estado, anulado: m.anulado, motivo: m.anulado ? m.anulado_motivo : m.nota_estado, propia: m.creado_por === perfilId && m.flujo === "mayor",
     });
@@ -518,7 +521,7 @@ export function filasMenor(movimientos: Movimiento[], ctx: ContextoHoja, inicio:
     const k = recibe ? { concepto: "INGRESA.FLUJO.MAYOR", detalle: "CAJA" } : concepto(m.subcategoria_id);
     return {
       id: m.id, fecha: m.fecha, negocioId: m.negocio_id, empresa: "", concepto: k?.concepto ?? "", detalle1: k?.detalle ?? "",
-      detalle2: m.descripcion ?? "", responsable: m.responsable ?? "", comprobante: m.comprobante ?? "", importe, saldo: redondear(saldo),
+      detalle2: mayus(m.descripcion), responsable: mayus(m.responsable), comprobante: mayus(m.comprobante), importe, saldo: redondear(saldo),
       bancos: {}, saldos: [], general: 0, estado: m.estado, anulado: m.anulado, motivo: m.anulado ? m.anulado_motivo : m.nota_estado,
       propia: m.creado_por === perfilId && m.flujo === "menor",
     };

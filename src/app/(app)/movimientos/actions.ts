@@ -42,7 +42,7 @@ function mensajeDb(error: { message: string; code?: string }): string {
   return "No se pudo guardar. Revise los datos e inténtelo de nuevo.";
 }
 
-type RespuestaDb = { error?: string; id?: number; estado?: string } | null;
+type RespuestaDb = { error?: string; clave?: boolean; id?: number; estado?: string } | null;
 
 export async function guardarFila(datos: DatosFila): Promise<ResultadoAccion> {
   const perfil = await obtenerSesion();
@@ -72,22 +72,31 @@ export async function guardarFila(datos: DatosFila): Promise<ResultadoAccion> {
   const { data, error } = await sb.rpc("fin_guardar_fila", { p_id: id, p_principal: r.principal, p_hijos: r.hijos, p_clave: clave });
   if (error) return { ok: false, error: mensajeDb(error) };
   const res = data as RespuestaDb;
-  if (res?.error) return { ok: false, error: res.error };
+  if (res?.error) return { ok: false, error: res.error, clave: res.clave };
 
   updateTag(ETIQUETAS.movimientos);
   return {
     ok: true, id: res?.id,
-    mensaje: id ? "Corrección guardada. Gerencia verá el cambio." : res?.estado === "pendiente" ? "Entrega registrada: queda por confirmar en la caja." : "Fila registrada.",
+    mensaje: id ? "Corrección guardada." : res?.estado === "pendiente" ? "Entrega registrada: queda por confirmar en la caja." : "Fila registrada.",
   };
+}
+
+/** Comprueba la contraseña antes de abrir una fila de un mes finalizado. Al guardar, la base la vuelve a pedir. */
+export async function verificarClave(clave: string): Promise<ResultadoAccion> {
+  await obtenerSesion();
+  if (!/^\d{4,8}$/.test(clave)) return { ok: false, error: "Escriba la contraseña." };
+  const { data, error } = await (await crearClienteServidor()).rpc("seg_revisar_clave", { p_clave: clave });
+  if (error) return { ok: false, error: mensajeDb(error) };
+  return data ? { ok: false, error: data as string, clave: true } : { ok: true };
 }
 
 const esquemaAnular = z.object({
   id: z.number().int().positive(),
   motivo: z.string().trim().min(3, "Escriba el motivo de la anulación.").max(200),
-  clave: z.string().min(1, "Escriba su clave de corrección.").max(8),
+  clave: z.string().max(8).nullable(),
 });
 
-export async function anularFila(id: number, motivo: string, clave: string): Promise<ResultadoAccion> {
+export async function anularFila(id: number, motivo: string, clave: string | null): Promise<ResultadoAccion> {
   await obtenerSesion();
   const leido = esquemaAnular.safeParse({ id, motivo, clave });
   if (!leido.success) return { ok: false, error: leido.error.issues[0]?.message ?? "Datos incompletos." };
@@ -95,7 +104,7 @@ export async function anularFila(id: number, motivo: string, clave: string): Pro
   const { data, error } = await sb.rpc("fin_anular_fila", { p_id: leido.data.id, p_motivo: leido.data.motivo, p_clave: leido.data.clave });
   if (error) return { ok: false, error: mensajeDb(error) };
   const res = data as RespuestaDb;
-  if (res?.error) return { ok: false, error: res.error };
+  if (res?.error) return { ok: false, error: res.error, clave: res.clave };
   updateTag(ETIQUETAS.movimientos);
   return { ok: true, mensaje: "Fila anulada. Queda en el historial." };
 }

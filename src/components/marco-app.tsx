@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useRef, useState, useTransition, type ReactNode } from "react";
+import { createContext, Suspense, use, useEffect, useRef, useState, useTransition, type ReactNode } from "react";
 import {
   Bell, FileSpreadsheet, Gauge, History, Landmark, LogOut, Menu, PanelLeftClose, PanelLeftOpen, Percent, Settings, Sheet, ShieldCheck,
   Table2, TrendingUp, X, type LucideIcon,
@@ -72,8 +72,18 @@ interface Props {
   /** El menú de escritorio se dejó oculto (solo iconos). */
   menuOculto: boolean;
   perfil: Perfil;
-  notificaciones: Notificacion[];
+  /** Llegan después de la pantalla: no la hacen esperar. */
+  notificaciones: Promise<Notificacion[]>;
   children: ReactNode;
+}
+
+const AlEstarLista = createContext<() => void>(() => {});
+
+/** Va al final de cada pantalla: avisa que ya se ve completa y recién entonces se precargan las demás. */
+export function PantallaLista() {
+  const avisar = use(AlEstarLista);
+  useEffect(() => avisar(), [avisar]);
+  return null;
 }
 
 export function MarcoApp({ menuOculto, perfil, notificaciones, children }: Props) {
@@ -87,6 +97,18 @@ export function MarcoApp({ menuOculto, perfil, notificaciones, children }: Props
   const actual = GRUPOS.flatMap((g) => g.items).find((i) => i.roles.includes(perfil.rol) && ruta.startsWith(i.href));
   // Las hojas de registro usan todo el ancho de la pantalla, como el Excel
   const enHoja = ruta === "/flujo-mayor" || ruta === "/flujo-menor";
+
+  // Las otras pantallas del menú se precargan de una en una cuando la actual ya se ve:
+  // pedirlas todas a la vez le quitaba velocidad a la que el usuario está esperando.
+  const [lista, setLista] = useState(false);
+  const [alEstarLista] = useState(() => () => setLista(true));
+  const [precargadas, setPrecargadas] = useState(0);
+  const modulos = GRUPOS.flatMap((g) => g.items).filter((i) => i.roles.includes(perfil.rol)).map((i) => i.href);
+  useEffect(() => {
+    if (!lista || precargadas > modulos.length) return;
+    const t = setTimeout(() => setPrecargadas((n) => n + 1), 250);
+    return () => clearTimeout(t);
+  }, [lista, precargadas, modulos.length]);
 
   // «mini»: solo iconos, para dejarle el ancho al contenido
   const lateral = (mini: boolean) => (
@@ -129,7 +151,7 @@ export function MarcoApp({ menuOculto, perfil, notificaciones, children }: Props
                     <li key={i.href}>
                       <Link
                         href={i.href}
-                        prefetch
+                        prefetch={modulos.indexOf(i.href) < precargadas}
                         aria-current={activo ? "page" : undefined}
                         title={mini ? i.etiqueta : undefined}
                         className={cx(
@@ -153,7 +175,7 @@ export function MarcoApp({ menuOculto, perfil, notificaciones, children }: Props
 
       {/* Avisos (antes en la barra superior) */}
       <div className="border-t border-lateral-borde px-3 pt-2">
-        <CampanaNotificaciones notificaciones={notificaciones} mini={mini} />
+        <Suspense fallback={<CampanaNotificaciones notificaciones={[]} mini={mini} />}><CampanaConDatos promesa={notificaciones} mini={mini} /></Suspense>
       </div>
 
       {/* Usuario */}
@@ -161,7 +183,7 @@ export function MarcoApp({ menuOculto, perfil, notificaciones, children }: Props
         <div className={cx("flex items-center gap-1", mini && "flex-col")}>
           <Link
             href="/perfil"
-            prefetch
+            prefetch={precargadas > modulos.length}
             onClick={() => setAbierto(false)}
             title="Mi perfil"
             aria-current={ruta === "/perfil" ? "page" : undefined}
@@ -204,20 +226,30 @@ export function MarcoApp({ menuOculto, perfil, notificaciones, children }: Props
 
       {/* En escritorio no hay barra superior: todo el alto es para el contenido. En celular, solo el botón del menú. */}
       <header className="no-imprimir sticky top-0 z-20 flex h-14 items-center gap-3 border-b border-borde bg-superficie/90 px-4 backdrop-blur lg:hidden">
-        <button onClick={() => setAbierto(true)} className="relative grid size-9 place-items-center rounded-lg text-tinta-2 hover:bg-fondo" aria-label={`Abrir menú${notificaciones.length ? ` (${notificaciones.length} avisos)` : ""}`}>
+        <button onClick={() => setAbierto(true)} className="relative grid size-9 place-items-center rounded-lg text-tinta-2 hover:bg-fondo" aria-label="Abrir menú">
           <Menu className="size-5" />
-          {notificaciones.length > 0 && <span className="absolute right-1 top-1 size-2 rounded-full bg-peligro ring-2 ring-superficie" aria-hidden />}
+          <Suspense><PuntoDeAvisos promesa={notificaciones} /></Suspense>
         </button>
         <span className="truncate font-semibold text-tinta">{ruta === "/perfil" ? "Mi perfil" : actual?.etiqueta ?? "Las Flores"}</span>
       </header>
 
-      <main className={cx("mx-auto w-full", enHoja ? "px-3 py-4 lg:px-5 lg:py-5" : "max-w-[1480px] px-4 py-6 sm:px-6 lg:px-8 lg:py-8")}>{children}</main>
+      <main className={cx("mx-auto w-full", enHoja ? "px-3 py-4 lg:px-5 lg:py-5" : "max-w-[1480px] px-4 py-6 sm:px-6 lg:px-8 lg:py-8")}><AlEstarLista value={alEstarLista}>{children}</AlEstarLista></main>
       <Avisos />
     </div>
   );
 }
 
 /* ------------------------------------------------------------------ */
+function CampanaConDatos({ promesa, mini }: { promesa: Promise<Notificacion[]>; mini: boolean }) {
+  return <CampanaNotificaciones notificaciones={use(promesa)} mini={mini} />;
+}
+
+function PuntoDeAvisos({ promesa }: { promesa: Promise<Notificacion[]> }) {
+  const n = use(promesa).length;
+  if (!n) return null;
+  return <span className="absolute right-1 top-1 size-2 rounded-full bg-peligro ring-2 ring-superficie"><span className="sr-only">{n} avisos</span></span>;
+}
+
 function CampanaNotificaciones({ notificaciones, mini }: { notificaciones: Notificacion[]; mini: boolean }) {
   const [abierto, setAbierto] = useState(false);
   const [, iniciar] = useTransition();

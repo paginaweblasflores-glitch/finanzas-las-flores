@@ -75,7 +75,7 @@ export function CeldaLista({ valor, opciones, alCambiar, libre, alEnter, id, eti
     if (texto !== null) {
       const exacta = opciones.find((o) => plano(o) === buscado);
       if (exacta) elegir(exacta);
-      else if (libre) elegir(texto.trim());
+      else if (libre) elegir(texto.trim().toUpperCase());
       else if (!buscado) elegir("");
       else if (visibles.length === 1) elegir(visibles[0]);
       else setTexto(null); // lo escrito no está en la lista: vuelve al valor anterior
@@ -135,7 +135,7 @@ export function CeldaLista({ valor, opciones, alCambiar, libre, alEnter, id, eti
           role="listbox"
           aria-label={etiqueta}
           style={{ left: pos.left, top: pos.top, bottom: pos.bottom, minWidth: pos.ancho, maxHeight: pos.alto }}
-          className="desplazable fixed z-[70] overflow-y-auto rounded-lg border border-borde-fuerte bg-superficie py-1 text-[13px] shadow-flotante"
+          className="desplazable fixed z-[70] overflow-y-auto rounded-lg border border-borde-fuerte bg-superficie py-1 text-[13px] uppercase shadow-flotante"
         >
           {mostradas.map((o, i) => (
             <li

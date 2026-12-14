@@ -138,4 +138,4 @@ export interface Acceso {
   visto: boolean;
 }
 
-export type ResultadoAccion = { ok: true; mensaje?: string; id?: number } | { ok: false; error: string };
+export type ResultadoAccion = { ok: true; mensaje?: string; id?: number } | { ok: false; error: string; /** Falta la contraseña de corrección, o no es correcta. */ clave?: boolean };

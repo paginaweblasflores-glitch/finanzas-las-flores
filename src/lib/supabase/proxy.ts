@@ -1,3 +1,4 @@
+import { COOKIE_INICIO, rutaDeInicio } from "@/lib/inicio";
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
@@ -42,9 +43,10 @@ export async function actualizarSesion(peticion: NextRequest) {
 
   // Con ?error (p. ej. perfil inaccesible) se deja ver el login para no entrar en un bucle de redirecciones
   const conError = peticion.nextUrl.searchParams.has("error");
-  if (conSesion && (ruta === "/" || (ruta === "/login" && !conError))) {
+  const inicio = rutaDeInicio(peticion.cookies.get(COOKIE_INICIO)?.value);
+  if (conSesion && !esAccion && (ruta === "/" || (ruta === "/login" && !conError) || (ruta === "/panel" && inicio !== "/panel"))) {
     const url = peticion.nextUrl.clone();
-    url.pathname = "/panel";
+    url.pathname = inicio;
     url.search = "";
     return NextResponse.redirect(url);
   }

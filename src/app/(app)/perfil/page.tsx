@@ -77,7 +77,7 @@ export default async function PaginaPerfil() {
         <Tarjeta>
           <TituloTarjeta
             titulo="Clave de corrección"
-            descripcion={perfil.rol === "gerente" ? "Se pide para cambiar la configuración." : "Se pide cada vez que corrige o anula una fila ya registrada. Gerencia recibe un aviso de cada cambio."}
+            descripcion={perfil.rol === "gerente" ? "Se pide para cambiar la configuración." : "Se pide para corregir o anular filas de meses finalizados. En el mes en curso no hace falta."}
             icono={KeyRound}
           />
           <FormularioCorreccion inicial={clave?.por_defecto ?? false} />

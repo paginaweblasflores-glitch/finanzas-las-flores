@@ -2,6 +2,7 @@ import { cache } from "react";
 import { io } from "next/cache";
 import { redirect } from "next/navigation";
 import { leerPerfil } from "@/lib/cache";
+import { INICIO } from "@/lib/inicio";
 import { crearClienteServidor } from "@/lib/supabase/server";
 import type { Perfil, Rol } from "@/lib/tipos";
 
@@ -34,12 +35,7 @@ const PERMISOS: Record<Rol, Modulo[]> = {
   flujo_menor: ["flujo-menor", "resumen", "perfil"],
 };
 
-/** Primera pantalla de cada rol: lo más importante para su trabajo. */
-export const INICIO: Record<Rol, string> = {
-  gerente: "/indicadores",
-  flujo_mayor: "/flujo-mayor",
-  flujo_menor: "/flujo-menor",
-};
+export { INICIO };
 
 /** Gerencia solo supervisa: ve todo, pero no registra, edita, anula ni confirma movimientos. */
 export function soloLectura(rol: Rol): boolean {

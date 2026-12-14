@@ -19,7 +19,13 @@ async function Contenido({ searchParams }: { searchParams: PageProps<"/flujo-may
   const perfil = await exigirModulo("flujo-mayor");
   const sp = (await searchParams) as Record<string, string | undefined>;
   const hoja = sp.hoja === "dolares" ? "dolares" : "soles";
-  const [cat, cierres, anios] = await Promise.all([leerCatalogos(), leerCierres(), leerAnios()]);
+  const hoy = hoyLima();
+  const periodo = periodoValido(sp.periodo, periodoDe(hoy));
+  const { desde, hasta } = rangoDePeriodo(periodo);
+  // Todo a la vez: ninguna consulta espera a otra
+  const [cat, cierres, anios, delMes, saldosAl] = await Promise.all([
+    leerCatalogos(), leerCierres(), leerAnios(), leerMovimientos({ flujo: "mayor", desde, hasta }), leerSaldosAl(desde),
+  ]);
   const ctx = contextoHoja(cat, "mayor", hoja, perfil.id);
   if (!ctx) {
     return (
@@ -28,11 +34,6 @@ async function Contenido({ searchParams }: { searchParams: PageProps<"/flujo-may
       </Tarjeta>
     );
   }
-
-  const hoy = hoyLima();
-  const periodo = periodoValido(sp.periodo, periodoDe(hoy));
-  const { desde, hasta } = rangoDePeriodo(periodo);
-  const [delMes, saldosAl] = await Promise.all([leerMovimientos({ flujo: "mayor", desde, hasta }), leerSaldosAl(desde)]);
 
   // El efectivo en dólares tiene su propia hoja (DOLARES): cada fila va solo en la suya
   const dolares = cat.cuentas.filter((c) => c.tipo === "efectivo" && c.moneda === "USD").map((c) => c.id);

@@ -1,9 +1,10 @@
 import { cookies } from "next/headers";
 import { Suspense } from "react";
-import { LoaderCircle } from "lucide-react";
-import { MarcoApp, type Notificacion } from "@/components/marco-app";
+import { MarcoApp, PantallaLista, type Notificacion } from "@/components/marco-app";
+import { SiluetaPantalla } from "@/components/silueta-pantalla";
 import { INICIO, obtenerSesion } from "@/lib/sesion";
 import { leerAccesos, leerCambios, leerCatalogos, leerEntregasPendientes, leerNotificacionesVistas } from "@/lib/cache";
+import type { Perfil } from "@/lib/tipos";
 import { fechaHora, soles } from "@/lib/utils";
 
 export default function LayoutApp({ children }: LayoutProps<"/">) {
@@ -17,6 +18,21 @@ export default function LayoutApp({ children }: LayoutProps<"/">) {
 async function Marco({ children }: { children: React.ReactNode }) {
   const perfil = await obtenerSesion();
   const menuOculto = (await cookies()).get("menu_oculto")?.value === "1";
+
+  return (
+    // Los avisos no detienen la pantalla: llegan a la campana cuando están listos
+    <MarcoApp menuOculto={menuOculto} perfil={perfil} notificaciones={reunirNotificaciones(perfil)}>
+      {/* Primera carga (al iniciar sesión o recargar): silueta de la pantalla y barra arriba.
+          Al navegar con el menú no aparece: la pantalla anterior se queda hasta que la nueva esté lista. */}
+      <Suspense fallback={<SiluetaPantalla />}>
+        {children}
+        <PantallaLista />
+      </Suspense>
+    </MarcoApp>
+  );
+}
+
+async function reunirNotificaciones(perfil: Perfil): Promise<Notificacion[]> {
   const [catalogos, pendientes, accesos, cambios, vistas] = await Promise.all([
     leerCatalogos(),
     leerEntregasPendientes(),
@@ -65,39 +81,17 @@ async function Marco({ children }: { children: React.ReactNode }) {
     });
   }
 
-  return (
-    <MarcoApp
-      menuOculto={menuOculto}
-      perfil={perfil}
-      notificaciones={notificaciones}
-    >
-      {/* Primera carga (al iniciar sesión o recargar): barra arriba mientras llega la pantalla.
-          Al navegar con el menú no aparece: la pantalla anterior se queda hasta que la nueva esté lista. */}
-      <Suspense fallback={<CargandoPantalla />}>{children}</Suspense>
-    </MarcoApp>
-  );
+  return notificaciones;
 }
 
-function CargandoPantalla() {
-  return (
-    <>
-      <div className="barra-progreso no-imprimir" role="progressbar" aria-label="Cargando la pantalla" />
-      <div className="aparecer-tarde flex min-h-[50vh] items-center justify-center gap-2.5 text-sm text-tinta-3">
-        <LoaderCircle className="size-5 animate-spin text-primario" aria-hidden />
-        Cargando…
-      </div>
-    </>
-  );
-}
-
+/** Mientras se revisa la sesión: el menú oscuro y la silueta, en su lugar definitivo. */
 function MarcoEsqueleto() {
   return (
-    <div className="flex min-h-screen">
-      <div className="barra-progreso no-imprimir" role="progressbar" aria-label="Cargando" />
-      <aside className="hidden w-56 shrink-0 bg-lateral lg:block" />
-      <div className="flex-1">
-        <div className="h-16 border-b border-borde bg-superficie" />
-      </div>
+    <div className="min-h-screen lg:pl-56">
+      <aside className="fixed inset-y-0 left-0 hidden w-56 bg-lateral lg:block" />
+      <div className="h-14 border-b border-borde bg-superficie lg:hidden" />
+      {/* Mismos márgenes que la pantalla real, para que nada salte al llegar */}
+      <SiluetaPantalla conMarco />
     </div>
   );
 }

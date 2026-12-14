@@ -2,8 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useMemo, useState, useTransition, type ReactNode } from "react";
-import { ChevronRight, ClipboardCopy, FoldVertical, LoaderCircle, UnfoldVertical } from "lucide-react";
-import { avisar } from "@/components/avisos";
+import { ChevronRight, FoldVertical, LoaderCircle, UnfoldVertical } from "lucide-react";
 import { Desplegable } from "@/components/desplegable";
 import { SeccionPlegable } from "@/components/plegable";
 import { FiltroColumna } from "@/components/hoja/filtro-columna";
@@ -99,7 +98,7 @@ export function TablaDinamica({ flujo, filas, porMes, desde, hasta, hoy, cajaId,
     const datos = new Map(cuentas.map((c) => [c.id, c]));
     return filas.filter((f) => deCuentas.has(f.cuenta) && !(sinTraslados && f.traslado)).map((f) => ({
       tipo: tipoDe(f), flujo: datos.get(f.cuenta)?.flujo === "menor" ? "Flujo menor" : "Flujo mayor",
-      concepto: f.concepto, detalle1: f.detalle1 === SIN_DETALLE ? "(en blanco)" : f.detalle1, detalle2: f.detalle2 || "(en blanco)",
+      concepto: f.concepto, detalle1: f.detalle1 === SIN_DETALLE ? "(en blanco)" : f.detalle1, detalle2: f.detalle2?.toUpperCase() || "(en blanco)",
       empresa: empresas[f.negocio] ?? "", cuenta: datos.get(f.cuenta)?.nombre ?? "", mes: f.dia.slice(0, 7), dia: f.dia, importe: f.importe, cantidad: f.cantidad,
     }));
   }, [filas, cuentas, deCuentas, empresas, sinTraslados]);
@@ -159,20 +158,6 @@ export function TablaDinamica({ flujo, filas, porMes, desde, hasta, hoy, cajaId,
   const mesesParaElegir = [anio, anio - 1]
     .flatMap((a) => MESES.map((m, i) => ({ valor: `${a}-${String(i + 1).padStart(2, "0")}`, texto: `${m} ${a}` })).reverse())
     .filter((o) => o.valor <= hoy.slice(0, 7));
-
-  async function copiar() {
-    const n = (v: number) => v.toFixed(valor === "cantidad" ? 0 : 2);
-    const cab = [grupos.map((g) => NOMBRES[g]).join(" / "), ...columnas.map((c) => etiqueta(columna, c)), "Total general"];
-    const cuerpo = [...plano, raiz].map((x) => [
-      x === raiz ? "Total general" : "    ".repeat(x.nivel) + etiqueta(grupos[x.nivel], x.texto), ...columnas.map((c) => n(x.valores.get(c) ?? 0)), n(x.total),
-    ]);
-    try {
-      await navigator.clipboard.writeText([cab, ...cuerpo].map((f) => f.join("\t")).join("\n"));
-      avisar("Copiado. Péguelo en Excel.");
-    } catch {
-      avisar("El navegador no permitió copiar.", "error");
-    }
-  }
 
   const inicio = cuentas.filter((c) => deCuentas.has(c.id)).reduce((s, c) => s + c.inicio, 0);
   const aparte = total && variasCuentas;
@@ -254,7 +239,7 @@ export function TablaDinamica({ flujo, filas, porMes, desde, hasta, hoy, cajaId,
                   <span>{NOMBRES[k]} <span className="text-tinta-3">{filtros[k] ? `(${filtros[k].size})` : "(todo)"}</span></span>
                   <FiltroColumna
                     titulo={NOMBRES[k]}
-                    valores={[...new Set(registros.map((r) => r[k]))].sort((a, b) => a.localeCompare(b, "es"))}
+                    valores={() => [...new Set(registros.map((r) => r[k]))].sort((a, b) => a.localeCompare(b, "es"))}
                     marcados={filtros[k] ?? null}
                     alCambiar={(s) => setFiltros((f) => {
                       const n = { ...f };
@@ -294,10 +279,9 @@ export function TablaDinamica({ flujo, filas, porMes, desde, hasta, hoy, cajaId,
             </p>
             <button type="button" onClick={() => setCerrados(new Set())} className={cx(botonBarra, "text-tinta-2 hover:bg-fondo")}><UnfoldVertical className="size-4" aria-hidden />Expandir</button>
             <button type="button" onClick={() => setCerrados(new Set(conHijos(raiz)))} className={cx(botonBarra, "text-tinta-2 hover:bg-fondo")}><FoldVertical className="size-4" aria-hidden />Contraer</button>
-            <button type="button" onClick={copiar} className={cx(botonBarra, "text-primario hover:bg-primario-suave")}><ClipboardCopy className="size-4" aria-hidden />Copiar a Excel</button>
           </div>
           <div className={cx("desplazable max-h-[calc(100dvh-13rem)] overflow-auto", !total && "min-h-[300px]")}>
-            <table className="w-full border-separate border-spacing-0 text-sm">
+            <table className={cx("w-full border-separate border-spacing-0 text-sm", !total && "uppercase [&_button]:uppercase")}>
               <thead className="sticky top-0 z-[2]">
                 <tr className="font-bold">
                   <th scope="col" className={cx(borde, "sticky left-0 z-[1] min-w-[220px] border-b-[#9bc2e6] bg-[#ddebf7] px-3 py-2 text-left")}>{grupos.map((g) => NOMBRES[g]).join(" / ")}</th>

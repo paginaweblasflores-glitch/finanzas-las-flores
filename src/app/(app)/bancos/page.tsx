@@ -89,7 +89,7 @@ async function Contenido({ searchParams }: { searchParams: PageProps<"/bancos">[
 
       <Tarjeta className="overflow-hidden">
         <div className="desplazable overflow-x-auto">
-          <table className="w-full min-w-[820px] text-sm">
+          <table className="w-full min-w-[820px] text-sm uppercase">
             <thead>
               <tr>
                 <th className={cx(th, "text-left")}>Cuenta</th>
@@ -131,7 +131,7 @@ async function Contenido({ searchParams }: { searchParams: PageProps<"/bancos">[
         <Tarjeta className="overflow-hidden">
           <TituloTarjeta titulo={`Movimientos de ${elegida.nombre}`} descripcion={`${filas.length} en ${nombrePeriodo(periodo).toLowerCase()}`} />
           <div className="desplazable max-h-[70vh] overflow-auto">
-            <table className="w-full min-w-[900px] text-sm">
+            <table className="w-full min-w-[900px] text-sm uppercase">
               <thead className="sticky top-0 z-[1]">
                 <tr>
                   {["Fecha", "Empresa", "Concepto", "Detalle 1", "Detalle 2", "Comprobante"].map((t) => <th key={t} className={cx(th, "text-left")}>{t}</th>)}
