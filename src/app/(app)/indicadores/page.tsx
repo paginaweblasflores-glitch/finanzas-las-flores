@@ -10,7 +10,7 @@ import { ChartNoAxesColumnIncreasing, CircleDollarSign, Landmark, Store } from "
 import { leerAnios, leerCatalogos, leerPyg, leerSaldos } from "@/lib/cache";
 import { leerCorte } from "@/lib/corte";
 import {
-  calcularResultado, comentar, enteros, mesesDelInforme, nombreMeses, pct, puente, puntos, recortar, titular, total, variacion, type UnidadNegocio,
+  calcularResultado, comentar, enSoles, mesesDelInforme, nombreMeses, pct, puente, puntos, recortar, titular, total, variacion, type UnidadNegocio,
   anioInicial,
 } from "@/lib/ejecutivo";
 import { gastosSinRegistrar, leerEmpresa } from "@/lib/empresa";
@@ -26,7 +26,7 @@ export default function PaginaIndicadores({ searchParams }: PageProps<"/indicado
 
 const { th, td } = tabla;
 const tono = (v: number | null) => (v === null || Math.abs(v) < 0.0005 ? "text-tinta-3" : v > 0 ? "text-exito" : "text-peligro");
-const conSigno = (v: number) => `${v > 0 ? "+" : ""}${enteros(v, false)}`;
+const conSigno = (v: number) => `${v > 0 ? "+" : ""}${enSoles(v, false)}`;
 const pctSigno = (v: number | null) => (v === null ? "—" : `${v > 0 ? "+" : ""}${pct(v)}`);
 
 /**
@@ -76,7 +76,7 @@ async function Contenido({ searchParams }: { searchParams: PageProps<"/indicador
     const a = total(act[k]);
     const d = ant ? variacion(a, total(ant[k])) : null;
     return {
-      nombre, color, icono, valor: enteros(a), cambio: d === null ? undefined : `${pct(Math.abs(d))} ${d >= 0 ? "más" : "menos"} que en ${anio - 1}`, aFavor: d === null ? null : d >= 0,
+      nombre, color, icono, valor: enSoles(a), cambio: d === null ? undefined : `${pct(Math.abs(d))} ${d >= 0 ? "más" : "menos"} que en ${anio - 1}`, aFavor: d === null ? null : d >= 0,
       pie: k === "ingresos" ? undefined : `${pct(ratio(a, ventas))} de los ingresos`,
     };
   };
@@ -88,7 +88,7 @@ async function Contenido({ searchParams }: { searchParams: PageProps<"/indicador
   const primoB = ant ? primo(ant) : null;
   const otros = [
     { nombre: "Costo primo", valor: pct(primoA), delta: primoA !== null && primoB !== null ? primoB - primoA : null, texto: primoA !== null && primoB !== null ? puntos(primoA - primoB) : "", pie: `Proveedores y planilla sobre los ingresos. Meta: hasta ${pct(cat.parametros.meta_prime_cost ?? 0.65, 0)}` },
-    { nombre: "Equilibrio operativo mensual", valor: equilibrio.peMensual === null ? "—" : enteros(equilibrio.peMensual), delta: equilibrio.holgura, texto: pctSigno(equilibrio.holgura), pie: "de ventas sobre lo mínimo para no perder" },
+    { nombre: "Equilibrio operativo mensual", valor: equilibrio.peMensual === null ? "—" : enSoles(equilibrio.peMensual), delta: equilibrio.holgura, texto: pctSigno(equilibrio.holgura), pie: "de ventas sobre lo mínimo para no perder" },
   ];
 
   // ---- Utilidades mes a mes (el año completo, para ver la evolución) ----
@@ -105,8 +105,8 @@ async function Contenido({ searchParams }: { searchParams: PageProps<"/indicador
     const tenue = oscura ? "text-neta-tenue" : "text-tinta-3";
     return (
       <>
-        <td className={clase}>{enteros(a, false)}{conPct && <span className={cx("block text-xs font-normal", tenue)}>{pct(ratio(a, ventas))}</span>}</td>
-        <td className={cx(clase, "font-normal max-sm:hidden", oscura ? "text-neta-tenue" : "text-tinta-2")}>{b === null ? "—" : <>{enteros(b, false)}{conPct && <span className={cx("block text-xs", tenue)}>{pct(ratio(b, ventasB))}</span>}</>}</td>
+        <td className={clase}>{enSoles(a, false)}{conPct && <span className={cx("block text-xs font-normal", tenue)}>{pct(ratio(a, ventas))}</span>}</td>
+        <td className={cx(clase, "font-normal max-sm:hidden", oscura ? "text-neta-tenue" : "text-tinta-2")}>{b === null ? "—" : <>{enSoles(b, false)}{conPct && <span className={cx("block text-xs", tenue)}>{pct(ratio(b, ventasB))}</span>}</>}</td>
         <td className={cx(clase, color)}>{d === null || b === null ? "—" : <>{conSigno(d)}{conPct && <span className="block text-xs font-normal">{pctSigno(variacion(a, b))}</span>}</>}</td>
       </>
     );
@@ -160,12 +160,12 @@ async function Contenido({ searchParams }: { searchParams: PageProps<"/indicador
             ]}
           />
         </div>
-        <SeccionPlegable dentro titulo="Cifras de cada mes" descripcion="En miles de soles">
+        <SeccionPlegable dentro titulo="Cifras de cada mes" descripcion="En soles">
         <div className="desplazable overflow-x-auto">
-          <table className="w-full min-w-[1080px] text-sm">
+          <table className="w-full min-w-[1080px] whitespace-nowrap text-[13px]">
             <thead>
               <tr>
-                <th className={cx(th, "pl-5 text-left")}>Miles de soles</th>
+                <th className={cx(th, "pl-5 text-left")}>En soles</th>
                 {MESES_CORTOS.map((m, i) => <th key={m} className={cx(th, "text-right")}>{m}{esEnCurso(i + 1) ? " *" : ""}</th>)}
                 <th className={cx(th, "pr-5 text-right")}>Año</th>
               </tr>
@@ -222,7 +222,7 @@ async function Contenido({ searchParams }: { searchParams: PageProps<"/indicador
                       titulo={u.nombre}
                       color={u.color || undefined}
                       className={suma ? "bg-neta text-white hover:bg-[#1b3a66]" : undefined}
-                      celdas={<><td className={cx(td, "font-semibold")}>{v ? enteros(v, false) : "—"}</td><td className={cx(td, "font-bold", n < 0 && (suma ? "text-neta-peligro" : "text-peligro"))}>{n ? enteros(n, false) : "—"}</td><td className={td}>{v ? pct(deVentas(u.act, "utilidadNeta")) : "—"}</td></>}
+                      celdas={<><td className={cx(td, "font-semibold")}>{v ? enSoles(v, false) : "—"}</td><td className={cx(td, "font-bold", n < 0 && (suma ? "text-neta-peligro" : "text-peligro"))}>{n ? enSoles(n, false) : "—"}</td><td className={td}>{v ? pct(deVentas(u.act, "utilidadNeta")) : "—"}</td></>}
                       detalle={v > 0 && [
                         ["Parte de los ingresos de la corporación", pct(ratio(v, total(juntas.ingresos))), ""],
                         [`Crecimiento frente a ${anio - 1}`, pctSigno(c), tono(c)],
@@ -283,14 +283,13 @@ async function Contenido({ searchParams }: { searchParams: PageProps<"/indicador
 }
 
 function FilaMeses({ nombre, valores, ventas, visibles, conMargen }: { nombre: string; valores: number[]; ventas: number[]; visibles: number[]; conMargen: boolean }) {
-  const miles = (v: number) => `${v < 0 ? "−" : ""}${(Math.abs(v) / 1000).toLocaleString("es-PE", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}`;
   const hay = (i: number) => visibles.includes(i + 1);
   return (
     <>
       <tr className={cx("font-semibold", !conMargen && "border-b border-borde/70")}>
         <th scope="row" className="px-5 pb-1 pt-2 text-left font-semibold">{nombre}</th>
-        {valores.map((v, i) => <td key={i} className={cx("cifra px-3 pb-1 pt-2 text-right", hay(i) && v < 0 && "text-peligro")}>{hay(i) ? miles(v) : "—"}</td>)}
-        <td className={cx("cifra px-3 pb-1 pr-5 pt-2 text-right", total(valores) < 0 && "text-peligro")}>{miles(total(valores))}</td>
+        {valores.map((v, i) => <td key={i} className={cx("cifra px-3 pb-1 pt-2 text-right", hay(i) && v < 0 && "text-peligro")}>{hay(i) ? enSoles(v, false) : "—"}</td>)}
+        <td className={cx("cifra px-3 pb-1 pr-5 pt-2 text-right", total(valores) < 0 && "text-peligro")}>{enSoles(total(valores), false)}</td>
       </tr>
       {conMargen && (
         <tr className="border-b border-borde/70 text-tinta-3">

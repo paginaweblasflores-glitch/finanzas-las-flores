@@ -4,7 +4,7 @@ import { SeccionPlegable } from "@/components/plegable";
 import { AvisoGastos, SelectorEmpresa } from "@/components/selector-empresa";
 import { EncabezadoPagina, EstadoVacio, tabla, Tarjeta, TituloTarjeta } from "@/components/ui";
 import { leerAnios, leerCatalogos, leerPyg, leerSaldos } from "@/lib/cache";
-import { calcularResultado, enteros, estimarCierre, nombreMeses, pct, pronosticar, total, variacion } from "@/lib/ejecutivo";
+import { calcularResultado, enSoles, estimarCierre, nombreMeses, pct, pronosticar, total, variacion } from "@/lib/ejecutivo";
 import { gastosSinRegistrar, leerEmpresa } from "@/lib/empresa";
 import { exigirModulo } from "@/lib/sesion";
 import { cx, hoyLima, MESES, MESES_CORTOS } from "@/lib/utils";
@@ -71,7 +71,7 @@ export default async function PaginaPronostico({ searchParams }: PageProps<"/pro
                   <thead><tr><th className={cx(th, "pl-5 text-left")}>Escenario</th><th className={cx(th, "text-right")}>Ingresos del año</th><th className={cx(th, "text-right")}>Frente a {cierre.anio - 1}</th><th className={cx(th, "text-right")}>Utilidad neta del año</th><th className={cx(th, "text-right")}>Frente a {cierre.anio - 1}</th><th className={cx(th, "text-right")}>Margen neto</th></tr></thead>
                   <tbody>
                     <tr className="border-b border-borde/70 bg-superficie-2">
-                      <th scope="row" className="px-5 py-2.5 text-left font-semibold">Real hasta {MESES[cierre.real.meses[cierre.real.meses.length - 1] - 1].toLowerCase()}</th><td className={td}>{enteros(cierre.real.ingresos)}</td><td className={td}>—</td><td className={td}>{enteros(cierre.real.neta)}</td><td className={td}>—</td><td className={td}>{pct(cierre.real.neta / cierre.real.ingresos)}</td>
+                      <th scope="row" className="px-5 py-2.5 text-left font-semibold">Real hasta {MESES[cierre.real.meses[cierre.real.meses.length - 1] - 1].toLowerCase()}</th><td className={td}>{enSoles(cierre.real.ingresos)}</td><td className={td}>—</td><td className={td}>{enSoles(cierre.real.neta)}</td><td className={td}>—</td><td className={td}>{pct(cierre.real.neta / cierre.real.ingresos)}</td>
                     </tr>
                     {cierre.escenarios.map((e) => {
                       const base = e.nombre === "Base";
@@ -82,8 +82,8 @@ export default async function PaginaPronostico({ searchParams }: PageProps<"/pro
                       return (
                         <tr key={e.nombre} className={cx("border-b border-borde/70", base && "bg-neta font-bold text-white")}>
                           <th scope="row" className="px-5 py-3 text-left font-semibold">{base ? "Base (lo más probable)" : e.nombre}</th>
-                          <td className={td}>{enteros(e.ingresos)}</td>{cambio(e.ingresos, cierre.previo?.ingresos)}
-                          <td className={cx(td, "font-bold", e.neta < 0 && (base ? "text-neta-peligro" : "text-peligro"))}>{enteros(e.neta)}</td>{cambio(e.neta, cierre.previo?.neta)}
+                          <td className={td}>{enSoles(e.ingresos)}</td>{cambio(e.ingresos, cierre.previo?.ingresos)}
+                          <td className={cx(td, "font-bold", e.neta < 0 && (base ? "text-neta-peligro" : "text-peligro"))}>{enSoles(e.neta)}</td>{cambio(e.neta, cierre.previo?.neta)}
                           <td className={td}>{pct(e.neta / e.ingresos)}</td>
                         </tr>
                       );
@@ -113,14 +113,14 @@ export default async function PaginaPronostico({ searchParams }: PageProps<"/pro
                 <thead><tr><th className={cx(th, "pl-5 text-left")}>12 meses</th><th className={cx(th, "text-right")}>Ingresos</th><th className={cx(th, "text-right")}>Crecimiento</th><th className={cx(th, "text-right")}>Margen neto</th><th className={cx(th, "text-right")}>Utilidad neta</th><th className={cx(th, "text-right")}>Frente al real</th></tr></thead>
                 <tbody>
                   <tr className="border-b border-borde/70 bg-superficie-2 font-semibold">
-                    <th scope="row" className="px-5 py-2.5 text-left">Real, últimos {n} meses</th><td className={td}>{enteros(ventasReal)}</td><td className={td}>{pct(p.crecimiento)}</td><td className={td}>{pct(p.margen)}</td><td className={td}>{enteros(netaReal)}</td><td className={td}>—</td>
+                    <th scope="row" className="px-5 py-2.5 text-left">Real, últimos {n} meses</th><td className={td}>{enSoles(ventasReal)}</td><td className={td}>{pct(p.crecimiento)}</td><td className={td}>{pct(p.margen)}</td><td className={td}>{enSoles(netaReal)}</td><td className={td}>—</td>
                   </tr>
                   {p.escenarios.map((e) => {
                     const d = e.neta - netaReal;
                     return (
                       <tr key={e.nombre} className={cx("border-b border-borde/70", e.nombre === "Base" && "bg-neta font-bold text-white")}>
-                        <th scope="row" className="px-5 py-3 text-left font-semibold">{e.nombre === "Base" ? "Base (lo más probable)" : e.nombre}</th><td className={td}>{enteros(e.ingresos)}</td><td className={td}>{pct(e.crecimiento)}</td><td className={td}>{pct(e.margen)}</td>
-                        <td className={cx(td, "font-bold", e.neta < 0 && (e.nombre === "Base" ? "text-neta-peligro" : "text-peligro"))}>{enteros(e.neta)}</td><td className={cx(td, e.nombre === "Base" ? (d >= 0 ? "text-[#8ce0a3]" : "text-neta-peligro") : d >= 0 ? "text-exito" : "text-peligro")}>{d > 0 ? "+" : ""}{enteros(d)}</td>
+                        <th scope="row" className="px-5 py-3 text-left font-semibold">{e.nombre === "Base" ? "Base (lo más probable)" : e.nombre}</th><td className={td}>{enSoles(e.ingresos)}</td><td className={td}>{pct(e.crecimiento)}</td><td className={td}>{pct(e.margen)}</td>
+                        <td className={cx(td, "font-bold", e.neta < 0 && (e.nombre === "Base" ? "text-neta-peligro" : "text-peligro"))}>{enSoles(e.neta)}</td><td className={cx(td, e.nombre === "Base" ? (d >= 0 ? "text-[#8ce0a3]" : "text-neta-peligro") : d >= 0 ? "text-exito" : "text-peligro")}>{d > 0 ? "+" : ""}{enSoles(d)}</td>
                       </tr>
                     );
                   })}
@@ -148,8 +148,8 @@ export default async function PaginaPronostico({ searchParams }: PageProps<"/pro
                   {p.futuro.map((f) => (
                     <tr key={`${f.anio}-${f.mes}`} className="border-b border-borde/70">
                       <th scope="row" className="whitespace-nowrap px-5 py-3 text-left font-medium">{MESES[f.mes - 1]} {f.anio}</th>
-                      {f.escenarios.map((e, j) => <td key={j} className={cx(td, j === 1 && "font-semibold")}>{enteros(e.ingresos, false)}</td>)}
-                      {f.escenarios.map((e, j) => <td key={j} className={cx(td, j === 1 && "font-semibold", e.neta < 0 && "text-peligro")}>{enteros(e.neta, false)}</td>)}
+                      {f.escenarios.map((e, j) => <td key={j} className={cx(td, j === 1 && "font-semibold")}>{enSoles(e.ingresos, false)}</td>)}
+                      {f.escenarios.map((e, j) => <td key={j} className={cx(td, j === 1 && "font-semibold", e.neta < 0 && "text-peligro")}>{enSoles(e.neta, false)}</td>)}
                     </tr>
                   ))}
                 </tbody>

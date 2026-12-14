@@ -1,6 +1,6 @@
 import { FilaPlegable } from "@/components/plegable";
 import { Insignia, tabla, Tarjeta, TituloTarjeta } from "@/components/ui";
-import { enteros, pct, total, variacion, type AnioHistoria } from "@/lib/ejecutivo";
+import { enSoles, pct, total, variacion, type AnioHistoria } from "@/lib/ejecutivo";
 import { ratio } from "@/lib/pyg";
 import type { LineaPyg } from "@/lib/tipos";
 import { cx, MESES_CORTOS } from "@/lib/utils";
@@ -30,7 +30,7 @@ export function ComparativoAnios({ anios, lineas }: { anios: AnioHistoria[]; lin
     <Tarjeta className="overflow-hidden">
       <TituloTarjeta
         titulo="Comparativo por año"
-        descripcion={mejor ? `Mejor año completo: ${mejor.anio}, con una utilidad neta de ${enteros(total(mejor.r.utilidadNeta))} (${pct(ratio(total(mejor.r.utilidadNeta), total(mejor.r.ingresos)))} de los ingresos)` : "En soles y como porcentaje de los ingresos de cada año"}
+        descripcion={mejor ? `Mejor año completo: ${mejor.anio}, con una utilidad neta de ${enSoles(total(mejor.r.utilidadNeta))} (${pct(ratio(total(mejor.r.utilidadNeta), total(mejor.r.ingresos)))} de los ingresos)` : "En soles y como porcentaje de los ingresos de cada año"}
       />
       <div className="desplazable overflow-x-auto">
         <table className="w-full min-w-[560px] text-sm">
@@ -59,7 +59,7 @@ export function ComparativoAnios({ anios, lineas }: { anios: AnioHistoria[]; lin
                     const v = total(x.r[k]);
                     return (
                       <td key={x.anio} className={cx(tabla.td, "font-bold", v < 0 && (neta ? "text-neta-peligro" : "text-peligro"))}>
-                        {enteros(v, false)}
+                        {enSoles(v, false)}
                         {k !== "ingresos" && <span className={cx("block text-xs font-normal", neta ? "text-neta-tenue" : "text-tinta-3")}>{pct(ratio(v, total(x.r.ingresos)))}</span>}
                       </td>
                     );
@@ -68,7 +68,7 @@ export function ComparativoAnios({ anios, lineas }: { anios: AnioHistoria[]; lin
                     ...deGrupo.map((l) => (
                       <tr key={l.codigo} className={tabla.filaDetalle}>
                         <th scope="row" className={tabla.thDetalle}>{l.nombre}</th>
-                        {anios.map((x) => <td key={x.anio} className={tabla.tdDetalle}>{enteros(total(x.r.lineas[l.codigo] ?? []), false)}</td>)}
+                        {anios.map((x) => <td key={x.anio} className={tabla.tdDetalle}>{enSoles(total(x.r.lineas[l.codigo] ?? []), false)}</td>)}
                       </tr>
                     )),
                   ]}

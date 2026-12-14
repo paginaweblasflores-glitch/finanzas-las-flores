@@ -1,7 +1,7 @@
 import { Info, Store } from "lucide-react";
 import { SelectorRuta } from "@/components/selector-ruta";
 import { EstadoVacio, Tarjeta } from "@/components/ui";
-import { enteros } from "@/lib/ejecutivo";
+import { enSoles } from "@/lib/ejecutivo";
 import { EMPRESA_INICIAL, TODAS, type EmpresaElegida } from "@/lib/empresa";
 import type { mesesParciales } from "@/lib/pyg";
 import type { Negocio } from "@/lib/tipos";
@@ -57,7 +57,7 @@ export function AvisoGastos({ faltan }: { faltan: { nombre: string; monto: numbe
       <Info className="mt-0.5 size-4 shrink-0 text-aviso" aria-hidden />
       <span>
         <b className="font-semibold text-tinta">Gastos de caja menor sin registrar.</b>{" "}
-        {faltan.map((f) => `${f.nombre} recibió ${enteros(f.monto)} que aún no se rinden`).join("; ")}. La utilidad puede salir más alta de lo real.
+        {faltan.map((f) => `${f.nombre} recibió ${enSoles(f.monto)} que aún no se rinden`).join("; ")}. La utilidad puede salir más alta de lo real.
       </span>
     </p>
   );

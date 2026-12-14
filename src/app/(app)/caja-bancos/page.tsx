@@ -5,7 +5,7 @@ import { TablaPaginada } from "@/components/paginacion";
 import { SelectorPeriodo } from "@/components/selector-periodo";
 import { EncabezadoPagina, EstadoVacio, Indicadores, Insignia, tabla, Tarjeta, TituloTarjeta, type Indicador } from "@/components/ui";
 import { leerCatalogos, leerEntregasPendientes, leerMovimientos, leerPyg, leerSaldos, leerSaldosAl } from "@/lib/cache";
-import { calcularResultado, enteros, total } from "@/lib/ejecutivo";
+import { calcularResultado, enSoles, total } from "@/lib/ejecutivo";
 import { soloCompletos } from "@/lib/pyg";
 import { SIN_DETALLE } from "@/lib/hojas";
 import { efecto } from "@/lib/movimientos";
@@ -45,10 +45,10 @@ async function Contenido({ searchParams }: { searchParams: PageProps<"/caja-banc
   const cuentas = cat.cuentas.filter((c) => c.activo);
   const hoyDe = (id: number) => saldos.find((s) => s.cuenta_id === id)?.saldo ?? 0;
   const suma = (f: (c: Cuenta) => boolean) => cuentas.filter(f).reduce((s, c) => s + hoyDe(c.id), 0);
-  const enSoles = (c: Cuenta) => c.moneda === "PEN";
-  const disponible = suma((c) => enSoles(c) && c.tipo !== "por_cobrar");
-  const porDepositar = suma((c) => enSoles(c) && c.tipo === "por_cobrar");
-  const dolares = suma((c) => !enSoles(c));
+  const esSoles = (c: Cuenta) => c.moneda === "PEN";
+  const disponible = suma((c) => esSoles(c) && c.tipo !== "por_cobrar");
+  const porDepositar = suma((c) => esSoles(c) && c.tipo === "por_cobrar");
+  const dolares = suma((c) => !esSoles(c));
   const transito = pendientes.reduce((s, p) => s + p.importe, 0);
 
   // ---- Cobertura: gasto mensual promedio de los últimos 3 meses cerrados ----
@@ -88,10 +88,10 @@ async function Contenido({ searchParams }: { searchParams: PageProps<"/caja-banc
   );
 
   const principales: Indicador[] = [
-    { nombre: "Dinero disponible hoy", valor: enteros(disponible), color: "neta", icono: Wallet, pie: `Bancos, efectivo y cajas${dolares ? `, más US$ ${enteros(dolares, false)}` : ""}` },
-    { nombre: "Alcanza para", valor: dias === null ? "—" : `${dias} días`, color: "ingresos", icono: CalendarClock, pie: gastoMes ? `Con un gasto de ${enteros(gastoMes)} al mes` : "Falta un mes completo para calcular" },
-    { nombre: "Culqi por depositar", valor: enteros(porDepositar), color: "operativa", icono: CreditCard, pie: porDepositar < 0 ? "Culqi abonó más de lo registrado: revisar" : "Ventas con tarjeta aún no abonadas" },
-    { nombre: "En camino a las cajas", valor: enteros(transito), color: "bruta", icono: Truck, pie: transito ? `${pendientes.length} por confirmar` : "Todo confirmado" },
+    { nombre: "Dinero disponible hoy", valor: enSoles(disponible), color: "neta", icono: Wallet, pie: `Bancos, efectivo y cajas${dolares ? `, más US$ ${enSoles(dolares, false)}` : ""}` },
+    { nombre: "Alcanza para", valor: dias === null ? "—" : `${dias} días`, color: "ingresos", icono: CalendarClock, pie: gastoMes ? `Con un gasto de ${enSoles(gastoMes)} al mes` : "Falta un mes completo para calcular" },
+    { nombre: "Culqi por depositar", valor: enSoles(porDepositar), color: "operativa", icono: CreditCard, pie: porDepositar < 0 ? "Culqi abonó más de lo registrado: revisar" : "Ventas con tarjeta aún no abonadas" },
+    { nombre: "En camino a las cajas", valor: enSoles(transito), color: "bruta", icono: Truck, pie: transito ? `${pendientes.length} por confirmar` : "Todo confirmado" },
   ];
   const celdas = (x: { inicio: number; entra: number; sale: number; fin: number }, moneda: string, clase: string, oscura = false) => (
     <>
@@ -103,8 +103,8 @@ async function Contenido({ searchParams }: { searchParams: PageProps<"/caja-banc
   );
   const sumar = (lista: typeof flujo) => lista.reduce((s, f) => ({ inicio: s.inicio + f.inicio, entra: s.entra + f.entra, sale: s.sale + f.sale, fin: s.fin + f.fin }), { inicio: 0, entra: 0, sale: 0, fin: 0 });
   const grupos = [
-    ...GRUPOS.map((g) => ({ titulo: g.titulo, moneda: "S/", de: flujo.filter((f) => enSoles(f.c) && f.c.tipo === g.tipo && (g.tipo !== "por_cobrar" || f.inicio || f.entra || f.sale)) })),
-    { titulo: "En dólares", moneda: "US$", de: flujo.filter((f) => !enSoles(f.c) && (f.c.tipo !== "por_cobrar" || f.inicio || f.entra || f.sale)) },
+    ...GRUPOS.map((g) => ({ titulo: g.titulo, moneda: "S/", de: flujo.filter((f) => esSoles(f.c) && f.c.tipo === g.tipo && (g.tipo !== "por_cobrar" || f.inicio || f.entra || f.sale)) })),
+    { titulo: "En dólares", moneda: "US$", de: flujo.filter((f) => !esSoles(f.c) && (f.c.tipo !== "por_cobrar" || f.inicio || f.entra || f.sale)) },
   ].filter((g) => g.de.length);
   const hayFiltro = ["q", "tipo", "categoria", "cuenta"].some((k) => sp[k]);
 
@@ -134,7 +134,7 @@ async function Contenido({ searchParams }: { searchParams: PageProps<"/caja-banc
                 />
               ))}
             </tbody>
-            <tfoot><tr className={tabla.total}><th scope="row" className="py-3 pl-10 pr-3 text-left">Total en soles</th>{celdas(sumar(flujo.filter((f) => enSoles(f.c))), "S/", tabla.td, true)}</tr></tfoot>
+            <tfoot><tr className={tabla.total}><th scope="row" className="py-3 pl-10 pr-3 text-left">Total en soles</th>{celdas(sumar(flujo.filter((f) => esSoles(f.c))), "S/", tabla.td, true)}</tr></tfoot>
           </table>
         </div>
       </Tarjeta>

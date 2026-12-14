@@ -5,12 +5,12 @@
 import type { Corte } from "@/lib/corte";
 import { calcularResultado, gastoPorRubro, mesesCompletos, puntoEquilibrio, ratio, recortar, soloCompletos, total, type Resultado } from "@/lib/pyg";
 import type { FilaPyg, LineaPyg } from "@/lib/tipos";
-import { MESES } from "@/lib/utils";
+import { MESES, monto } from "@/lib/utils";
 
-/** S/ 1,234,567 (sin decimales: en gerencia el céntimo distrae). */
-export function enteros(v: number, conSimbolo = true): string {
-  const t = new Intl.NumberFormat("es-PE", { maximumFractionDigits: 0 }).format(Math.abs(Math.round(v)));
-  return `${Math.round(v) < 0 ? "−" : ""}${conSimbolo ? "S/\u00a0" : ""}${t}`;
+/** S/ 1,234,567.89: siempre con sus dos decimales, como en el Excel. */
+export function enSoles(v: number, conSimbolo = true): string {
+  const r = Math.round(v * 100) / 100;
+  return `${r < 0 ? "−" : ""}${conSimbolo ? "S/\u00a0" : ""}${monto(Math.abs(r))}`;
 }
 export const pct = (v: number | null, d = 1) => (v === null || !Number.isFinite(v) ? "—" : `${v < 0 ? "−" : ""}${Math.abs(v * 100).toFixed(d)}%`);
 /** Diferencia entre dos porcentajes, en puntos. */
@@ -277,14 +277,14 @@ export function comentar({ act, ant, lineas, parametros, unidades, disponible, a
     if (peor) {
       h.push({
         tono: "desfavorable", impacto: peor.d * ventas, titulo: `${peor.nombre} pesa más sobre las ventas`,
-        texto: `Pasó de ${pct(peor.antes)} a ${pct(peor.ahora)} de los ingresos (${puntos(peor.d)}). Con la proporción de ${anio - 1}, la utilidad sería ${enteros(peor.d * ventas)} mayor.`,
+        texto: `Pasó de ${pct(peor.antes)} a ${pct(peor.ahora)} de los ingresos (${puntos(peor.d)}). Con la proporción de ${anio - 1}, la utilidad sería ${enSoles(peor.d * ventas)} mayor.`,
         accion: peor.nombre === "Proveedores" ? "Revisar precios de compra, mermas y los cinco proveedores de mayor monto." : peor.nombre === "Planillas y beneficios" ? "Contrastar horas y dotación con las ventas de cada mes." : "Revisar el detalle del rubro en el estado de resultados.",
       });
     }
     if (mejor) {
       h.push({
         tono: "favorable", impacto: -mejor.d * ventas, titulo: `${mejor.nombre} mejora su proporción`,
-        texto: `Bajó de ${pct(mejor.antes)} a ${pct(mejor.ahora)} de los ingresos (${puntos(mejor.d)}), equivalente a ${enteros(-mejor.d * ventas)} de utilidad adicional.`,
+        texto: `Bajó de ${pct(mejor.antes)} a ${pct(mejor.ahora)} de los ingresos (${puntos(mejor.d)}), equivalente a ${enSoles(-mejor.d * ventas)} de utilidad adicional.`,
       });
     }
   }
@@ -294,8 +294,8 @@ export function comentar({ act, ant, lineas, parametros, unidades, disponible, a
   if (primo > metaPrimo) {
     h.push({
       tono: "desfavorable", impacto: (primo - metaPrimo) * ventas, titulo: "El costo primo supera la meta",
-      texto: `Proveedores y personal suman ${pct(primo)} de los ingresos; la meta es ${pct(metaPrimo, 0)}. La brecha equivale a ${enteros(((primo - metaPrimo) * ventas) / meses)} por mes.`,
-      accion: `Cada punto que baje aporta ${enteros((ventas * 0.01) / meses)} mensuales a la utilidad.`,
+      texto: `Proveedores y personal suman ${pct(primo)} de los ingresos; la meta es ${pct(metaPrimo, 0)}. La brecha equivale a ${enSoles(((primo - metaPrimo) * ventas) / meses)} por mes.`,
+      accion: `Cada punto que baje aporta ${enSoles((ventas * 0.01) / meses)} mensuales a la utilidad.`,
     });
   } else {
     h.push({ tono: "favorable", impacto: (metaPrimo - primo) * ventas, titulo: "Costo primo dentro de la meta", texto: `Proveedores y personal suman ${pct(primo)} de los ingresos, por debajo del ${pct(metaPrimo, 0)} fijado.` });
@@ -306,7 +306,7 @@ export function comentar({ act, ant, lineas, parametros, unidades, disponible, a
     const monto = perdida.reduce((s, m) => s - act.utilidadNeta[m - 1], 0);
     h.push({
       tono: "desfavorable", impacto: monto, titulo: `${perdida.length} de ${meses} ${meses === 1 ? "mes cerró" : "meses cerraron"} con pérdida`,
-      texto: `${perdida.map((m, i) => (i ? MESES[m - 1].toLowerCase() : MESES[m - 1])).join(", ")}: ${enteros(monto)} en total.`,
+      texto: `${perdida.map((m, i) => (i ? MESES[m - 1].toLowerCase() : MESES[m - 1])).join(", ")}: ${enSoles(monto)} en total.`,
       accion: "Ajustar compras y turnos con anticipación en los meses de menor venta.",
     });
   }
@@ -316,7 +316,7 @@ export function comentar({ act, ant, lineas, parametros, unidades, disponible, a
     const seg = (e.ventas - e.pe) / e.ventas;
     h.push({
       tono: seg >= 0.1 ? "favorable" : "desfavorable", impacto: seg >= 0.1 ? 0 : Math.abs(e.ventas - e.pe), titulo: seg >= 0 ? `Las ventas están ${pct(e.ventas / e.pe - 1)} sobre el equilibrio operativo` : "Las ventas no cubren los costos fijos",
-      texto: `El punto de equilibrio es ${enteros(e.pe / meses)} por mes y se vende ${enteros(e.ventas / meses)}. No incluye gastos financieros ni impuestos.`,
+      texto: `El punto de equilibrio es ${enSoles(e.pe / meses)} por mes y se vende ${enSoles(e.ventas / meses)}. No incluye gastos financieros ni impuestos.`,
     });
   }
 
@@ -336,7 +336,7 @@ export function comentar({ act, ant, lineas, parametros, unidades, disponible, a
     const dias = (disponible / gastoMes) * 30;
     h.push({
       tono: dias >= 30 ? "favorable" : "desfavorable", impacto: gastoMes * 0.1, titulo: `El dinero disponible cubre ${Math.max(0, Math.round(dias))} días de operación`,
-      texto: `${enteros(disponible)} en bancos, efectivo y cajas, frente a un gasto de ${enteros(gastoMes)} por mes.`,
+      texto: `${enSoles(disponible)} en bancos, efectivo y cajas, frente a un gasto de ${enSoles(gastoMes)} por mes.`,
     });
   }
   return h.sort((x, y) => y.impacto - x.impacto);
@@ -347,12 +347,12 @@ export function titular(act: Resultado, ant: Resultado | null, anio: number): st
   const v = total(act.ingresos);
   const n = total(act.utilidadNeta);
   if (!v) return "Todavía no hay ingresos registrados en este periodo.";
-  const base = `${n >= 0 ? "Utilidad" : "Pérdida"} neta de ${enteros(Math.abs(n))}, ${pct(n / v)} de los ingresos`;
+  const base = `${n >= 0 ? "Utilidad" : "Pérdida"} neta de ${enSoles(Math.abs(n))}, ${pct(n / v)} de los ingresos`;
   const va = ant ? total(ant.ingresos) : 0;
   if (!ant || !va) return `${base}.`;
   const na = total(ant.utilidadNeta);
   const d = variacion(v, va)!;
-  return `${base}, ${n >= na ? "por encima" : "por debajo"} de los ${enteros(na)} de ${anio - 1}. Las ventas ${d >= 0 ? "crecieron" : "cayeron"} ${pct(Math.abs(d))}.`;
+  return `${base}, ${n >= na ? "por encima" : "por debajo"} de los ${enSoles(na)} de ${anio - 1}. Las ventas ${d >= 0 ? "crecieron" : "cayeron"} ${pct(Math.abs(d))}.`;
 }
 
 export { calcularResultado, recortar, total };
