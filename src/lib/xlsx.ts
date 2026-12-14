@@ -1,9 +1,21 @@
 /** Un libro de Excel con una hoja, sin librerías: el .xlsx es un zip con unos pocos XML. Solo en el navegador. */
-export interface FilaExcel {
-  celdas: (string | number)[];
-  negrita?: boolean;
-  /** Sangría de la primera celda, para los niveles de la tabla dinámica. */
-  nivel?: number;
+export type CeldaExcel = string | number | { fecha: string } | { entero: number };
+export interface ColumnaExcel {
+  titulo: string;
+  /** Ancho en caracteres. */
+  ancho: number;
+  /** Fondo del encabezado, en hexadecimal sin «#». */
+  fondo: string;
+  letraBlanca: boolean;
+}
+export interface LibroExcel {
+  hoja: string;
+  /** Primera fila, sobre los encabezados. */
+  titulos: string[];
+  columnas: ColumnaExcel[];
+  filas: { celdas: CeldaExcel[]; negrita?: boolean }[];
+  /** Columnas de la izquierda que quedan fijas al desplazarse. */
+  fijas: number;
 }
 
 const limpio = (t: string) => t.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -51,29 +63,34 @@ function zip(archivos: [string, string][]): Blob {
   return new Blob([...partes, ...indice, new Uint8Array(cierre.buffer)], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
 }
 
-export function libroExcel(hoja: string, filas: FilaExcel[]): Blob {
+/** La última fila es el total: queda fuera del filtro. Encabezados con su color, montos y fechas de verdad (no texto), y los negativos en rojo. */
+export function libroExcel({ hoja, titulos, columnas, filas, fijas }: LibroExcel): Blob {
   const X = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
   const M = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
   const R = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
   const P = "http://schemas.openxmlformats.org/package/2006";
   const T = "application/vnd.openxmlformats-officedocument.spreadsheetml";
-  const ancho = Math.max(1, ...filas.map((f) => f.celdas.length));
-  const NIVELES = 4;
-  // Estilos: 0-3 texto con sangría, 4-7 lo mismo en negrita, 8 número, 9 número en negrita
-  const xf = (i: number, negrita: boolean) => `<xf numFmtId="0" fontId="${negrita ? 1 : 0}" fillId="0" borderId="0" xfId="0" applyFont="1" applyAlignment="1"><alignment horizontal="left" indent="${i}"/></xf>`;
-  const niveles = Array.from({ length: NIVELES }, (_, i) => i);
-  const cuerpo = filas.map((f, r) => `<row r="${r + 1}">${f.celdas.map((v, i) => {
-    const ref = `${columna(i)}${r + 1}`;
-    if (typeof v === "number") return `<c r="${ref}" s="${f.negrita ? 9 : 8}"><v>${Math.round(v * 100) / 100}</v></c>`;
-    return v ? `<c r="${ref}" s="${(i ? 0 : Math.min(f.nivel ?? 0, NIVELES - 1)) + (f.negrita ? NIVELES : 0)}" t="inlineStr"><is><t>${limpio(v)}</t></is></c>` : "";
-  }).join("")}</row>`).join("");
+  // Estilos: texto, monto y fecha; +3 en negrita; desde el 6, un encabezado por color
+  const colores = [...new Set(columnas.map((c) => `${c.fondo}|${c.letraBlanca ? 2 : 1}`))];
+  const celda = (v: CeldaExcel, r: number, i: number, negrita = false) => {
+    const ref = `r="${columna(i)}${r}"`;
+    const extra = negrita ? 3 : 0;
+    if (typeof v === "number") return `<c ${ref} s="${1 + extra}"><v>${Math.round(v * 100) / 100}</v></c>`;
+    if (typeof v === "object" && "entero" in v) return `<c ${ref} s="${extra}"><v>${v.entero}</v></c>`;
+    if (typeof v === "object") return `<c ${ref} s="${2 + extra}"><v>${Date.parse(`${v.fecha}T00:00:00Z`) / 86_400_000 + 25_569}</v></c>`;
+    return v ? `<c ${ref} s="${extra}" t="inlineStr"><is><t>${limpio(v)}</t></is></c>` : "";
+  };
+  const cabecera = columnas.map((c, i) => `<c r="${columna(i)}2" s="${6 + colores.indexOf(`${c.fondo}|${c.letraBlanca ? 2 : 1}`)}" t="inlineStr"><is><t>${limpio(c.titulo)}</t></is></c>`).join("");
+  const cuerpo = `<row r="1">${titulos.map((t, i) => celda(t, 1, i, true)).join("")}</row><row r="2">${cabecera}</row>`
+    + filas.map((f, n) => `<row r="${n + 3}">${f.celdas.map((v, i) => celda(v, n + 3, i, f.negrita)).join("")}</row>`).join("");
+  const base = (negrita: number) => [0, 164, 165].map((n) => `<xf numFmtId="${n}" fontId="${negrita}" fillId="0" borderId="0" xfId="0" applyNumberFormat="1" applyFont="1"/>`).join("");
   return zip([
     ["[Content_Types].xml", `${X}<Types xmlns="${P}/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="${T}.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="${T}.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="${T}.styles+xml"/></Types>`],
     ["_rels/.rels", `${X}<Relationships xmlns="${P}/relationships"><Relationship Id="rId1" Type="${R}/officeDocument" Target="xl/workbook.xml"/></Relationships>`],
     ["xl/workbook.xml", `${X}<workbook xmlns="${M}" xmlns:r="${R}"><sheets><sheet name="${limpio(hoja).slice(0, 31)}" sheetId="1" r:id="rId1"/></sheets></workbook>`],
     ["xl/_rels/workbook.xml.rels", `${X}<Relationships xmlns="${P}/relationships"><Relationship Id="rId1" Type="${R}/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="${R}/styles" Target="styles.xml"/></Relationships>`],
-    ["xl/styles.xml", `${X}<styleSheet xmlns="${M}"><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="10">${niveles.map((i) => xf(i, false)).join("")}${niveles.map((i) => xf(i, true)).join("")}<xf numFmtId="4" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="4" fontId="1" fillId="0" borderId="0" xfId="0" applyNumberFormat="1" applyFont="1"/></cellXfs></styleSheet>`],
-    ["xl/worksheets/sheet1.xml", `${X}<worksheet xmlns="${M}"><cols><col min="1" max="1" width="42" customWidth="1"/><col min="2" max="${ancho + 1}" width="16" customWidth="1"/></cols><sheetData>${cuerpo}</sheetData></worksheet>`],
+    ["xl/styles.xml", `${X}<styleSheet xmlns="${M}"><numFmts count="2"><numFmt numFmtId="164" formatCode="#,##0.00;[Red]-#,##0.00"/><numFmt numFmtId="165" formatCode="dd/mm/yyyy"/></numFmts><fonts count="3"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font></fonts><fills count="${2 + colores.length}"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>${colores.map((c) => `<fill><patternFill patternType="solid"><fgColor rgb="FF${c.split("|")[0].toUpperCase()}"/></patternFill></fill>`).join("")}</fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="${6 + colores.length}">${base(0)}${base(1)}${colores.map((c, i) => `<xf numFmtId="0" fontId="${c.split("|")[1]}" fillId="${2 + i}" borderId="0" xfId="0" applyFont="1" applyFill="1" applyAlignment="1"><alignment horizontal="center"/></xf>`).join("")}</cellXfs></styleSheet>`],
+    ["xl/worksheets/sheet1.xml", `${X}<worksheet xmlns="${M}"><sheetViews><sheetView workbookViewId="0"><pane ${fijas ? `xSplit="${fijas}" ` : ""}ySplit="2" topLeftCell="${columna(fijas)}3" activePane="${fijas ? "bottomRight" : "bottomLeft"}" state="frozen"/></sheetView></sheetViews><cols>${columnas.map((c, i) => `<col min="${i + 1}" max="${i + 1}" width="${c.ancho}" customWidth="1"/>`).join("")}</cols><sheetData>${cuerpo}</sheetData><autoFilter ref="A2:${columna(columnas.length - 1)}${filas.length + 1}"/></worksheet>`],
   ]);
 }
 

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useTransition, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
-import { Ban, Check, CircleAlert, FilterX, LoaderCircle, Plus, X } from "lucide-react";
+import { Ban, Check, CircleAlert, FileSpreadsheet, FilterX, LoaderCircle, Plus, X } from "lucide-react";
 import { guardarFila } from "@/app/(app)/movimientos/actions";
 import { avisar } from "@/components/avisos";
 import { Desplegable } from "@/components/desplegable";
@@ -12,6 +12,7 @@ import {
   type BloqueBanco, type ColumnaBanco, type ContextoHoja, type FilaEscrita, type FilaHoja, type Inicio,
 } from "@/lib/hojas";
 import { cx, MESES } from "@/lib/utils";
+import { descargar, libroExcel, type CeldaExcel } from "@/lib/xlsx";
 import { ALTO, cifra, CuerpoHoja, fechaCorta } from "./cuerpo-hoja";
 import { CeldaLista } from "./celda-lista";
 import { DialogoAnular } from "./dialogo-anular";
@@ -343,6 +344,59 @@ export function Hoja({ variante, titulo, filas, inicio, ctx, hoy, periodo, anios
   const anio = periodo.slice(0, 4);
   const enlace = (p: string, h: string = hoja) => `${ruta}?periodo=${p}${h === "dolares" ? "&hoja=dolares" : ""}`;
 
+  /** El mes en un Excel con las mismas columnas de la hoja. Con filtros puestos, solo lo que se ve. */
+  function descargarExcel() {
+    const celda = (c: Columna, f: FilaHoja): CeldaExcel => {
+      const fuera = f.anulado || f.estado === "rechazado";
+      if (c.clave === "fecha") return { fecha: f.fecha };
+      if (c.clave === "detalle2") {
+        // Sin monto en su columna, para que no altere las sumas que se hagan en el Excel
+        const nota = fuera
+          ? `${f.anulado ? "ANULADO" : "RECHAZADO"}${f.motivo ? `: ${f.motivo}` : ""}${f.importe ? ` (${moneda} ${cifra(f.importe)})` : ""}`
+          : f.estado === "pendiente" ? "POR CONFIRMAR" : "";
+        return [f.detalle2, nota].filter(Boolean).join(" · ").toUpperCase();
+      }
+      if (c.texto) return f[c.texto].toUpperCase();
+      if (c.tipo === "importe") return fuera ? "" : f.importe || "";
+      if (c.tipo === "banco") return fuera ? "" : f.bancos[c.clave] || "";
+      return c.tipo === "saldo" ? f.saldo : c.tipo === "saldo-banco" ? f.saldos[c.indice!] : f.general;
+    };
+    const inicial = (c: Columna): CeldaExcel =>
+      c.clave === "concepto" ? "SALDO ANTERIOR"
+        : c.tipo === "saldo" ? inicio.caja
+        : c.tipo === "saldo-banco" ? inicio.bancos[c.indice!]
+        : c.tipo === "general" ? bloques.reduce((s, b, j) => s + (b.enGeneral ? inicio.bancos[j] : 0), 0) : "";
+    const totalDe = (c: Columna): CeldaExcel =>
+      c.clave === "concepto" ? "TOTAL DEL MES"
+        : c.tipo === "importe" ? suma
+        : c.tipo === "banco" ? vivas.reduce((s, { f }) => s + (f.bancos[c.clave] ?? 0), 0) : "";
+
+    const elegidaEmpresa = empresa ? empresaDe(ctx.negocios, empresa) : "";
+    const mes = `${MESES[Number(periodo.slice(5)) - 1]} ${anio}`.toUpperCase();
+    const titulos = Array<string>(columnas.length + 1).fill("");
+    titulos[0] = [titulo, mes, elegidaEmpresa, Object.keys(filtros).length ? "CON FILTROS" : ""].filter(Boolean).join(" · ");
+    let lugar = 9;
+    for (const g of gruposDeBancos(bloquesVista.map((x) => x.b))) { titulos[lugar] = g.titulo; lugar += g.columnas; }
+
+    descargar(libroExcel({
+      hoja: esDolares ? `DOLARES ${mes}` : mes,
+      titulos,
+      columnas: [
+        { titulo: "N.º", ancho: 6, fondo: "F0F0F0", letraBlanca: false },
+        ...columnas.map((c) => ({
+          titulo: c.titulo, ancho: Math.round(c.ancho / (c.clave === "detalle2" ? 4.5 : 7)),
+          fondo: c.cabecera?.match(/#([0-9a-f]{6})/i)?.[1] ?? "F0F0F0", letraBlanca: Boolean(c.cabecera?.includes("text-white")),
+        })),
+      ],
+      filas: [
+        { celdas: ["", ...columnas.map(inicial)], negrita: true },
+        ...visibles.map(({ f, n }) => ({ celdas: [{ entero: n }, ...columnas.map((c) => celda(c, f))] })),
+        { celdas: ["", ...columnas.map(totalDe)], negrita: true },
+      ],
+      fijas: fijas ? fijas + 1 : 0,
+    }), `${["flujo", variante, esDolares && "dolares", elegidaEmpresa.toLowerCase().replace(/\s+/g, "-"), periodo].filter(Boolean).join("-")}.xlsx`);
+  }
+
   const campo = (k: string, extra?: string) =>
     cx("w-full bg-transparent px-1.5 text-[12.5px] uppercase outline-none placeholder:text-tinta-3 focus:bg-white focus:shadow-[inset_0_0_0_2px_#1a7f43] disabled:cursor-not-allowed disabled:bg-black/5", corrigiendo ? "h-[29px]" : "h-[34px]",
       conError(k) && "bg-peligro-suave shadow-[inset_0_0_0_2px_var(--color-peligro)]", extra);
@@ -373,6 +427,10 @@ export function Hoja({ variante, titulo, filas, inicio, ctx, hoy, periodo, anios
             <FilterX className="size-4" aria-hidden /> Quitar filtros
           </button>
         )}
+        <button type="button" onClick={descargarExcel} disabled={!visibles.length} title={visibles.length ? undefined : "No hay registros para descargar"}
+          className="flex h-9 items-center gap-1.5 rounded-lg border border-borde-fuerte bg-superficie px-3 text-sm font-semibold text-tinta hover:bg-fondo disabled:cursor-not-allowed disabled:opacity-45">
+          <FileSpreadsheet className="size-4 text-exito" aria-hidden /> Descargar Excel
+        </button>
         <button type="button" disabled={!anulable || guardando} onClick={() => setAnular(elegida)}
           title={anulable ? undefined : "Primero haga clic en la fila que quiere anular"}
           className="flex h-9 items-center gap-1.5 rounded-lg border border-borde-fuerte bg-superficie px-3 text-sm font-semibold text-peligro hover:bg-peligro-suave disabled:cursor-not-allowed disabled:opacity-45">

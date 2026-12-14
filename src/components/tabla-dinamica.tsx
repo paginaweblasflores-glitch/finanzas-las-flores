@@ -2,13 +2,12 @@
 
 import { useRouter } from "next/navigation";
 import { useMemo, useState, useTransition, type ReactNode } from "react";
-import { ChevronRight, FileSpreadsheet, FoldVertical, UnfoldVertical } from "lucide-react";
+import { ChevronRight, FoldVertical, UnfoldVertical } from "lucide-react";
 import { Desplegable } from "@/components/desplegable";
 import { SeccionPlegable } from "@/components/plegable";
 import { FiltroColumna } from "@/components/hoja/filtro-columna";
 import type { FilaCubo } from "@/lib/cache";
 import { SIN_DETALLE } from "@/lib/hojas";
-import { descargar, libroExcel, type FilaExcel } from "@/lib/xlsx";
 import { cx, MESES, MESES_CORTOS, monto } from "@/lib/utils";
 
 type Dimension = "tipo" | "flujo" | "concepto" | "detalle1" | "detalle2" | "empresa" | "cuenta" | "mes" | "dia";
@@ -175,25 +174,6 @@ export function TablaDinamica({ flujo, filas, porMes, desde, hasta, hoy, desdeAn
   };
   const textoPeriodo = mesCompleto ? `${MESES[Number(desde.slice(5, 7)) - 1]} ${anioVisto}` : anioCompleto ? `Año ${anioVisto}` : desde === hasta ? etiqueta("dia", desde) : `${etiqueta("dia", desde)} al ${etiqueta("dia", hasta)}`;
 
-  /** Lo que muestra la tabla, con todos los niveles abiertos. */
-  const exportar = () => {
-    const cabecera = [grupos.map((g) => NOMBRES[g]).join(" / "), ...columnas.map((c) => etiqueta(columna, c)), "Total general"];
-    const salida: FilaExcel[] = [
-      { celdas: [`TABLA DINÁMICA · ${menor ? "FLUJO MENOR" : total ? "FLUJO MAYOR Y MENOR" : "FLUJO MAYOR"}`], negrita: true },
-      { celdas: [[textoPeriodo, negocios.length ? (negocios.find((n) => n.id === empresa)?.nombre ?? "Todas las empresas") : "", menor ? "" : variasCuentas ? `Todas las cuentas en ${moneda}` : (cuentas.find((c) => c.id === Number(cuenta))?.nombre ?? "")].filter(Boolean).join(" · ")] },
-      { celdas: [] }, { celdas: cabecera, negrita: true },
-    ];
-    const poner = (n: Nodo) => {
-      for (const h of ordenar(n)) {
-        salida.push({ celdas: [etiqueta(grupos[h.nivel], h.texto), ...columnas.map((c) => h.valores.get(c) ?? 0), h.total], nivel: h.nivel, negrita: h.nivel === 0 && h.hijos.size > 0 });
-        poner(h);
-      }
-    };
-    poner(raiz);
-    salida.push({ celdas: ["Total general", ...columnas.map((c) => raiz.valores.get(c) ?? 0), raiz.total], negrita: true });
-    descargar(libroExcel("Tabla dinámica", salida), `tabla-dinamica-${mesCompleto ? desde.slice(0, 7) : anioCompleto ? anioVisto : desde}.xlsx`);
-  };
-
   const inicio = cuentas.filter((c) => deCuentas.has(c.id)).reduce((s, c) => s + c.inicio, 0);
   const aparte = total && variasCuentas;
   const suma = (si: (f: FilaCubo) => boolean) => filas.reduce((s, f) => s + (deCuentas.has(f.cuenta) && (empresa === null || f.negocio === empresa) && si(f) ? f.importe : 0), 0);
@@ -315,7 +295,6 @@ export function TablaDinamica({ flujo, filas, porMes, desde, hasta, hoy, desdeAn
             </p>
             <button type="button" onClick={() => setCerrados(new Set())} className={cx(botonBarra, "text-tinta-2 hover:bg-fondo")}><UnfoldVertical className="size-4" aria-hidden />Expandir</button>
             <button type="button" onClick={() => setCerrados(new Set(conHijos(raiz)))} className={cx(botonBarra, "text-tinta-2 hover:bg-fondo")}><FoldVertical className="size-4" aria-hidden />Contraer</button>
-            <button type="button" onClick={exportar} disabled={!plano.length} className={cx(botonBarra, "border border-borde-fuerte text-tinta hover:bg-fondo disabled:opacity-50")}><FileSpreadsheet className="size-4 text-exito" aria-hidden />Exportar a Excel</button>
           </div>
           <div className={cx("desplazable max-h-[calc(100dvh-13rem)] overflow-auto", !total && "min-h-[300px]")}>
             <table className={cx("w-full border-separate border-spacing-0 text-sm", !total && "uppercase [&_button]:uppercase")}>
