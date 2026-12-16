@@ -5,6 +5,7 @@ export const INICIO: Record<Rol, string> = {
   gerente: "/indicadores",
   flujo_mayor: "/flujo-mayor",
   flujo_menor: "/flujo-menor",
+  administracion: "/ventas",
 };
 
 /**

@@ -87,7 +87,6 @@ export function ComparativoAnios({ anios, lineas }: { anios: AnioHistoria[]; lin
           </tbody>
         </table>
       </div>
-      <p className="border-t border-borde px-5 py-2.5 text-xs text-tinta-3">El crecimiento compara los mismos meses de los dos años. El año en curso entra solo con sus meses terminados.</p>
     </Tarjeta>
   );
 }

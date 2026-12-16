@@ -206,7 +206,7 @@ async function Contenido({ searchParams }: { searchParams: PageProps<"/indicador
         </Tarjeta>
 
         <Tarjeta className="overflow-hidden">
-          <TituloTarjeta titulo="Por negocio" descripcion="Cuánto vende y cuánto deja cada uno" />
+          <TituloTarjeta titulo="Por negocio" />
           <div className="desplazable overflow-x-auto">
             <table className="w-full min-w-[480px] text-sm">
               <thead><tr><th className={cx(th, "text-left")}>Negocio</th><th className={cx(th, "text-right")}>Ingresos</th><th className={cx(th, "text-right")}>Utilidad neta</th><th className={cx(th, "text-right")}>Margen neto</th></tr></thead>
@@ -266,7 +266,7 @@ async function Contenido({ searchParams }: { searchParams: PageProps<"/indicador
           </ol>
         </SeccionPlegable>
       )}
-      <SeccionPlegable titulo="Costo primo y punto de equilibrio" descripcion="Qué tan ajustada está la operación">
+      <SeccionPlegable titulo="Costo primo y punto de equilibrio">
         <dl className="grid sm:grid-cols-2">
           {otros.map((k) => (
             <div key={k.nombre} className="border-borde px-5 py-4 sm:[&:first-child]:border-r">

@@ -28,7 +28,6 @@ async function Contenido() {
     <div className="space-y-6">
       <EncabezadoPagina
         titulo="Seguridad y accesos"
-        descripcion="Cada ingreso al sistema queda registrado: quién, cuándo y desde qué equipo. Los equipos nuevos se marcan en rojo."
         acciones={sinVer > 0 ? <BotonMarcarVistos /> : undefined}
       />
       <div className="grid gap-4 sm:grid-cols-3">

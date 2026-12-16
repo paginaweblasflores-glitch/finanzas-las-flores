@@ -4,11 +4,12 @@ import { FilaPlegable } from "@/components/plegable";
 import { TablaPaginada } from "@/components/paginacion";
 import { SelectorRuta } from "@/components/selector-ruta";
 import { EncabezadoPagina, EstadoVacio, Insignia, tabla, Tarjeta } from "@/components/ui";
-import { leerCambios, leerCatalogos } from "@/lib/cache";
+import { leerCorrecciones, NOMBRE_CAMPO, type CorreccionAdm } from "@/lib/administracion";
+import { leerCambios, leerCambiosColumnas, leerCatalogos, type CambioColumna } from "@/lib/cache";
 import { empresaDe, SIN_DETALLE } from "@/lib/hojas";
 import { exigirModulo } from "@/lib/sesion";
 import type { Catalogos, Movimiento } from "@/lib/tipos";
-import { fechaHora, soles } from "@/lib/utils";
+import { fechaHora, MESES, monto, soles } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Historial de cambios" };
 
@@ -34,19 +35,43 @@ function datosDe(cat: Catalogos, m: Movimiento): Record<string, string> {
   };
 }
 
+const HOJA = { ventas: "Ventas", metas: "Meta", planilla: "Planilla" } as const;
+const TEXTOS = new Set(["colaborador", "area", "tipo_pago", "cargo", "horario", "dia_descanso"]);
+
+/** Un valor guardado, como se ve en la hoja: montos con dos decimales; vacío es «—». */
+function valorAdm(c: CorreccionAdm, v: string | null) {
+  if (v === null || v === "") return "—";
+  if (TEXTOS.has(c.campo)) return v;
+  const n = Number(v);
+  return Number.isFinite(n) ? (["dias_trabajados", "dias_descanso", "feriados", "horas_dia", "tardanza_min", "factor_tardanza"].includes(c.campo) ? String(n) : monto(n)) : v;
+}
+
+const ACCION_COLUMNA = {
+  crear: { texto: "Agregó", tono: "exito" },
+  renombrar: { texto: "Renombró", tono: "aviso" },
+  quitar: { texto: "Quitó", tono: "peligro" },
+} as const;
+
+function textoColumna(c: CambioColumna) {
+  if (c.accion === "renombrar") return <><del className="text-peligro">{c.antes}</del> → <ins className="font-semibold text-exito no-underline">{c.despues}</ins></>;
+  return <span className="font-medium">{c.accion === "crear" ? c.despues : c.antes}</span>;
+}
+
 async function Contenido({ searchParams }: { searchParams: PageProps<"/historial">["searchParams"] }) {
   await exigirModulo("historial");
   const sp = (await searchParams) as Record<string, string | undefined>;
-  const [cat, todos] = await Promise.all([leerCatalogos(), leerCambios(500)]);
+  const [cat, todos, correccionesTodas, columnasTodas] = await Promise.all([leerCatalogos(), leerCambios(500), leerCorrecciones(500), leerCambiosColumnas(300)]);
   const persona = cat.perfiles.find((p) => p.usuario === sp.usuario) ?? null;
   const cambios = todos.filter((c) => !persona || c.usuario_id === persona.id);
+  const correcciones = correccionesTodas.filter((c) => !persona || c.usuario_id === persona.id);
+  const deAdministracion = persona?.rol === "administracion";
+  const columnas = columnasTodas.filter((c) => !persona || c.usuario_id === persona.id);
   const nombre = (id: string) => cat.perfiles.find((p) => p.id === id);
 
   return (
     <div className="space-y-5">
       <EncabezadoPagina
         titulo="Historial de cambios"
-        descripcion="Cada corrección y anulación de una fila ya registrada: quién la hizo, cuándo y qué decía antes."
         acciones={
           <SelectorRuta
             etiqueta="Persona"
@@ -55,6 +80,7 @@ async function Contenido({ searchParams }: { searchParams: PageProps<"/historial
           />
         }
       />
+      {!deAdministracion && (
       <Tarjeta className="overflow-hidden">
         {cambios.length === 0 ? (
           <EstadoVacio icono={History} titulo="Sin cambios" texto="Cuando alguien corrija o anule una fila, aparecerá aquí con el dato anterior y el nuevo." />
@@ -108,6 +134,52 @@ async function Contenido({ searchParams }: { searchParams: PageProps<"/historial
           />
         )}
       </Tarjeta>
+      )}
+      {columnas.length > 0 && (
+        <Tarjeta className="overflow-hidden">
+          <h2 className="border-b border-borde px-4 py-3 text-sm font-semibold text-tinta">Columnas de bancos · flujo mayor</h2>
+          <TablaPaginada
+            className="w-full min-w-[720px] text-sm"
+            nombre="cambios de columnas"
+            encabezado={<tr>{["Qué hizo", "Quién", "Cuándo", "Columna"].map((t) => <th key={t} className={`${tabla.th} text-left`}>{t}</th>)}</tr>}
+            filas={columnas.map((c) => (
+              <tr key={c.id} className="border-b border-borde/60 align-top">
+                <td className="px-4 py-3"><Insignia tono={ACCION_COLUMNA[c.accion].tono}>{ACCION_COLUMNA[c.accion].texto}</Insignia></td>
+                <td className="px-4 py-3 font-semibold">{nombre(c.usuario_id)?.nombre ?? "Usuario"}</td>
+                <td className="cifra whitespace-nowrap px-4 py-3 text-tinta-2">{fechaHora(c.fecha)}</td>
+                <td className="px-4 py-3">{textoColumna(c)}</td>
+              </tr>
+            ))}
+          />
+        </Tarjeta>
+      )}
+      {(correcciones.length > 0 || deAdministracion) && (
+        <Tarjeta className="overflow-hidden">
+          <h2 className="border-b border-borde px-4 py-3 text-sm font-semibold text-tinta">Ventas y planillas · correcciones de meses cerrados</h2>
+          {correcciones.length === 0 ? (
+            <EstadoVacio icono={History} titulo="Sin correcciones" texto="" />
+          ) : (
+            <TablaPaginada
+              className="w-full min-w-[820px] text-sm"
+              nombre="correcciones"
+              encabezado={
+                <tr>{["Hoja", "Quién", "Cuándo", "Mes", "Fila", "Dato", "Antes → ahora"].map((t) => <th key={t} className={`${tabla.th} text-left`}>{t}</th>)}</tr>
+              }
+              filas={correcciones.map((c) => (
+                <tr key={c.id} className="border-b border-borde/60 align-top">
+                  <td className="px-4 py-3"><Insignia tono="aviso">{HOJA[c.hoja]}</Insignia></td>
+                  <td className="px-4 py-3 font-semibold">{nombre(c.usuario_id)?.nombre ?? "Usuario"}<span className="block text-xs font-normal text-tinta-3">{empresaDe(cat.negocios, c.negocio_id)}</span></td>
+                  <td className="cifra whitespace-nowrap px-4 py-3 text-tinta-2">{fechaHora(c.fecha)}</td>
+                  <td className="whitespace-nowrap px-4 py-3 text-tinta-2">{MESES[c.mes - 1]} {c.anio}</td>
+                  <td className="px-4 py-3 font-medium">{c.fila}</td>
+                  <td className="whitespace-nowrap px-4 py-3 text-tinta-2">{NOMBRE_CAMPO[c.campo] ?? c.campo}</td>
+                  <td className="cifra whitespace-nowrap px-4 py-3"><del className="text-peligro">{valorAdm(c, c.antes)}</del> → <ins className="font-semibold text-exito no-underline">{valorAdm(c, c.despues)}</ins></td>
+                </tr>
+              ))}
+            />
+          )}
+        </Tarjeta>
+      )}
     </div>
   );
 }

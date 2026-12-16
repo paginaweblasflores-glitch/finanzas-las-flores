@@ -91,8 +91,11 @@ export function CeldaLista({ valor, opciones, alCambiar, libre, alEnter, id, eti
       if (n) setActiva((a) => (a + (e.key === "ArrowDown" ? 1 : -1) + n) % n);
     } else if (e.key === "Enter") {
       e.preventDefault();
-      if (ver && (texto !== null || !valor) && !(libre && texto !== null && activa < 0)) elegir(mostradas[Math.max(0, activa)]);
-      else {
+      if (ver && (texto !== null || !valor) && !(libre && texto !== null && activa < 0)) {
+        // Elegir con Enter también confirma la celda, como en Excel: sigue a la siguiente
+        elegir(mostradas[Math.max(0, activa)]);
+        alEnter?.();
+      } else {
         cerrar();
         alEnter?.();
       }

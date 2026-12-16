@@ -1,0 +1,407 @@
+"use client";
+
+import { Copy, Plus, Trash2 } from "lucide-react";
+import { useRef, useState, useTransition, type ReactNode } from "react";
+import { agregarColaborador, cambiarPlanilla, copiarMesAnterior, quitarColaborador } from "@/app/(app)/administracion/actions";
+import { avisar } from "@/components/avisos";
+import { claseBoton } from "@/components/ui";
+import { AREAS, calcular, NOMBRE_AREA, NOMBRE_TIPO, TIPOS_PAGO, type Area, type CampoNumero, type FilaPlanilla } from "@/lib/planilla";
+import type { ResultadoAccion } from "@/lib/tipos";
+import { cx, MESES, monto } from "@/lib/utils";
+import { marcarCorrido } from "@/lib/use-corrido";
+import { SeccionPlegable } from "@/components/plegable";
+import { CeldaNumero, useClaveCelda } from "./celda-numero";
+import { PestanasMeses } from "./pestanas-meses";
+
+const borde = "border-b border-r border-[#b5b5b5]";
+const cifra = (v: number) => (Math.abs(v) < 0.005 ? "" : monto(v));
+
+type Columna =
+  | { tipo: "texto"; campo: "cargo" | "colaborador" | "horario" | "dia_descanso"; titulo: string; ancho: number }
+  | { tipo: "numero"; campo: CampoNumero; titulo: string; ancho: number; decimales?: number }
+  | { tipo: "calculo"; titulo: string; ancho: number; valor: (f: FilaPlanilla) => number; fuerte?: boolean };
+
+/** Grupos de columnas en el orden de su Excel: datos, cálculo, días, bonos, pago, descuentos y sueldo a pagar. */
+export const GRUPOS: { titulo: string; color: string; columnas: Columna[] }[] = [
+  { titulo: "COLABORADOR", color: "bg-[#1f3864] text-white", columnas: [
+    { tipo: "texto", campo: "cargo", titulo: "CARGO", ancho: 130 },
+    { tipo: "texto", campo: "colaborador", titulo: "COLABORADOR", ancho: 230 },
+    { tipo: "texto", campo: "horario", titulo: "HORARIO", ancho: 120 },
+    { tipo: "texto", campo: "dia_descanso", titulo: "DÍA DESCANSO", ancho: 96 },
+  ] },
+  { titulo: "SUELDO", color: "bg-[#00b050] text-black", columnas: [
+    { tipo: "numero", campo: "sueldo_mensual", titulo: "SUELDO MENSUAL", ancho: 100 },
+    { tipo: "numero", campo: "horas_dia", titulo: "HORAS X DÍA", ancho: 64 },
+    { tipo: "calculo", titulo: "SUELDO X DÍA", ancho: 84, valor: (f) => calcular(f).porDia },
+    { tipo: "calculo", titulo: "PAGO HORA", ancho: 74, valor: (f) => calcular(f).porHora },
+  ] },
+  { titulo: "DÍAS", color: "bg-[#ffc000] text-black", columnas: [
+    { tipo: "numero", campo: "dias_trabajados", titulo: "DÍAS TRABAJ.", ancho: 74, decimales: 4 },
+    { tipo: "numero", campo: "dias_descanso", titulo: "DÍAS DESCANSO", ancho: 74 },
+    { tipo: "numero", campo: "feriados", titulo: "FERIADOS", ancho: 70 },
+  ] },
+  { titulo: "BONIFICACIONES", color: "bg-[#9bc2e6] text-black", columnas: [
+    { tipo: "numero", campo: "vacaciones", titulo: "VACACIONES", ancho: 86 },
+    { tipo: "numero", campo: "cumpleanos", titulo: "CUMPLEAÑOS", ancho: 86 },
+    { tipo: "numero", campo: "otros", titulo: "OTROS / COMISIÓN", ancho: 92 },
+    { tipo: "numero", campo: "pago_fijo", titulo: "PAGO FIJO", ancho: 84 },
+  ] },
+  { titulo: "PAGO", color: "bg-[#1f3864] text-white", columnas: [
+    { tipo: "calculo", titulo: "PAGO", ancho: 96, valor: (f) => calcular(f).pago, fuerte: true },
+  ] },
+  { titulo: "DESCUENTOS", color: "bg-[#f8cbad] text-black", columnas: [
+    { tipo: "numero", campo: "adelanto", titulo: "ADELANTO", ancho: 84 },
+    { tipo: "numero", campo: "buena_salud", titulo: "BUENA SALUD", ancho: 74 },
+    { tipo: "numero", campo: "inventario", titulo: "INVENTARIO", ancho: 80 },
+    { tipo: "numero", campo: "desc_planilla", titulo: "DESC. X PLANILLA", ancho: 84 },
+    { tipo: "numero", campo: "faltas", titulo: "FALTAS", ancho: 74 },
+    { tipo: "numero", campo: "tardanza_min", titulo: "T/A (MIN)", ancho: 62 },
+    { tipo: "numero", campo: "factor_tardanza", titulo: "FACTOR T/A", ancho: 58 },
+    { tipo: "calculo", titulo: "PRECIO X T/A", ancho: 80, valor: (f) => calcular(f).tardanza },
+    { tipo: "calculo", titulo: "TOTAL DESC.", ancho: 88, valor: (f) => calcular(f).descuentos },
+  ] },
+  { titulo: "NETO", color: "bg-[#00b050] text-black", columnas: [
+    { tipo: "calculo", titulo: "SUELDO A PAGAR", ancho: 104, valor: (f) => calcular(f).neto, fuerte: true },
+  ] },
+];
+const COLUMNAS = GRUPOS.flatMap((g) => g.columnas);
+
+/** Sumas de la planilla: pago, descuentos y neto. */
+const sumar = (filas: FilaPlanilla[]) =>
+  filas.reduce((s, f) => { const c = calcular(f); return { pago: s.pago + c.pago, descuentos: s.descuentos + c.descuentos, neto: s.neto + c.neto }; }, { pago: 0, descuentos: 0, neto: 0 });
+
+/**
+ * La planilla del mes, ordenada por área (administrativa, producción, ventas y apoyo) como pidió gerencia.
+ * Cada fila es un colaborador; las columnas en verde, amarillo, celeste y salmón son las de su Excel,
+ * y las que no se escriben se calculan solas con sus mismas fórmulas.
+ */
+export function HojaPlanilla({ filas, periodo, anios, empresa, nombreEmpresa, registra, cerrado }: {
+  filas: FilaPlanilla[];
+  periodo: string;
+  anios: number[];
+  empresa?: string;
+  nombreEmpresa: string;
+  /** Administración (registra); gerencia solo consulta. */
+  registra: boolean;
+  cerrado: boolean;
+}) {
+  const editable = registra;
+  /** Mes cerrado: cada celda se corrige con doble clic y la clave. */
+  const conClave = registra && cerrado;
+  /** Agregar, copiar y quitar colaboradores: solo en el mes en curso. */
+  const gestiona = registra && !cerrado;
+  const anio = Number(periodo.slice(0, 4));
+  const mes = Number(periodo.slice(5, 7));
+  const [area, setArea] = useState<Area | "TODAS">("TODAS");
+  const [ocupado, iniciar] = useTransition();
+  const visibles = AREAS.filter((a) => area === "TODAS" || a === area);
+  const total = sumar(filas);
+
+  const accion = (fn: () => Promise<{ ok: boolean; error?: string; mensaje?: string }>, exito?: string) =>
+    iniciar(async () => {
+      const r = await fn();
+      if (!r.ok) avisar(r.error ?? "No se pudo guardar.", "error");
+      else if (r.mensaje ?? exito) avisar((r.mensaje ?? exito)!);
+    });
+
+  const idCelda = (id: number, campo: string) => `planilla-${id}-${campo}`;
+
+  return (
+    <div className="space-y-4">
+      {/* Resumen por área: lo que la gerencia compara con lo pagado en PLANILLA */}
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
+        {[...AREAS.map((a) => ({ a: NOMBRE_AREA[a], f: filas.filter((x) => x.area === a), clave: a as Area | "TODAS" })), { a: "TOTAL", f: filas, clave: "TODAS" as const }].map(({ a, f, clave }) => (
+          <button key={a} type="button" onClick={() => setArea(clave)} aria-pressed={area === clave}
+            className={cx("rounded-lg border bg-white px-4 py-3 text-left shadow-tarjeta transition hover:border-primario/50",
+              area === clave ? "border-primario ring-2 ring-primario/20" : "border-borde-fuerte")}>
+            <span className="block text-[11px] font-bold uppercase tracking-wide text-tinta-3">{a} · {f.length} {f.length === 1 ? "persona" : "personas"}</span>
+            <span className="cifra mt-1 block text-lg font-bold text-tinta">S/ {monto(sumar(f).neto)}</span>
+            <span className="block text-xs text-tinta-3">a pagar · pago {monto(sumar(f).pago)}</span>
+          </button>
+        ))}
+      </div>
+
+      {registra ? (
+      <div className="overflow-hidden rounded-lg border border-borde-fuerte bg-white shadow-tarjeta">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#b5b5b5] bg-[#f3f3f3] px-3 py-2">
+          <p className="text-sm font-bold uppercase text-tinta">Planilla de {MESES[mes - 1]} {anio} · {nombreEmpresa}{area !== "TODAS" && ` · ${NOMBRE_AREA[area]}`}</p>
+          {gestiona && (
+            <div className="flex flex-wrap gap-2">
+              {!filas.length && (
+                <button type="button" disabled={ocupado} onClick={() => accion(() => copiarMesAnterior({ anio, mes }))} className={claseBoton("secundario", "h-8 px-3 text-xs")}>
+                  <Copy className="size-3.5" aria-hidden /> Copiar personal del mes anterior
+                </button>
+              )}
+              <button type="button" disabled={ocupado}
+                onClick={() => accion(() => agregarColaborador({ anio, mes, area: area === "TODAS" ? "ADMINISTRATIVA" : area }), "Fila agregada: escriba los datos del colaborador.")}
+                className={claseBoton("primario", "h-8 px-3 text-xs")}>
+                <Plus className="size-3.5" aria-hidden /> Agregar colaborador{area !== "TODAS" && ` en ${NOMBRE_AREA[area].toLowerCase()}`}
+              </button>
+            </div>
+          )}
+        </div>
+
+        <div ref={marcarCorrido} className="desplazable max-h-[70vh] overflow-auto">
+          <table aria-label="Planilla del mes" className="border-separate border-spacing-0 text-[12px] uppercase text-[#1b1b1b]" style={{ tableLayout: "fixed", width: COLUMNAS.reduce((s, c) => s + c.ancho, 0) + 40 + 132 + (editable ? 36 : 0) }}>
+            <colgroup>
+              <col style={{ width: 40 }} />
+              <col style={{ width: 132 }} />
+              {COLUMNAS.map((c) => <col key={c.titulo} style={{ width: c.ancho }} />)}
+              {editable && <col style={{ width: 36 }} />}
+            </colgroup>
+            <thead className="sticky top-0 z-20">
+              <tr>
+                <th colSpan={2} className={cx(borde, "fija-oscura fija-fin sticky left-0 z-30 h-7 bg-[#1f3864] text-white")} />
+                {GRUPOS.map((g) => <th key={g.titulo} colSpan={g.columnas.length} className={cx(borde, g.color, "text-center text-[11px] font-bold tracking-wide")}>{g.titulo}</th>)}
+                {editable && <th className={cx(borde, "bg-[#1f3864]")} />}
+              </tr>
+              <tr>
+                <th scope="col" className={cx(borde, "fija-clara sticky left-0 z-30 h-11 bg-[#d9e1f2] px-1 text-center font-bold")}>N°</th>
+                <th scope="col" className={cx(borde, "fija-clara fija-fin sticky left-10 z-30 bg-[#d9e1f2] px-1.5 text-left font-bold")}>TIPO DE PAGO</th>
+                {COLUMNAS.map((c) => (
+                  <th key={c.titulo} scope="col" className={cx(borde, "px-1.5 text-[10.5px] font-bold leading-tight", c.tipo === "calculo" ? "bg-[#e8edf7]" : "bg-[#d9e1f2]", c.tipo !== "texto" && "text-right")}>{c.titulo}</th>
+                ))}
+                {editable && <th className={cx(borde, "bg-[#d9e1f2]")}><span className="sr-only">Quitar</span></th>}
+              </tr>
+            </thead>
+            {visibles.map((a) => {
+              const deArea = filas.filter((f) => f.area === a);
+              if (!deArea.length && area === "TODAS") return null;
+              const suma = sumar(deArea);
+              return (
+                <tbody key={a}>
+                  <tr>
+                    <th colSpan={COLUMNAS.length + 2 + (editable ? 1 : 0)} scope="colgroup" className={cx(borde, "h-8 bg-[#fff2cc] px-2 text-left text-[12.5px] font-bold")}>
+                      <span className="sticky left-2">PLANILLA {NOMBRE_AREA[a]} · {deArea.length} {deArea.length === 1 ? "COLABORADOR" : "COLABORADORES"}</span>
+                    </th>
+                  </tr>
+                  {deArea.map((f, i) => (
+                    <Fila key={f.id} f={f} n={i + 1} editable={editable} conClave={conClave} gestiona={gestiona} ocupado={ocupado} idCelda={idCelda} abajo={deArea[i + 1]?.id}
+                      quitar={() => { if (confirm(`¿Quitar a ${f.colaborador || "esta fila"} de la planilla de ${MESES[mes - 1].toLowerCase()}?`)) accion(() => quitarColaborador(f.id), "Fila quitada."); }} />
+                  ))}
+                  {!deArea.length && (
+                    <tr><td colSpan={COLUMNAS.length + 2 + (editable ? 1 : 0)} className={cx(borde, "h-10 px-3 normal-case text-tinta-3")}>Sin colaboradores en esta área.</td></tr>
+                  )}
+                  <tr className="font-bold">
+                    <th colSpan={2} scope="row" className={cx(borde, "fija-fin sticky left-0 z-10 h-8 bg-[#f3f3f3] px-2 text-left")}>TOTAL {NOMBRE_AREA[a]}</th>
+                    {COLUMNAS.map((c) => (
+                      <td key={c.titulo} className={cx(borde, "cifra bg-[#f3f3f3] px-1.5 text-right")}>
+                        {c.titulo === "PAGO" ? cifra(suma.pago) : c.titulo === "TOTAL DESC." ? cifra(suma.descuentos) : c.titulo === "SUELDO A PAGAR" ? cifra(suma.neto)
+                          : c.tipo === "numero" && ["sueldo_mensual", "adelanto", "desc_planilla", "faltas", "vacaciones", "cumpleanos", "otros", "inventario", "buena_salud"].includes(c.campo)
+                            ? cifra(deArea.reduce((s, f) => s + (f[c.campo] ?? 0), 0)) : ""}
+                      </td>
+                    ))}
+                    {editable && <td className={cx(borde, "bg-[#f3f3f3]")} />}
+                  </tr>
+                </tbody>
+              );
+            })}
+            {area === "TODAS" && filas.length > 0 && (
+              <tfoot className="sticky bottom-0 z-20 font-bold">
+                <tr>
+                  <th colSpan={2} scope="row" className={cx(borde, "fija-fin sticky left-0 z-10 h-9 bg-[#00b050] px-2 text-left")}>TOTAL PLANILLA</th>
+                  {COLUMNAS.map((c) => (
+                    <td key={c.titulo} className={cx(borde, "cifra bg-[#00b050] px-1.5 text-right")}>
+                      {c.titulo === "PAGO" ? cifra(total.pago) : c.titulo === "TOTAL DESC." ? cifra(total.descuentos) : c.titulo === "SUELDO A PAGAR" ? cifra(total.neto)
+                        : c.tipo === "numero" && c.campo === "sueldo_mensual" ? cifra(filas.reduce((s, f) => s + f.sueldo_mensual, 0)) : ""}
+                    </td>
+                  ))}
+                  {editable && <td className={cx(borde, "bg-[#00b050]")} />}
+                </tr>
+              </tfoot>
+            )}
+          </table>
+          {!filas.length && (
+            <p className="px-4 py-10 text-center text-sm normal-case text-tinta-3">
+              Sin planilla registrada en este mes.
+            </p>
+          )}
+        </div>
+        <PestanasMeses periodo={periodo} anios={anios} ruta="/planillas" empresa={empresa} />
+      </div>
+      ) : (
+      <>
+        {/* Gerencia: el resumen arriba; los meses a la vista y el detalle por colaborador a un clic */}
+        <div className="overflow-hidden rounded-lg border border-borde-fuerte bg-white shadow-tarjeta">
+          <PestanasMeses periodo={periodo} anios={anios} ruta="/planillas" empresa={empresa} />
+        </div>
+        <SeccionPlegable titulo={`Planilla por colaborador · ${nombreEmpresa}`} descripcion={`${MESES[mes - 1]} ${anio}${area !== "TODAS" ? ` · ${NOMBRE_AREA[area].toLowerCase()}` : ""} · a pagar S/ ${monto(total.neto)}`}>
+        <div ref={marcarCorrido} className="desplazable max-h-[70vh] overflow-auto">
+          <table aria-label="Planilla del mes" className="border-separate border-spacing-0 text-[12px] uppercase text-[#1b1b1b]" style={{ tableLayout: "fixed", width: COLUMNAS.reduce((s, c) => s + c.ancho, 0) + 40 + 132 + (editable ? 36 : 0) }}>
+            <colgroup>
+              <col style={{ width: 40 }} />
+              <col style={{ width: 132 }} />
+              {COLUMNAS.map((c) => <col key={c.titulo} style={{ width: c.ancho }} />)}
+              {editable && <col style={{ width: 36 }} />}
+            </colgroup>
+            <thead className="sticky top-0 z-20">
+              <tr>
+                <th colSpan={2} className={cx(borde, "fija-oscura fija-fin sticky left-0 z-30 h-7 bg-[#1f3864] text-white")} />
+                {GRUPOS.map((g) => <th key={g.titulo} colSpan={g.columnas.length} className={cx(borde, g.color, "text-center text-[11px] font-bold tracking-wide")}>{g.titulo}</th>)}
+                {editable && <th className={cx(borde, "bg-[#1f3864]")} />}
+              </tr>
+              <tr>
+                <th scope="col" className={cx(borde, "fija-clara sticky left-0 z-30 h-11 bg-[#d9e1f2] px-1 text-center font-bold")}>N°</th>
+                <th scope="col" className={cx(borde, "fija-clara fija-fin sticky left-10 z-30 bg-[#d9e1f2] px-1.5 text-left font-bold")}>TIPO DE PAGO</th>
+                {COLUMNAS.map((c) => (
+                  <th key={c.titulo} scope="col" className={cx(borde, "px-1.5 text-[10.5px] font-bold leading-tight", c.tipo === "calculo" ? "bg-[#e8edf7]" : "bg-[#d9e1f2]", c.tipo !== "texto" && "text-right")}>{c.titulo}</th>
+                ))}
+                {editable && <th className={cx(borde, "bg-[#d9e1f2]")}><span className="sr-only">Quitar</span></th>}
+              </tr>
+            </thead>
+            {visibles.map((a) => {
+              const deArea = filas.filter((f) => f.area === a);
+              if (!deArea.length && area === "TODAS") return null;
+              const suma = sumar(deArea);
+              return (
+                <tbody key={a}>
+                  <tr>
+                    <th colSpan={COLUMNAS.length + 2 + (editable ? 1 : 0)} scope="colgroup" className={cx(borde, "h-8 bg-[#fff2cc] px-2 text-left text-[12.5px] font-bold")}>
+                      <span className="sticky left-2">PLANILLA {NOMBRE_AREA[a]} · {deArea.length} {deArea.length === 1 ? "COLABORADOR" : "COLABORADORES"}</span>
+                    </th>
+                  </tr>
+                  {deArea.map((f, i) => (
+                    <Fila key={f.id} f={f} n={i + 1} editable={editable} conClave={conClave} gestiona={gestiona} ocupado={ocupado} idCelda={idCelda} abajo={deArea[i + 1]?.id}
+                      quitar={() => { if (confirm(`¿Quitar a ${f.colaborador || "esta fila"} de la planilla de ${MESES[mes - 1].toLowerCase()}?`)) accion(() => quitarColaborador(f.id), "Fila quitada."); }} />
+                  ))}
+                  {!deArea.length && (
+                    <tr><td colSpan={COLUMNAS.length + 2 + (editable ? 1 : 0)} className={cx(borde, "h-10 px-3 normal-case text-tinta-3")}>Sin colaboradores en esta área.</td></tr>
+                  )}
+                  <tr className="font-bold">
+                    <th colSpan={2} scope="row" className={cx(borde, "fija-fin sticky left-0 z-10 h-8 bg-[#f3f3f3] px-2 text-left")}>TOTAL {NOMBRE_AREA[a]}</th>
+                    {COLUMNAS.map((c) => (
+                      <td key={c.titulo} className={cx(borde, "cifra bg-[#f3f3f3] px-1.5 text-right")}>
+                        {c.titulo === "PAGO" ? cifra(suma.pago) : c.titulo === "TOTAL DESC." ? cifra(suma.descuentos) : c.titulo === "SUELDO A PAGAR" ? cifra(suma.neto)
+                          : c.tipo === "numero" && ["sueldo_mensual", "adelanto", "desc_planilla", "faltas", "vacaciones", "cumpleanos", "otros", "inventario", "buena_salud"].includes(c.campo)
+                            ? cifra(deArea.reduce((s, f) => s + (f[c.campo] ?? 0), 0)) : ""}
+                      </td>
+                    ))}
+                    {editable && <td className={cx(borde, "bg-[#f3f3f3]")} />}
+                  </tr>
+                </tbody>
+              );
+            })}
+            {area === "TODAS" && filas.length > 0 && (
+              <tfoot className="sticky bottom-0 z-20 font-bold">
+                <tr>
+                  <th colSpan={2} scope="row" className={cx(borde, "fija-fin sticky left-0 z-10 h-9 bg-[#00b050] px-2 text-left")}>TOTAL PLANILLA</th>
+                  {COLUMNAS.map((c) => (
+                    <td key={c.titulo} className={cx(borde, "cifra bg-[#00b050] px-1.5 text-right")}>
+                      {c.titulo === "PAGO" ? cifra(total.pago) : c.titulo === "TOTAL DESC." ? cifra(total.descuentos) : c.titulo === "SUELDO A PAGAR" ? cifra(total.neto)
+                        : c.tipo === "numero" && c.campo === "sueldo_mensual" ? cifra(filas.reduce((s, f) => s + f.sueldo_mensual, 0)) : ""}
+                    </td>
+                  ))}
+                  {editable && <td className={cx(borde, "bg-[#00b050]")} />}
+                </tr>
+              </tfoot>
+            )}
+          </table>
+          {!filas.length && (
+            <p className="px-4 py-10 text-center text-sm normal-case text-tinta-3">
+              Sin planilla registrada en este mes.
+            </p>
+          )}
+        </div>
+        </SeccionPlegable>
+      </>
+      )}
+    </div>
+  );
+}
+
+function Fila({ f, n, editable, conClave, gestiona, ocupado, idCelda, abajo, quitar }: {
+  f: FilaPlanilla; n: number; editable: boolean; conClave: boolean; gestiona: boolean; ocupado: boolean;
+  idCelda: (id: number, campo: string) => string; abajo?: number; quitar: () => void;
+}) {
+  const guardar = (campo: string) => (valor: string, clave?: string) => cambiarPlanilla({ id: f.id, campo, valor, clave });
+  const celda = (c: Columna): ReactNode => {
+    if (c.tipo === "calculo") return <span className={cx("cifra block px-1.5 text-right", c.fuerte && "font-bold")}>{cifra(c.valor(f))}</span>;
+    if (c.tipo === "texto") {
+      return editable
+        ? <CeldaTexto id={idCelda(f.id, c.campo)} valor={f[c.campo]} conClave={conClave} etiqueta={`${c.titulo} de la fila ${n}`} guardar={guardar(c.campo)} />
+        : <span className="block truncate px-1.5" title={f[c.campo]}>{f[c.campo]}</span>;
+    }
+    const v = f[c.campo];
+    return editable
+      ? <CeldaNumero id={idCelda(f.id, c.campo)} abajo={abajo ? idCelda(abajo, c.campo) : undefined} valor={v} decimales={c.decimales} conClave={conClave}
+          etiqueta={`${c.titulo} de ${f.colaborador || `la fila ${n}`}`} guardar={guardar(c.campo)} />
+      : <span className="cifra block px-1.5 text-right">{v === null || v === 0 ? "" : c.decimales === 4 ? v.toFixed(2) : monto(v)}</span>;
+  };
+  return (
+    <tr className="group hover:bg-[#f4f9f6]">
+      <td className={cx(borde, "sticky left-0 z-10 h-[30px] bg-white px-1 text-center text-tinta-3 group-hover:bg-[#f4f9f6]")}>{n}</td>
+      <td className={cx(borde, "fija-fin sticky left-10 z-10 bg-white p-0 group-hover:bg-[#f4f9f6]")}>
+        {editable
+          ? <SelectTipo valor={f.tipo_pago} n={n} conClave={conClave} guardar={guardar("tipo_pago")} />
+          : <span className="block px-1.5 text-[11.5px] font-semibold">{NOMBRE_TIPO[f.tipo_pago]}</span>}
+      </td>
+      {COLUMNAS.map((c) => (
+        <td key={c.titulo} className={cx(borde, "h-[30px] p-0", c.tipo === "calculo" && "bg-[#f5f7fb]", c.tipo === "calculo" && c.fuerte && "bg-[#e8edf7]")}>{celda(c)}</td>
+      ))}
+      {editable && (
+        <td className={cx(borde, "p-0 text-center")}>
+          {gestiona && (
+            <button type="button" disabled={ocupado} onClick={quitar} aria-label={`Quitar a ${f.colaborador || `la fila ${n}`}`}
+              className="grid size-full place-items-center text-tinta-3 opacity-40 transition hover:text-peligro hover:opacity-100 group-hover:opacity-100">
+              <Trash2 className="size-3.5" aria-hidden />
+            </button>
+          )}
+        </td>
+      )}
+    </tr>
+  );
+}
+
+type Guardar = (valor: string, clave?: string) => Promise<ResultadoAccion>;
+
+/** Tipo de pago. En un mes cerrado, doble clic y la clave para cambiarlo. */
+function SelectTipo({ valor, n, conClave, guardar }: { valor: FilaPlanilla["tipo_pago"]; n: number; conClave: boolean; guardar: Guardar }) {
+  const ref = useRef<HTMLSelectElement>(null);
+  const c = useClaveCelda(conClave, ref);
+  return (
+    <>
+      <select ref={ref} aria-label={`Tipo de pago de la fila ${n}`} value={valor} tabIndex={c.bloqueada ? -1 : undefined}
+        onMouseDown={(e) => { if (c.bloqueada) e.preventDefault(); }}
+        onKeyDown={(e) => { if (c.bloqueada && e.key !== "Tab") e.preventDefault(); }}
+        onDoubleClick={c.pedir}
+        onBlur={() => c.soltar()}
+        onChange={(e) => {
+          const clave = c.clave;
+          guardar(e.target.value, clave).then((r) => { if (!r.ok) avisar(r.error, "error"); c.soltar(); });
+        }}
+        className={cx("h-full w-full bg-transparent px-1 text-[11.5px] font-semibold uppercase outline-none", c.bloqueada ? "cursor-default" : "focus:shadow-[inset_0_0_0_2px_#1a7f43]")}>
+        {TIPOS_PAGO.map((t) => <option key={t} value={t}>{NOMBRE_TIPO[t]}</option>)}
+      </select>
+      {c.dialogo}
+    </>
+  );
+}
+
+/** Celda de texto: se guarda en mayúsculas al salir de ella. En un mes cerrado, doble clic y la clave. */
+function CeldaTexto({ id, valor, conClave, etiqueta, guardar }: { id: string; valor: string; conClave: boolean; etiqueta: string; guardar: Guardar }) {
+  const ref = useRef<HTMLInputElement>(null);
+  const [texto, setTexto] = useState<string | null>(null);
+  const [guardando, iniciar] = useTransition();
+  const c = useClaveCelda(conClave, ref);
+  return (
+    <>
+      <input ref={ref} id={id} aria-label={etiqueta} autoComplete="off" value={texto ?? valor} title={valor} readOnly={c.bloqueada}
+        tabIndex={c.bloqueada ? -1 : undefined}
+        onMouseDown={(e) => { if (c.bloqueada) e.preventDefault(); }}
+        onDoubleClick={c.pedir}
+        onChange={(e) => setTexto(e.target.value.toUpperCase())}
+        onBlur={() => {
+          if (texto === null || texto.trim() === valor) { setTexto(null); return c.soltar(); }
+          const clave = c.clave;
+          iniciar(async () => { const r = await guardar(texto, clave); if (!r.ok) avisar(r.error, "error"); setTexto(null); c.soltar(); });
+        }}
+        onKeyDown={(e) => {
+          if (c.bloqueada) return;
+          if (e.key === "Enter") (e.target as HTMLInputElement).blur();
+          if (e.key === "Escape") { setTexto(null); c.soltar(); (e.target as HTMLInputElement).blur(); }
+        }}
+        className={cx("h-full w-full truncate bg-transparent px-1.5 uppercase outline-none", c.bloqueada ? "cursor-default select-none caret-transparent" : "focus:bg-white focus:shadow-[inset_0_0_0_2px_#1a7f43]", guardando && "text-tinta-3")} />
+      {c.dialogo}
+    </>
+  );
+}

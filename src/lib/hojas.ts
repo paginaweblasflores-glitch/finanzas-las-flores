@@ -96,6 +96,8 @@ export interface BloqueBanco {
   columnas: ColumnaBanco[];
   /** Suma en la columna TOTAL GENERAL. */
   enGeneral: boolean;
+  /** Quitada de la hoja: solo se ve en los meses donde tuvo movimientos o saldo. */
+  activo: boolean;
 }
 
 const DISENO: Record<string, Pick<BloqueBanco, "grupo" | "titulo" | "columnas" | "enGeneral">> = {
@@ -109,18 +111,24 @@ const DISENO: Record<string, Pick<BloqueBanco, "grupo" | "titulo" | "columnas" |
 
 export const TITULO_COLUMNA: Record<ColumnaBanco, string> = { culqi: "CULQI", real: "REAL", yape: "YAPE", ingreso: "INGRES", egreso: "EGRESO" };
 
+/** Todas las cuentas de banco, también las quitadas: así los saldos de los meses pasados no cambian. */
 export function bloquesDeBancos(cuentas: Cuenta[]): BloqueBanco[] {
   return cuentas
-    .filter((c) => c.flujo === "mayor" && c.tipo === "banco" && c.activo)
-    .sort((a, b) => a.orden - b.orden)
-    .map((c) => ({
-      cuentaId: c.id,
-      culqiId: cuentas.find((x) => x.tipo === "por_cobrar" && x.banco_id === c.id)?.id ?? null,
-      negocioId: c.negocio_id,
-      moneda: c.moneda,
-      // Un banco agregado después en Configuración aparece al final con INGRES y EGRESO
-      ...(DISENO[c.codigo ?? ""] ?? { grupo: c.nombre, titulo: "SALDO", columnas: ["ingreso", "egreso"] as ColumnaBanco[], enGeneral: c.moneda === "PEN" }),
-    }));
+    .filter((c) => c.flujo === "mayor" && c.tipo === "banco")
+    .sort((a, b) => a.orden - b.orden || a.id - b.id)
+    .map((c) => {
+      // Un banco agregado después (en la hoja o en Configuración) lleva INGRES y EGRESO, con su nombre arriba
+      const diseno = DISENO[c.codigo ?? ""] ?? { grupo: c.nombre, titulo: c.nombre, columnas: ["ingreso", "egreso"] as ColumnaBanco[], enGeneral: c.moneda === "PEN" };
+      return {
+        cuentaId: c.id,
+        culqiId: cuentas.find((x) => x.tipo === "por_cobrar" && x.banco_id === c.id)?.id ?? null,
+        negocioId: c.negocio_id,
+        moneda: c.moneda,
+        ...diseno,
+        titulo: c.titulo_hoja || diseno.titulo,
+        activo: c.activo,
+      };
+    });
 }
 
 export const claveCelda = (cuentaId: number, columna: ColumnaBanco) => `${cuentaId}:${columna}`;

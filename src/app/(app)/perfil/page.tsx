@@ -23,7 +23,7 @@ export default async function PaginaPerfil() {
 
   return (
     <div className="mx-auto max-w-5xl">
-      <EncabezadoPagina titulo="Mi perfil" descripcion="Sus datos, la contraseña con la que entra y la clave con la que autoriza correcciones." />
+      <EncabezadoPagina titulo="Mi perfil" />
 
       <div className="grid gap-5 lg:grid-cols-5">
         <div className="space-y-5 lg:col-span-2">
@@ -48,7 +48,7 @@ export default async function PaginaPerfil() {
           </Tarjeta>
 
           <Tarjeta>
-            <TituloTarjeta titulo="Sus últimos ingresos" descripcion="Si ve uno que no reconoce, cambie su contraseña." icono={History} />
+            <TituloTarjeta titulo="Sus últimos ingresos" icono={History} />
             {accesos.length ? (
               <ul className="divide-y divide-borde">
                 {accesos.map((a) => {
@@ -77,7 +77,6 @@ export default async function PaginaPerfil() {
         <Tarjeta>
           <TituloTarjeta
             titulo="Clave de corrección"
-            descripcion={perfil.rol === "gerente" ? "Se pide para cambiar la configuración." : "Se pide para corregir o anular filas de meses finalizados. En el mes en curso no hace falta."}
             icono={KeyRound}
           />
           <FormularioCorreccion inicial={clave?.por_defecto ?? false} />
@@ -85,7 +84,6 @@ export default async function PaginaPerfil() {
         <Tarjeta>
           <TituloTarjeta
             titulo="Cambiar contraseña"
-            descripcion="Viaja cifrada y se guarda protegida: nadie, ni gerencia ni el sistema, puede ver su contraseña."
             icono={ShieldCheck}
           />
           <FormularioClave />

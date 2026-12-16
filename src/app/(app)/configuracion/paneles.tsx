@@ -44,7 +44,6 @@ export function PanelConceptos({ categorias, lineas }: { categorias: Categoria[]
             </button>
           ))}
         </div>
-        <p className="text-sm text-tinta-3">Cada detalle va a una línea del estado de resultados. Cámbiala aquí y el reporte se actualiza.</p>
       </div>
 
       {(["egreso", "ingreso"] as const).map((tipo) => (
@@ -177,7 +176,7 @@ export function PanelCuentas({ cuentas, negocios, perfiles, saldos }: { cuentas:
   return (
     <div>
       <div className="flex items-center justify-between border-b border-borde px-5 py-3">
-        <p className="text-sm text-tinta-3">El saldo inicial es el saldo con el que la cuenta empezó en el sistema.</p>
+        <span />
         <button onClick={() => setEditando(nueva)} className="flex h-9 items-center gap-1.5 rounded-xl bg-primario px-3 text-sm font-semibold text-white">
           <Plus className="size-4" /> Nueva cuenta
         </button>
@@ -321,9 +320,6 @@ export function PanelCierres({ periodos, cerrados }: { periodos: string[]; cerra
   const pag = usePaginacion(periodos);
   return (
     <div>
-      <p className="border-b border-borde px-5 py-3 text-sm text-tinta-3">
-        Un mes cerrado ya no se puede registrar, editar ni anular (solo gerencia). Ciérralo cuando la contadora termine de cuadrar.
-      </p>
       <div className="desplazable overflow-x-auto">
         <table className="w-full min-w-[560px] text-sm">
           <thead>

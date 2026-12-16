@@ -13,8 +13,10 @@ import {
 } from "@/lib/hojas";
 import { cx, MESES } from "@/lib/utils";
 import { descargar, libroExcel, type CeldaExcel } from "@/lib/xlsx";
-import { ALTO, cifra, CuerpoHoja, fechaCorta } from "./cuerpo-hoja";
+import { ALTO, cifra, CuerpoHoja, fechaCorta, seEscribe } from "./cuerpo-hoja";
+import { useCorrido } from "@/lib/use-corrido";
 import { CeldaLista } from "./celda-lista";
+import { EncabezadoBanco } from "./columnas-bancos";
 import { DialogoAnular } from "./dialogo-anular";
 import { DialogoClave } from "./dialogo-clave";
 import { FiltroColumna } from "./filtro-columna";
@@ -70,12 +72,17 @@ export function Hoja({ variante, titulo, filas, inicio, ctx, hoy, periodo, anios
   const bloques = useMemo(() => (mayor && !esDolares ? bloquesDeBancos(ctx.cuentas) : []), [mayor, esDolares, ctx.cuentas]);
   const conceptos = useMemo(() => conceptosDeHoja(ctx.categorias, variante), [ctx.categorias, variante]);
   const empresas = useMemo(() => ctx.negocios.filter((n) => n.activo), [ctx.negocios]);
+  /** Gerencia financiera: agrega, renombra y quita columnas de bancos desde la hoja de soles. */
+  const manejaColumnas = mayor && !esDolares;
 
   /* ---------------- Empresa (solo flujo mayor): deja sus filas y sus cuentas ---------------- */
   const [empresa, setEmpresa] = useState<number | null>(null);
   const bloquesVista = useMemo(
-    () => bloques.map((b, i) => ({ b, i })).filter(({ b }) => !empresa || b.negocioId === empresa),
-    [bloques, empresa],
+    () => bloques.map((b, i) => ({ b, i })).filter(({ b, i }) =>
+      (!empresa || b.negocioId === empresa)
+      // Una columna quitada solo se ve en los meses donde tuvo saldo o movimientos
+      && (b.activo || Math.abs(inicio.bancos[i] ?? 0) >= 0.005 || filas.some((f) => Math.abs(f.saldos[i] ?? 0) >= 0.005 || Object.keys(f.bancos).some((k) => k.startsWith(`${b.cuentaId}:`))))),
+    [bloques, empresa, inicio.bancos, filas],
   );
 
   const columnas = useMemo<Columna[]>(() => {
@@ -120,6 +127,8 @@ export function Hoja({ variante, titulo, filas, inicio, ctx, hoy, periodo, anios
     [columnas, fijas],
   );
   const estiloFijo = (i: number) => estilosFijos[i];
+  /** Última columna fija: lleva el borde que la separa al desplazarse. */
+  const finFija = (i: number) => fijas > 0 && i === fijas - 1 && "fija-fin";
 
   /* ---------------- Autofiltro ---------------- */
   const [filtros, setFiltros] = useState<Partial<Record<ClaveTexto, Set<string>>>>({});
@@ -138,6 +147,7 @@ export function Hoja({ variante, titulo, filas, inicio, ctx, hoy, periodo, anios
      La tabla queda anclada a la ventana y no se mueve: al desplazarse solo cambian las filas que muestra.
      Así nunca aparece un hueco en blanco, por rápido que se mueva la barra. */
   const caja = useRef<HTMLDivElement>(null);
+  useCorrido(caja);
   const [medidas, setMedidas] = useState<{ ventana: number; fijo: number } | null>(null);
   useLayoutEffect(() => {
     const el = caja.current;
@@ -152,8 +162,11 @@ export function Hoja({ variante, titulo, filas, inicio, ctx, hoy, periodo, anios
     obs.observe(el);
     return () => obs.disconnect();
   }, [cerrado]);
-  const altoFilas = visibles.length ? visibles.length * ALTO : 90;
-  const altoTotal = (medidas?.fijo ?? 132) + altoFilas;
+  // Sin registros en el mes, la fila de registro va pegada al saldo anterior (sin aviso en medio)
+  const altoFilas = visibles.length ? visibles.length * ALTO : filas.length ? 90 : 0;
+  // Lo que sobra de la ventana, debajo de la fila de registro, va en gris (ahí no se escribe)
+  const relleno = medidas ? Math.max(0, medidas.ventana - medidas.fijo - altoFilas) : 0;
+  const altoTotal = (medidas?.fijo ?? 132) + altoFilas + relleno;
   const altoCuerpo = medidas ? Math.max(0, medidas.ventana - medidas.fijo) : null;
 
   /* ---------------- Fila de registro ---------------- */
@@ -319,8 +332,39 @@ export function Hoja({ variante, titulo, filas, inicio, ctx, hoy, periodo, anios
     return () => clearTimeout(t);
   }, [indiceNueva]);
 
+  /*
+   * Enter, como en Excel: mientras a la fila le falten datos pasa a la siguiente celda;
+   * con la fila completa la guarda. En una corrección, Enter guarda como siempre.
+   */
+  const desdeCelda = useRef<string | null>(null);
+  const avanzarDesde = (clave: string) => {
+    desdeCelda.current = clave;
+    // Apenas se pinta lo recién escrito o elegido, sin esperar al siguiente cuadro
+    setTimeout(() => document.getElementById("avanzar-fila")?.click(), 0);
+  };
+  function avanzar() {
+    if (corrigiendo || interpretacion.ok) return guardar();
+    const orden = columnas.filter(seEscribe).map((c) => c.clave);
+    const aqui = orden.indexOf(desdeCelda.current ?? "");
+    // Lo que falta quedó atrás: vuelve a esa celda y dice qué falta
+    const falta = interpretacion.celda ? orden.indexOf(interpretacion.celda) : -1;
+    if (falta >= 0 && falta <= aqui) return guardar();
+    for (let i = aqui + 1; i < orden.length; i++) {
+      const el = document.getElementById(idCampo(orden[i]));
+      if (el instanceof HTMLInputElement && !el.disabled) {
+        el.focus();
+        if (el.type !== "date") el.select();
+        return;
+      }
+    }
+    guardar(); // última celda: muestra lo que falta
+  }
   const teclaGuardar = (e: KeyboardEvent) => {
-    if (e.key === "Enter") { e.preventDefault(); (e.target as HTMLElement).blur(); requestAnimationFrame(() => document.getElementById("guardar-fila")?.click()); }
+    if (e.key !== "Enter") return;
+    e.preventDefault();
+    const clave = (e.target as HTMLElement).id.replace(/^hoja-/, "");
+    (e.target as HTMLElement).blur();
+    avanzarDesde(clave);
   };
 
   /* ---------------- Sugerencias de lo ya escrito en el mes ---------------- */
@@ -460,7 +504,7 @@ export function Hoja({ variante, titulo, filas, inicio, ctx, hoy, periodo, anios
               <tr>
                 <th scope="col" className="sticky left-0 z-[3] h-9 border-b border-r border-[#b5b5b5] bg-[#f0f0f0] text-[11px] font-medium text-[#555]">N.º</th>
                 {columnas.map((c, i) => (
-                  <th key={c.clave} scope="col" style={estiloFijo(i)} className={cx("border-b border-r border-[#b5b5b5] p-0 text-center font-bold", c.cabecera)}>
+                  <th key={c.clave} scope="col" style={estiloFijo(i)} className={cx("border-b border-r border-[#b5b5b5] p-0 text-center font-bold", c.cabecera, estiloFijo(i) && "fija-oscura", finFija(i))}>
                     {c.texto ? (
                       // Clic en el título: lista para filtrar
                       <FiltroColumna
@@ -471,7 +515,8 @@ export function Hoja({ variante, titulo, filas, inicio, ctx, hoy, periodo, anios
                         formato={c.texto === "fecha" ? fechaCorta : undefined}
                         alCambiar={(s) => setFiltros((f) => { const n = { ...f }; if (s) n[c.texto!] = s; else delete n[c.texto!]; return n; })}
                       />
-                    ) : <span className="block truncate px-1.5">{c.titulo}</span>}
+                    ) : c.tipo === "saldo-banco" && manejaColumnas ? <EncabezadoBanco bloque={c.bloque!} negocios={empresas} />
+                      : <span className="block truncate px-1.5">{c.titulo}</span>}
                   </th>
                 ))}
               </tr>
@@ -479,7 +524,7 @@ export function Hoja({ variante, titulo, filas, inicio, ctx, hoy, periodo, anios
               <tr className="font-semibold">
                 <td className="sticky left-0 z-[3] h-[28px] border-b border-r border-[#b5b5b5] bg-[#f0f0f0]" />
                 {columnas.map((c, i) => (
-                  <td key={c.clave} style={estiloFijo(i)} className={cx("border-b border-r border-[#b5b5b5] bg-[#fafafa] px-1.5", c.tipo !== "texto" && "cifra text-right")}>
+                  <td key={c.clave} style={estiloFijo(i)} className={cx("border-b border-r border-[#b5b5b5] bg-[#fafafa] px-1.5", c.tipo !== "texto" && "cifra text-right", finFija(i))}>
                     {c.clave === "concepto" ? "Saldo anterior"
                       : c.tipo === "saldo" ? cifra(inicio.caja)
                       : c.tipo === "saldo-banco" ? cifra(inicio.bancos[c.indice!])
@@ -493,21 +538,21 @@ export function Hoja({ variante, titulo, filas, inicio, ctx, hoy, periodo, anios
             <CuerpoHoja
               caja={caja} filas={visibles} columnas={columnas} estilos={estilosFijos} mayor={mayor} alto={altoCuerpo}
               seleccion={seleccion} correccion={corrigiendo && { id: corrigiendo.id, celda: celdaEntrada }} nueva={nueva} alElegir={elegir} alCorregir={corregir}
-              vacio={filas.length ? "Ninguna fila coincide con los filtros." : "Todavía no hay registros en este mes. Escriba la primera fila abajo."}
+              vacio={filas.length ? "Ninguna fila coincide con los filtros." : ""}
             />
 
             {/* Fila de registro: siempre a la vista */}
             {!cerrado && (
               <tfoot className="sticky bottom-0 z-20">
                 <tr className="bg-[#eaf5ee]">
-                  <td className="sticky left-0 z-[3] border-r border-t-2 border-r-[#b5b5b5] border-t-[#1a7f43] bg-[#eaf5ee] p-0">
+                  <td className="sticky left-0 z-[3] border-b border-r border-t-2 border-b-[#b5b5b5] border-r-[#b5b5b5] border-t-[#1a7f43] bg-[#eaf5ee] p-0">
                     <button type="button" id={corrigiendo ? undefined : "guardar-fila"} onClick={() => guardar()} disabled={guardando || Boolean(corrigiendo)} aria-label="Guardar la fila"
                       className="grid h-[34px] w-full place-items-center bg-[#1a7f43] text-white hover:bg-[#14663a] disabled:opacity-60">
                       {guardando && !corrigiendo ? <LoaderCircle className="size-4 animate-spin" /> : <Plus className="size-4" />}
                     </button>
                   </td>
                   {columnas.map((c, i) => (
-                    <td key={c.clave} style={estiloFijo(i)} className="border-r border-t-2 border-r-[#b5b5b5] border-t-[#1a7f43] bg-[#eaf5ee] p-0">
+                    <td key={c.clave} style={estiloFijo(i)} className={cx("border-b border-r border-t-2 border-b-[#b5b5b5] border-r-[#b5b5b5] border-t-[#1a7f43] bg-[#eaf5ee] p-0", finFija(i))}>
                       {!corrigiendo && celdaEntrada(c)}
                     </td>
                   ))}
@@ -515,10 +560,13 @@ export function Hoja({ variante, titulo, filas, inicio, ctx, hoy, periodo, anios
               </tfoot>
             )}
           </table>
+          {/* Debajo de la fila de registro no se escribe: gris, sin cuadrícula */}
+          {relleno > 0 && <div aria-hidden className="bg-[#f3f4f6]" style={{ height: relleno }} />}
           </div>
           </div>
         </div>
 
+        <button type="button" id="avanzar-fila" hidden tabIndex={-1} onClick={avanzar} />
         {/* Mensaje de la fila y barra de estado */}
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-[#b5b5b5] bg-[#f7f7f7] px-3 py-1.5 text-[12.5px]">
           <div className="flex min-h-8 min-w-0 flex-1 flex-wrap items-center gap-2" aria-live="polite">
@@ -584,19 +632,19 @@ export function Hoja({ variante, titulo, filas, inicio, ctx, hoy, periodo, anios
       case "empresa":
         return (
           <CeldaLista etiqueta="Empresa" id={idCampo("empresa")} valor={escrita.negocioId ? empresaDe(ctx.negocios, escrita.negocioId) : ""} opciones={empresas.map((n) => empresaDe(ctx.negocios, n.id))}
-            alCambiar={(v) => poner({ negocioId: empresas.find((n) => empresaDe(ctx.negocios, n.id) === v)?.id ?? null })} alEnter={() => guardar()} conError={conError("empresa")} className={campo("empresa")} />
+            alCambiar={(v) => poner({ negocioId: empresas.find((n) => empresaDe(ctx.negocios, n.id) === v)?.id ?? null })} alEnter={() => avanzarDesde("empresa")} conError={conError("empresa")} className={campo("empresa")} />
         );
       case "concepto":
-        return <CeldaLista etiqueta="Concepto" id={idCampo("concepto")} valor={fila.concepto} opciones={conceptos.map((x) => x.nombre)} alCambiar={cambiarConcepto} alEnter={() => guardar()} conError={conError("concepto")} className={campo("concepto")} />;
+        return <CeldaLista etiqueta="Concepto" id={idCampo("concepto")} valor={fila.concepto} opciones={conceptos.map((x) => x.nombre)} alCambiar={cambiarConcepto} alEnter={() => avanzarDesde("concepto")} conError={conError("concepto")} className={campo("concepto")} />;
       case "detalle1":
         return (
           <CeldaLista etiqueta={c.titulo} id={idCampo("detalle1")} valor={concepto && !concepto.detalles.length ? "—" : fila.detalle1} opciones={concepto?.detalles ?? []} deshabilitada={!concepto?.detalles.length}
-            alCambiar={(v) => poner({ detalle1: v })} alEnter={() => guardar()} conError={conError("detalle1")} className={campo("detalle1")} />
+            alCambiar={(v) => poner({ detalle1: v })} alEnter={() => avanzarDesde("detalle1")} conError={conError("detalle1")} className={campo("detalle1")} />
         );
       case "detalle2":
-        return <CeldaLista libre etiqueta={c.titulo} id={idCampo("detalle2")} valor={fila.detalle2} opciones={sugerencias.detalle2} alCambiar={(v) => poner({ detalle2: v.slice(0, 300) })} alEnter={enterTexto} conError={conError("detalle2")} className={campo("detalle2")} />;
+        return <CeldaLista libre etiqueta={c.titulo} id={idCampo("detalle2")} valor={fila.detalle2} opciones={sugerencias.detalle2} alCambiar={(v) => poner({ detalle2: v.slice(0, 300) })} alEnter={() => avanzarDesde("detalle2")} conError={conError("detalle2")} className={campo("detalle2")} />;
       case "responsable":
-        return <CeldaLista libre etiqueta="Responsable" id={idCampo("responsable")} valor={fila.responsable} opciones={sugerencias.responsable} alCambiar={(v) => poner({ responsable: v.slice(0, 80) })} alEnter={enterTexto} conError={conError("responsable")} className={campo("responsable")} />;
+        return <CeldaLista libre etiqueta="Responsable" id={idCampo("responsable")} valor={fila.responsable} opciones={sugerencias.responsable} alCambiar={(v) => poner({ responsable: v.slice(0, 80) })} alEnter={() => avanzarDesde("responsable")} conError={conError("responsable")} className={campo("responsable")} />;
       case "comprobante":
         return <input id={idCampo("comprobante")} aria-label="Comprobante" autoComplete="off" maxLength={40} value={fila.comprobante} onChange={(e) => poner({ comprobante: e.target.value })} onKeyDown={teclaGuardar} className={campo("comprobante")} />;
       case "importe":
@@ -621,10 +669,6 @@ export function Hoja({ variante, titulo, filas, inicio, ctx, hoy, periodo, anios
     return null;
   }
 
-  /** Enter en una celda de texto libre: espera a que se guarde lo escrito y recién entonces registra. */
-  function enterTexto() {
-    requestAnimationFrame(() => document.getElementById("guardar-fila")?.click());
-  }
 }
 
 const idCampo = (k: string) => `hoja-${k}`;

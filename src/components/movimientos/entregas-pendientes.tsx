@@ -68,7 +68,6 @@ export function EntregasPendientes({ entregas, abiertoAlInicio = false }: { entr
 
       {abierto && (
         <div role="dialog" aria-label="Entregas por confirmar" className="fixed inset-x-4 z-40 mt-1.5 rounded-xl border border-borde-fuerte bg-superficie shadow-flotante animar-aparecer sm:absolute sm:inset-x-auto sm:right-0 sm:w-[350px]">
-          <p className="border-b border-borde px-4 py-2.5 text-sm text-tinta-2">Confirme cuando tenga el dinero en mano: recién ahí suma a su caja.</p>
           <ul className="desplazable max-h-[50vh] divide-y divide-borde overflow-y-auto">
             {entregas.map((e) => (
               <li key={e.id} className="px-4 py-3">

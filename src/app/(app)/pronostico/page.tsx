@@ -127,14 +127,9 @@ export default async function PaginaPronostico({ searchParams }: PageProps<"/pro
                 </tbody>
               </table>
             </div>
-            <SeccionPlegable dentro titulo="Cómo se calcula">
-            <p className="max-w-[80ch] px-5 py-4 text-sm text-tinta-2">
-              Cada mes parte de la venta del mismo mes del año anterior y se ajusta con el crecimiento observado ({pct(p.crecimiento)}). Los escenarios varían el crecimiento y el margen; los puntos de ajuste están en Configuración.
-            </p>
-            </SeccionPlegable>
           </Tarjeta>
 
-          <SeccionPlegable titulo="Pronóstico mes a mes" descripcion="Ingresos y utilidad de cada mes en los tres escenarios">
+          <SeccionPlegable titulo="Pronóstico mes a mes">
             <div className="desplazable overflow-x-auto">
               <table className="w-full min-w-[760px] text-sm">
                 <thead>
@@ -190,7 +185,6 @@ export default async function PaginaPronostico({ searchParams }: PageProps<"/pro
               </tbody>
             </table>
           </div>
-          <p className="border-t border-borde px-5 py-2.5 text-xs text-tinta-3">Índice 100: un mes igual al promedio del año. 115 significa 15% más de demanda que un mes normal.</p>
           </SeccionPlegable>
         </Tarjeta>
       )}

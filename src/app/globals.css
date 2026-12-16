@@ -215,3 +215,9 @@ textarea:hover:not(:focus, :disabled) {
 @media (prefers-reduced-motion: reduce) {
   .barra-progreso { animation: none; opacity: 1; width: 100%; }
 }
+
+/* Columnas fijas: al desplazarse a la derecha su cabecera cambia de tono y marcan su borde */
+[data-corrido] .fija-oscura { background-color: #2f5597 !important; color: #fff; }
+[data-corrido] .fija-clara { background-color: #b4c6e7 !important; }
+.fija-fin { transition: box-shadow 120ms ease-out; }
+[data-corrido] .fija-fin { box-shadow: -1px 0 0 #d4d4d4, 6px 0 8px -4px rgb(15 23 42 / 0.28) !important; }

@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useMemo, useState, useTransition, type ReactNode } from "react";
+import { useMemo, useState, useTransition } from "react";
 import { ChevronRight, FoldVertical, UnfoldVertical } from "lucide-react";
 import { Desplegable } from "@/components/desplegable";
 import { SeccionPlegable } from "@/components/plegable";
@@ -9,6 +9,7 @@ import { FiltroColumna } from "@/components/hoja/filtro-columna";
 import type { FilaCubo } from "@/lib/cache";
 import { SIN_DETALLE } from "@/lib/hojas";
 import { cx, MESES, MESES_CORTOS, monto } from "@/lib/utils";
+import { marcarCorrido } from "@/lib/use-corrido";
 
 type Dimension = "tipo" | "flujo" | "concepto" | "detalle1" | "detalle2" | "empresa" | "cuenta" | "mes" | "dia";
 type Filtrable = "concepto" | "detalle1" | "flujo";
@@ -33,8 +34,6 @@ interface Props {
   cajaId: number;
   cuentas: { id: number; nombre: string; moneda: "PEN" | "USD"; flujo: "mayor" | "menor"; inicio: number }[];
   empresas: Record<number, string>;
-  /** Saldos por cuenta, entre el cierre y la tabla (solo gerencia). */
-  dinero?: ReactNode;
 }
 
 interface Nodo {
@@ -57,7 +56,7 @@ function etiqueta(d: Dimension | "", t: string): string {
 }
 
 /** Tabla dinámica como la de Excel: se eligen filas, columnas, valores y filtros; los grupos se abren y cierran. */
-export function TablaDinamica({ flujo, filas, porMes, desde, hasta, hoy, desdeAnio, negocios, empresaInicial, cajaId, cuentas, empresas, dinero }: Props) {
+export function TablaDinamica({ flujo, filas, porMes, desde, hasta, hoy, desdeAnio, negocios, empresaInicial, cajaId, cuentas, empresas }: Props) {
   const router = useRouter();
   const [cargando, iniciar] = useTransition();
   const menor = flujo === "menor";
@@ -272,7 +271,8 @@ export function TablaDinamica({ flujo, filas, porMes, desde, hasta, hoy, desdeAn
 
   return (
     <div className="space-y-4">
-      {/* Cierre del periodo */}
+      {/* Cierre del periodo: solo en los flujos (gerencia ve el dinero por cuenta en Tesorería) */}
+      {!total && (
       <dl className={cx("grid overflow-hidden rounded-xl border border-borde bg-superficie shadow-tarjeta sm:grid-cols-2", { 3: "lg:grid-cols-3", 4: "lg:grid-cols-4", 5: "lg:grid-cols-5" }[cierre.length])}>
         {cierre.map(([t, v], i) => (
           <div key={t} title={t === "Traslados por cuadrar" ? "Dinero que salió de una cuenta propia y aún no figura como recibido en otra, o al revés. Si todo está confirmado es cero." : undefined} className={cx("border-b border-r border-borde px-5 py-3", i === cierre.length - 1 && "bg-neta text-white")}>
@@ -281,7 +281,7 @@ export function TablaDinamica({ flujo, filas, porMes, desde, hasta, hoy, desdeAn
           </div>
         ))}
       </dl>
-      {empresa === null && dinero}
+      )}
 
       <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_268px]">
         {/* La tabla */}
@@ -296,11 +296,11 @@ export function TablaDinamica({ flujo, filas, porMes, desde, hasta, hoy, desdeAn
             <button type="button" onClick={() => setCerrados(new Set())} className={cx(botonBarra, "text-tinta-2 hover:bg-fondo")}><UnfoldVertical className="size-4" aria-hidden />Expandir</button>
             <button type="button" onClick={() => setCerrados(new Set(conHijos(raiz)))} className={cx(botonBarra, "text-tinta-2 hover:bg-fondo")}><FoldVertical className="size-4" aria-hidden />Contraer</button>
           </div>
-          <div className={cx("desplazable max-h-[calc(100dvh-13rem)] overflow-auto", !total && "min-h-[300px]")}>
+          <div ref={marcarCorrido} className={cx("desplazable max-h-[calc(100dvh-13rem)] overflow-auto", !total && "min-h-[300px]")}>
             <table className={cx("w-full border-separate border-spacing-0 text-sm", !total && "uppercase [&_button]:uppercase")}>
               <thead className="sticky top-0 z-[2]">
                 <tr className="font-bold">
-                  <th scope="col" className={cx(borde, "sticky left-0 z-[1] min-w-[220px] border-b-[#9bc2e6] bg-[#ddebf7] px-3 py-2 text-left")}>{grupos.map((g) => NOMBRES[g]).join(" / ")}</th>
+                  <th scope="col" className={cx(borde, "fija-clara fija-fin sticky left-0 z-[1] min-w-[220px] border-b-[#9bc2e6] bg-[#ddebf7] px-3 py-2 text-left")}>{grupos.map((g) => NOMBRES[g]).join(" / ")}</th>
                   {columnas.map((c) => <th key={c} scope="col" className={cx(borde, "whitespace-nowrap border-b-[#9bc2e6] bg-[#ddebf7] px-3 py-2 text-right")}>{etiqueta(columna, c)}</th>)}
                   <th scope="col" className={cx(borde, "whitespace-nowrap border-b-[#9bc2e6] bg-[#ddebf7] px-3 py-2 text-right")}>Total general</th>
                 </tr>
@@ -312,7 +312,7 @@ export function TablaDinamica({ flujo, filas, porMes, desde, hasta, hoy, desdeAn
                   const fuerte = padre && n.nivel === 0 ? "font-semibold" : "font-normal";
                   return (
                     <tr key={n.clave} className={cx("group", fuerte)}>
-                      <th scope="row" className={cx(borde, "sticky left-0 z-[1] bg-white py-1.5 pr-3 text-left group-hover:bg-[#f3f7fc]", fuerte)} style={{ paddingLeft: 10 + n.nivel * 20 }}>
+                      <th scope="row" className={cx(borde, "fija-fin sticky left-0 z-[1] bg-white py-1.5 pr-3 text-left group-hover:bg-[#f3f7fc]", fuerte)} style={{ paddingLeft: 10 + n.nivel * 20 }}>
                         {padre ? (
                           <button type="button" aria-expanded={abierto} onClick={() => alternar(n.clave)} className="flex items-center gap-1 text-left">
                             <ChevronRight className={cx("size-3.5 shrink-0 text-tinta-3 transition-transform", abierto && "rotate-90")} aria-hidden />
@@ -334,7 +334,7 @@ export function TablaDinamica({ flujo, filas, porMes, desde, hasta, hoy, desdeAn
               {plano.length > 0 && (
                 <tfoot className="sticky bottom-0 z-[2]">
                   <tr className="font-bold">
-                    <th scope="row" className={cx(borde, "sticky left-0 border-t border-t-[#9bc2e6] bg-[#ddebf7] px-3 py-2 text-left")}>Total general</th>
+                    <th scope="row" className={cx(borde, "fija-clara fija-fin sticky left-0 border-t border-t-[#9bc2e6] bg-[#ddebf7] px-3 py-2 text-left")}>Total general</th>
                     {columnas.map((c) => <td key={c} className={cx(borde, "cifra whitespace-nowrap border-t border-t-[#9bc2e6] bg-[#ddebf7] px-3 py-2 text-right")}>{texto(raiz.valores.get(c) ?? 0)}</td>)}
                     <td className={cx(borde, "cifra whitespace-nowrap border-t border-t-[#9bc2e6] bg-[#ddebf7] px-3 py-2 text-right")}>{texto(raiz.total) || "0.00"}</td>
                   </tr>
@@ -404,7 +404,6 @@ export function TablaDinamica({ flujo, filas, porMes, desde, hasta, hoy, desdeAn
           )}
 
           {filtrar}
-          {porMes && <p className="text-xs text-tinta-3">El año se suma por mes, sin {menor ? "responsable" : "detalle 2"}.</p>}
           <div className="-mx-4 -mb-4"><SeccionPlegable dentro titulo="Cambiar filas y columnas"><div className="space-y-4 p-4">{armar}</div></SeccionPlegable></div>
         </section>
       </div>

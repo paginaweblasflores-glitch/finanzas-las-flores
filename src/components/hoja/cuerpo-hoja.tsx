@@ -57,6 +57,7 @@ export const CuerpoHoja = memo(function CuerpoHoja({ caja, filas, columnas, esti
     if (medido && caja.current) setArriba(caja.current.scrollTop);
   }, [caja, medido, filas]);
 
+  if (!filas.length && !vacio) return <tbody />;
   if (!filas.length) return <tbody><tr><td colSpan={columnas.length + 1} className="px-5 py-10 normal-case text-tinta-3">{vacio}</td></tr></tbody>;
 
   const cuantas = alto === null ? 30 : Math.ceil(alto / ALTO) + 1;
@@ -97,9 +98,9 @@ const Fila = memo(function Fila({ f, n, columnas, estilos, mayor, marcada, fondo
           onKeyDown={(e) => { if (e.key === "F2") alCorregir(f, "concepto"); }} className={cx("size-full", marcada && "bg-primario font-semibold text-white")}>{n}</button>
       </td>
       {columnas.map((c, i) => celda && seEscribe(c) ? (
-        <td key={c.clave} style={estilos[i]} className={cx("h-[30px] border-b border-r border-[#d4d4d4] p-0", estilos[i] && JUNTA, fondo)}>{celda(c)}</td>
+        <td key={c.clave} style={estilos[i]} className={cx("h-[30px] border-b border-r border-[#d4d4d4] p-0", estilos[i] && JUNTA, estilos[i] && !estilos[i + 1] && "fija-fin", fondo)}>{celda(c)}</td>
       ) : (
-        <td key={c.clave} style={estilos[i]} onDoubleClick={() => alCorregir(f, c.clave)} className={cx(td, estilos[i] && JUNTA, fondo, fuera && "text-tinta-3 line-through", claseCelda(c, f, mayor, fuera))}
+        <td key={c.clave} style={estilos[i]} onDoubleClick={() => alCorregir(f, c.clave)} className={cx(td, estilos[i] && JUNTA, estilos[i] && !estilos[i + 1] && "fija-fin", fondo, fuera && "text-tinta-3 line-through", claseCelda(c, f, mayor, fuera))}
           // El texto completo se muestra al pasar el mouse solo si no entra en la celda
           onMouseMove={(e) => { const t = e.currentTarget; t.title = c.texto && t.scrollWidth > t.clientWidth ? f[c.texto].toUpperCase() : ""; }}>
           {contenidoCelda(c, f)}

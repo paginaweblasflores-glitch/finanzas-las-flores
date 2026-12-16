@@ -13,6 +13,7 @@ next-env.d.ts
 
 # variables de entorno (solo se sube el ejemplo)
 .env*
+USUARIOS.md
 !.env.example
 
 # base de datos
@@ -54,3 +55,5 @@ Thumbs.db
 *.pem
 database/12_datos_prueba_excel.sql
 database/15_solo_datos_reales.sql
+database/18_usuarios_administracion.sql
+database/19_datos_administracion.sql

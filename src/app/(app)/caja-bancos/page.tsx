@@ -110,7 +110,7 @@ async function Contenido({ searchParams }: { searchParams: PageProps<"/caja-banc
 
   return (
     <div className="space-y-5">
-      <EncabezadoPagina titulo="Tesorería" descripcion="Posición de caja de la corporación. La registran Gerencia Financiera y Contabilidad." acciones={<SelectorPeriodo periodo={periodo} actual={actual} ruta="/caja-bancos" params={sp} />} />
+      <EncabezadoPagina titulo="Tesorería" acciones={<SelectorPeriodo periodo={periodo} actual={actual} ruta="/caja-bancos" params={sp} />} />
 
       <Indicadores lista={principales} />
 

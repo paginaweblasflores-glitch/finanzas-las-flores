@@ -124,7 +124,7 @@ async function Contenido({ searchParams }: { searchParams: PageProps<"/ratios">[
         </SeccionPlegable>
       ))}
 
-      <SeccionPlegable titulo={`Evolución mes a mes, ${anio}`} descripcion="Cada ratio con su color según la meta">
+      <SeccionPlegable titulo={`Evolución mes a mes, ${anio}`}>
         <div className="desplazable overflow-x-auto">
           <table className="w-full min-w-[1080px] text-sm">
             <thead><tr><th className={cx(th, "text-left")}>Ratio</th>{MESES_CORTOS.map((m, i) => <th key={m} className={cx(th, "text-right")}>{m}{anio === anioHoy && i + 1 === Number(hoy.slice(5, 7)) ? " *" : ""}</th>)}</tr></thead>
@@ -163,9 +163,6 @@ async function Contenido({ searchParams }: { searchParams: PageProps<"/ratios">[
         </div>
       </SeccionPlegable>
       </>}
-      <p className="max-w-3xl text-sm text-tinta-3">
-        Liquidez corriente, endeudamiento, ROA y ROE necesitan el balance general (activos, deudas y patrimonio), que todavía no se registra en el sistema. La referencia del sector corresponde a restaurantes de servicio completo en Estados Unidos (Toast, ChowNow y Citrin Cooperman 2025) y es solo orientativa.
-      </p>
     </div>
   );
 }

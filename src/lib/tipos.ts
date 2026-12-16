@@ -1,4 +1,4 @@
-export type Rol = "gerente" | "flujo_mayor" | "flujo_menor";
+export type Rol = "gerente" | "flujo_mayor" | "flujo_menor" | "administracion";
 export type Flujo = "mayor" | "menor";
 export type TipoMovimiento = "ingreso" | "egreso" | "transferencia";
 export type EstadoMovimiento = "confirmado" | "pendiente" | "rechazado";
@@ -11,6 +11,8 @@ export interface Perfil {
   nombre: string;
   cargo: string;
   rol: Rol;
+  /** Administración: la empresa cuyas ventas y planillas registra. */
+  negocio_id?: number | null;
 }
 
 export interface Negocio {
@@ -35,6 +37,8 @@ export interface Cuenta {
   codigo?: string | null;
   /** En «Culqi por depositar»: el banco al que llega el abono. */
   banco_id?: number | null;
+  /** Título de la columna en la hoja, si se cambió desde ella (database/24). */
+  titulo_hoja?: string | null;
   moneda: "PEN" | "USD";
   negocio_id: number | null;
   responsable_id: string | null;

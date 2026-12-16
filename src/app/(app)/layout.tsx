@@ -3,7 +3,8 @@ import { Suspense } from "react";
 import { MarcoApp, PantallaLista, type Notificacion } from "@/components/marco-app";
 import { SiluetaPantalla } from "@/components/silueta-pantalla";
 import { INICIO, obtenerSesion } from "@/lib/sesion";
-import { leerAccesos, leerCambios, leerCatalogos, leerEntregasPendientes, leerNotificacionesVistas } from "@/lib/cache";
+import { leerCorrecciones, NOMBRE_CAMPO } from "@/lib/administracion";
+import { leerAccesos, leerCambios, leerCambiosColumnas, leerCatalogos, leerCierres, leerEntregasPendientes, leerNotificacionesVistas } from "@/lib/cache";
 import type { Perfil } from "@/lib/tipos";
 import { fechaHora, soles } from "@/lib/utils";
 
@@ -33,13 +34,21 @@ async function Marco({ children }: { children: React.ReactNode }) {
 }
 
 async function reunirNotificaciones(perfil: Perfil): Promise<Notificacion[]> {
-  const [catalogos, pendientes, accesos, cambios, vistas] = await Promise.all([
+  // Solo lo importante: correcciones de meses cerrados, cambios de cuentas y equipos nuevos.
+  // Las entregas por confirmar le llegan solo a quien debe confirmarlas (flujo menor).
+  const [catalogos, pendientes, accesos, cambios, correcciones, columnas, vistas, cierres] = await Promise.all([
     leerCatalogos(),
-    leerEntregasPendientes(),
+    perfil.rol === "flujo_menor" ? leerEntregasPendientes() : Promise.resolve([]),
     perfil.rol === "gerente" ? leerAccesos(30) : Promise.resolve([]),
     perfil.rol === "gerente" ? leerCambios(30) : Promise.resolve([]),
+    perfil.rol === "gerente" ? leerCorrecciones(30) : Promise.resolve([]),
+    perfil.rol === "gerente" ? leerCambiosColumnas(30) : Promise.resolve([]),
     leerNotificacionesVistas(),
+    perfil.rol === "gerente" ? leerCierres() : Promise.resolve([]),
   ]);
+  /** ¿La fila es de un mes que gerencia ya cerró? */
+  const mesCerrado = (flujo: string, fecha: string) =>
+    cierres.some((c) => c.flujo === flujo && c.anio === Number(fecha.slice(0, 4)) && c.mes === Number(fecha.slice(5, 7)));
   const yaVista = new Set(vistas);
 
   const nombreCuenta = (id: number | null) => catalogos.cuentas.find((c) => c.id === id)?.nombre ?? "caja";
@@ -61,6 +70,7 @@ async function reunirNotificaciones(perfil: Perfil): Promise<Notificacion[]> {
   // Cada corrección o anulación llega a gerencia, con lo que había antes
   for (const c of cambios) {
     if (yaVista.has(`cambio-${c.id}`)) continue;
+    if (!mesCerrado(c.antes.flujo, c.antes.fecha) && !mesCerrado(c.despues.flujo, c.despues.fecha)) continue;
     notificaciones.push({
       id: `cambio-${c.id}`,
       tono: c.accion === "anulacion" ? "peligro" : "aviso",
@@ -70,11 +80,36 @@ async function reunirNotificaciones(perfil: Perfil): Promise<Notificacion[]> {
       href: "/historial",
     });
   }
-  for (const a of accesos.filter((x) => !x.visto && x.usuario_id !== perfil.id)) {
+  // Columnas de bancos agregadas, renombradas o quitadas desde la hoja del flujo mayor
+  for (const c of columnas) {
+    if (yaVista.has(`columna-${c.id}`) || c.usuario_id === perfil.id) continue;
+    notificaciones.push({
+      id: `columna-${c.id}`,
+      tono: c.accion === "quitar" ? "peligro" : "aviso",
+      titulo: c.accion === "crear" ? "Columna de banco agregada" : c.accion === "quitar" ? "Columna de banco quitada" : "Columna de banco renombrada",
+      texto: `${nombrePerfil(c.usuario_id)} · ${c.accion === "renombrar" ? `${c.antes} → ${c.despues}` : c.accion === "crear" ? c.despues : c.antes} · ${fechaHora(c.fecha)}`,
+      fecha: c.fecha.slice(0, 10),
+      href: "/historial",
+    });
+  }
+  // Correcciones con clave en ventas, metas o planilla de un mes cerrado
+  for (const c of correcciones) {
+    if (yaVista.has(`adm-${c.id}`)) continue;
+    notificaciones.push({
+      id: `adm-${c.id}`,
+      tono: "aviso",
+      titulo: c.hoja === "planilla" ? "Planilla corregida" : c.hoja === "metas" ? "Meta corregida" : "Venta corregida",
+      texto: `${nombrePerfil(c.usuario_id)} · ${c.fila} · ${NOMBRE_CAMPO[c.campo] ?? c.campo}: ${c.antes ?? "—"} → ${c.despues ?? "—"} · ${fechaHora(c.fecha)}`,
+      fecha: c.fecha.slice(0, 10),
+      href: "/historial",
+    });
+  }
+  // Ingresos: solo desde un equipo nuevo (todos los ingresos se ven en Accesos)
+  for (const a of accesos.filter((x) => !x.visto && x.nuevo_dispositivo && x.usuario_id !== perfil.id)) {
     notificaciones.push({
       id: `acceso-${a.id}`,
-      tono: a.nuevo_dispositivo ? "peligro" : "info",
-      titulo: a.nuevo_dispositivo ? `Ingreso desde un equipo nuevo` : `Ingreso al sistema`,
+      tono: "peligro",
+      titulo: "Ingreso desde un equipo nuevo",
       texto: `${nombrePerfil(a.usuario_id)} · ${a.dispositivo ?? ""} ${a.sistema ?? ""} · ${a.navegador ?? ""} · ${fechaHora(a.fecha)}`,
       fecha: a.fecha.slice(0, 10),
       href: "/seguridad",

@@ -42,7 +42,7 @@ async function perfilCacheado(token: string, id: string): Promise<Perfil | null>
   cacheLife(VIDA_CATALOGO);
   const { data, error } = await clienteConToken(token)
     .from("org_perfiles")
-    .select("id, usuario, nombre, cargo, rol")
+    .select("id, usuario, nombre, cargo, rol, negocio_id")
     .eq("id", id)
     .eq("activo", true)
     .maybeSingle();
@@ -69,7 +69,7 @@ async function catalogosCacheado(token: string): Promise<Catalogos> {
     sb.from("fin_subcategorias").select("*").order("orden"),
     sb.from("fin_lineas_pyg").select("*").order("orden"),
     sb.from("fin_parametros").select("*").order("grupo").order("orden"),
-    sb.from("org_perfiles").select("id, usuario, nombre, cargo, rol").order("orden"),
+    sb.from("org_perfiles").select("id, usuario, nombre, cargo, rol, negocio_id").order("orden"),
   ]);
 
   const subcategorias = ((subs.data ?? []) as Subcategoria[]);
@@ -516,4 +516,31 @@ async function aniosCacheado(token: string, actual: number): Promise<number[]> {
     primero.data?.[0]?.fecha ? Number(primero.data[0].fecha.slice(0, 4)) : actual,
   );
   return Array.from({ length: actual - desde + 1 }, (_, i) => actual - i);
+}
+
+export interface CambioColumna {
+  id: number;
+  cuenta_id: number;
+  accion: "crear" | "renombrar" | "quitar";
+  antes: string | null;
+  despues: string | null;
+  usuario_id: string;
+  fecha: string;
+}
+
+/** Columnas de bancos agregadas, renombradas o quitadas desde la hoja del flujo mayor (database/24). */
+export async function leerCambiosColumnas(limite = 200): Promise<CambioColumna[]> {
+  return cambiosColumnasCacheados(await tokenDeSesion(), limite);
+}
+async function cambiosColumnasCacheados(token: string, limite: number): Promise<CambioColumna[]> {
+  "use cache";
+  cacheTag(ETIQUETAS.catalogos);
+  cacheLife(VIDA_DATOS);
+  const { data, error } = await clienteConToken(token).from("fin_cambios_cuentas")
+    .select("id, cuenta_id, accion, antes, despues, usuario_id, fecha").order("id", { ascending: false }).limit(limite);
+  if (error) {
+    if (error.code !== "42P01" && error.code !== "PGRST205") console.error("[cache] columnas:", error.message);
+    return [];
+  }
+  return (data ?? []) as CambioColumna[];
 }

@@ -33,7 +33,7 @@ async function Contenido({ searchParams }: { searchParams: PageProps<"/configura
 
   return (
     <div className="space-y-6">
-      <EncabezadoPagina titulo="Configuración" descripcion="Conceptos del flujo de caja, cuentas, metas y cierres. Solo gerencia." />
+      <EncabezadoPagina titulo="Configuración" />
 
       <nav className="flex flex-wrap gap-2" aria-label="Secciones de configuración">
         {PESTANAS.map((p) => (
@@ -78,9 +78,6 @@ async function Contenido({ searchParams }: { searchParams: PageProps<"/configura
                 </li>
               ))}
             </ul>
-            <p className="border-t border-borde bg-superficie-2 px-5 py-3 text-sm text-tinta-3">
-              Cada rol solo ve lo que le corresponde. Cada persona cambia su propia contraseña en «Mi perfil», haciendo clic en su nombre abajo a la izquierda.
-            </p>
           </div>
         )}
       </Tarjeta>
