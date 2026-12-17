@@ -121,7 +121,7 @@ export async function agregarColaborador(datos: { anio: number; mes: number; are
 
 const TEXTOS = ["cargo", "colaborador", "horario", "dia_descanso"] as const;
 const NUMEROS = ["sueldo_mensual", "horas_dia", "pago_fijo", "dias_trabajados", "dias_descanso", "feriados", "vacaciones", "cumpleanos", "otros",
-  "adelanto", "buena_salud", "inventario", "desc_planilla", "faltas", "tardanza_min", "factor_tardanza"] as const;
+  "adelanto", "buena_salud", "inventario", "desc_planilla", "faltas", "tardanza_min", "factor_tardanza", "otros_desc"] as const;
 
 export async function cambiarPlanilla(datos: { id: number; campo: string; valor: string; clave?: string }): Promise<ResultadoAccion> {
   const perfil = await administracion();

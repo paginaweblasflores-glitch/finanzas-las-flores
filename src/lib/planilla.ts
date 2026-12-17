@@ -3,7 +3,7 @@
  * sueldo por día = sueldo / 30; pago hora = sueldo por día / horas por día;
  * pago = (días trabajados + descanso + feriados) × sueldo por día + vacaciones + cumpleaños + otros
  * (o el pago fijo, si se escribió a mano); tardanza = minutos / 60 × factor × pago hora;
- * sueldo a pagar = pago − adelanto − buena salud − inventario − descuento de planilla − faltas − tardanza.
+ * sueldo a pagar = pago − adelanto − buena salud − inventario − descuento de planilla − faltas − tardanza − otros descuentos.
  */
 export const AREAS = ["ADMINISTRATIVA", "PRODUCCION", "VENTAS", "APOYO"] as const;
 export type Area = (typeof AREAS)[number];
@@ -37,6 +37,7 @@ export interface FilaPlanilla {
   faltas: number;
   tardanza_min: number;
   factor_tardanza: number;
+  otros_desc: number;
 }
 
 export type CampoNumero = Exclude<{ [K in keyof FilaPlanilla]: FilaPlanilla[K] extends number | null ? K : never }[keyof FilaPlanilla], "id" | "orden">;
@@ -47,6 +48,6 @@ export function calcular(f: FilaPlanilla) {
   const porHora = f.horas_dia ? porDia / f.horas_dia : 0;
   const pago = f.pago_fijo ?? (f.dias_trabajados + f.dias_descanso + f.feriados) * porDia + f.vacaciones + f.cumpleanos + f.otros;
   const tardanza = (f.tardanza_min / 60) * f.factor_tardanza * porHora;
-  const descuentos = f.adelanto + f.buena_salud + f.inventario + f.desc_planilla + f.faltas + tardanza;
+  const descuentos = f.adelanto + f.buena_salud + f.inventario + f.desc_planilla + f.faltas + tardanza + f.otros_desc;
   return { porDia, porHora, pago, tardanza, descuentos, neto: pago - descuentos };
 }

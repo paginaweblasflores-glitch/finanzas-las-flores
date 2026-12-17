@@ -26,14 +26,14 @@ export const obtenerSesion = cache(async (): Promise<Perfil> => {
 // ---------------------------------------------------------------------
 export type Modulo =
   | "flujo-mayor" | "flujo-menor" | "bancos" | "resumen" | "perfil"
-  | "indicadores" | "estado-resultados" | "ratios" | "pronostico" | "pronostico-contable" | "caja-bancos" | "historial" | "seguridad" | "configuracion" | "ventas" | "planillas";
+  | "indicadores" | "estado-resultados" | "ratios" | "pronostico" | "pronostico-contable" | "caja-bancos" | "historial" | "seguridad" | "configuracion" | "ventas" | "planillas" | "historicos";
 
 const PERMISOS: Record<Rol, Modulo[]> = {
   // Gerencia no usa los módulos de trabajo de las contadoras: ve todo consolidado en los suyos
-  gerente: ["indicadores", "estado-resultados", "resumen", "ratios", "pronostico", "pronostico-contable", "caja-bancos", "ventas", "planillas", "historial", "seguridad", "configuracion", "perfil"],
+  gerente: ["indicadores", "estado-resultados", "resumen", "ratios", "pronostico", "pronostico-contable", "caja-bancos", "ventas", "planillas", "historicos", "historial", "seguridad", "configuracion", "perfil"],
   flujo_mayor: ["flujo-mayor", "bancos", "resumen", "perfil"],
-  flujo_menor: ["flujo-menor", "resumen", "pronostico-contable", "perfil"],
-  administracion: ["ventas", "planillas", "perfil"],
+  flujo_menor: ["flujo-menor", "resumen", "pronostico-contable", "historicos", "perfil"],
+  administracion: ["ventas", "planillas", "historicos", "perfil"],
 };
 
 export { INICIO };

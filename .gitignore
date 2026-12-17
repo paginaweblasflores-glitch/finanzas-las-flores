@@ -66,3 +66,10 @@ database/40_sunat_las_flores_*.sql
 database/42_servicios_*.sql
 database/43_proveedores_*.sql
 database/44_planilla_*.sql
+database/46_planilla_personas_*.sql
+database/48_entregas_proveedores_*.sql
+database/49_compras_sunat_*.sql
+database/50_planilla_sunat_*.sql
+database/50_vacaciones.sql
+database/51_ventas_historicas.sql
+database/52_servicios_nombres_*.sql

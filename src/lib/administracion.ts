@@ -49,8 +49,8 @@ async function ventasCacheadas(token: string, negocioId: number, anio: number, m
 }
 
 const COLUMNAS_PLANILLA =
-  "id, orden, area, tipo_pago, cargo, colaborador, horario, dia_descanso, sueldo_mensual, horas_dia, pago_fijo, dias_trabajados, dias_descanso, feriados, vacaciones, cumpleanos, otros, adelanto, buena_salud, inventario, desc_planilla, faltas, tardanza_min, factor_tardanza";
-const NUMEROS = ["sueldo_mensual", "horas_dia", "dias_trabajados", "dias_descanso", "feriados", "vacaciones", "cumpleanos", "otros", "adelanto", "buena_salud", "inventario", "desc_planilla", "faltas", "tardanza_min", "factor_tardanza"] as const;
+  "id, orden, area, tipo_pago, cargo, colaborador, horario, dia_descanso, sueldo_mensual, horas_dia, pago_fijo, dias_trabajados, dias_descanso, feriados, vacaciones, cumpleanos, otros, adelanto, buena_salud, inventario, desc_planilla, faltas, tardanza_min, factor_tardanza, otros_desc";
+const NUMEROS = ["sueldo_mensual", "horas_dia", "dias_trabajados", "dias_descanso", "feriados", "vacaciones", "cumpleanos", "otros", "adelanto", "buena_salud", "inventario", "desc_planilla", "faltas", "tardanza_min", "factor_tardanza", "otros_desc"] as const;
 
 export async function leerPlanilla(negocioId: number, anio: number, mes: number): Promise<FilaPlanilla[] | null> {
   return planillaCacheada(await tokenDeSesion(), negocioId, anio, mes);
@@ -121,7 +121,7 @@ export const NOMBRE_CAMPO: Record<string, string> = {
   horario: "Horario", dia_descanso: "Día de descanso", sueldo_mensual: "Sueldo mensual", horas_dia: "Horas por día", pago_fijo: "Pago fijo",
   dias_trabajados: "Días trabajados", dias_descanso: "Días de descanso", feriados: "Feriados", vacaciones: "Vacaciones", cumpleanos: "Cumpleaños",
   otros: "Otros", adelanto: "Adelanto", buena_salud: "Buena salud", inventario: "Inventario", desc_planilla: "Desc. planilla", faltas: "Faltas",
-  tardanza_min: "Tardanza (min)", factor_tardanza: "Factor tardanza",
+  tardanza_min: "Tardanza (min)", factor_tardanza: "Factor tardanza", otros_desc: "Otros descuentos",
 };
 
 export async function leerCorrecciones(limite = 300): Promise<CorreccionAdm[]> {
@@ -178,9 +178,16 @@ async function cuadreCacheado(token: string, que: "ventas" | "planilla", negocio
     if (v.error) throw new Error(`cuadre ventas: ${v.error.message}`);
     for (const x of v.data ?? []) meses[Number(x.fecha.slice(5, 7)) - 1].registrado += numero(x.importe);
   } else {
-    const p = await sb.from("adm_planilla").select(COLUMNAS_PLANILLA + ", mes").eq("negocio_id", negocioId).eq("anio", anio).limit(10000);
-    if (p.error) return faltaTabla(p.error) ? null : Promise.reject(new Error(p.error.message));
-    for (const f of (p.data ?? []) as unknown as Record<string, unknown>[]) {
+    // Por partes: la base entrega a lo más 1000 filas por consulta y un año de planilla tiene más
+    const todas: Record<string, unknown>[] = [];
+    for (let desdeFila = 0; ; desdeFila += 1000) {
+      const p = await sb.from("adm_planilla").select(COLUMNAS_PLANILLA + ", mes").eq("negocio_id", negocioId).eq("anio", anio)
+        .order("id").range(desdeFila, desdeFila + 999);
+      if (p.error) return faltaTabla(p.error) ? null : Promise.reject(new Error(p.error.message));
+      todas.push(...(p.data as unknown as Record<string, unknown>[]));
+      if (p.data.length < 1000) break;
+    }
+    for (const f of todas) {
       const fila = { ...f, pago_fijo: f.pago_fijo === null ? null : numero(f.pago_fijo as string) } as Record<string, unknown>;
       for (const k of NUMEROS) fila[k] = numero(f[k] as string);
       meses[Number(f.mes) - 1].registrado += calcular(fila as unknown as FilaPlanilla).neto;

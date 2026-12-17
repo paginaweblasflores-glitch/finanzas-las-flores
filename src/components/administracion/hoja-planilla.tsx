@@ -62,8 +62,9 @@ export const GRUPOS: { titulo: string; color: string; columnas: Columna[] }[] = 
     { tipo: "numero", campo: "desc_planilla", titulo: "DESC. X PLANILLA", ancho: 84 },
     { tipo: "numero", campo: "faltas", titulo: "FALTAS", ancho: 74 },
     { tipo: "numero", campo: "tardanza_min", titulo: "T/A (MIN)", ancho: 62 },
-    { tipo: "numero", campo: "factor_tardanza", titulo: "FACTOR T/A", ancho: 58 },
+    { tipo: "numero", campo: "factor_tardanza", titulo: "FACTOR T/A", ancho: 58, decimales: 4 },
     { tipo: "calculo", titulo: "PRECIO X T/A", ancho: 80, valor: (f) => calcular(f).tardanza },
+    { tipo: "numero", campo: "otros_desc", titulo: "OTROS DESC.", ancho: 80 },
     { tipo: "calculo", titulo: "TOTAL DESC.", ancho: 88, valor: (f) => calcular(f).descuentos },
   ] },
   { titulo: "NETO", color: "bg-[#00b050] text-black", columnas: [
@@ -206,7 +207,7 @@ export function HojaPlanilla({ filas, personal = [], periodo, anios, empresa, no
                     {COLUMNAS.map((c) => (
                       <td key={c.titulo} className={cx(borde, "cifra bg-[#f3f3f3] px-1.5 text-right")}>
                         {c.titulo === "PAGO" ? cifra(suma.pago) : c.titulo === "TOTAL DESC." ? cifra(suma.descuentos) : c.titulo === "SUELDO A PAGAR" ? cifra(suma.neto)
-                          : c.tipo === "numero" && ["sueldo_mensual", "adelanto", "desc_planilla", "faltas", "vacaciones", "cumpleanos", "otros", "inventario", "buena_salud"].includes(c.campo)
+                          : c.tipo === "numero" && ["sueldo_mensual", "adelanto", "desc_planilla", "faltas", "vacaciones", "cumpleanos", "otros", "inventario", "buena_salud", "otros_desc"].includes(c.campo)
                             ? cifra(deArea.reduce((s, f) => s + (f[c.campo] ?? 0), 0)) : ""}
                       </td>
                     ))}
@@ -291,7 +292,7 @@ export function HojaPlanilla({ filas, personal = [], periodo, anios, empresa, no
                     {COLUMNAS.map((c) => (
                       <td key={c.titulo} className={cx(borde, "cifra bg-[#f3f3f3] px-1.5 text-right")}>
                         {c.titulo === "PAGO" ? cifra(suma.pago) : c.titulo === "TOTAL DESC." ? cifra(suma.descuentos) : c.titulo === "SUELDO A PAGAR" ? cifra(suma.neto)
-                          : c.tipo === "numero" && ["sueldo_mensual", "adelanto", "desc_planilla", "faltas", "vacaciones", "cumpleanos", "otros", "inventario", "buena_salud"].includes(c.campo)
+                          : c.tipo === "numero" && ["sueldo_mensual", "adelanto", "desc_planilla", "faltas", "vacaciones", "cumpleanos", "otros", "inventario", "buena_salud", "otros_desc"].includes(c.campo)
                             ? cifra(deArea.reduce((s, f) => s + (f[c.campo] ?? 0), 0)) : ""}
                       </td>
                     ))}

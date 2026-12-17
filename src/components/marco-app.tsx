@@ -5,7 +5,7 @@ import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { createContext, Suspense, use, useEffect, useRef, useState, useTransition, type ReactNode } from "react";
 import {
-  Bell, FileSpreadsheet, Gauge, History, Landmark, LogOut, Menu, PanelLeftClose, PanelLeftOpen, Percent, Settings, Sheet, ShieldCheck, Store, Users,
+  Archive, Bell, FileSpreadsheet, Gauge, History, Landmark, LogOut, Menu, PanelLeftClose, PanelLeftOpen, Percent, Settings, Sheet, ShieldCheck, Store, Users,
   CalendarRange, Table2, TrendingUp, X, type LucideIcon,
 } from "lucide-react";
 import { descartarNotificaciones } from "@/app/(app)/actions";
@@ -45,6 +45,7 @@ const GRUPOS: { titulo: string; items: ItemMenu[] }[] = [
       { href: "/caja-bancos", etiqueta: "Tesorería", icono: Landmark, roles: ["gerente"] },
       { href: "/ventas", etiqueta: "Ventas del día", icono: Store, roles: ["gerente"] },
       { href: "/planillas", etiqueta: "Planillas", icono: Users, roles: ["gerente"] },
+      { href: "/historicos", etiqueta: "Detalle histórico", icono: Archive, roles: ["gerente"] },
     ],
   },
   {
@@ -65,6 +66,7 @@ const GRUPOS: { titulo: string; items: ItemMenu[] }[] = [
       { href: "/pronostico-contable", etiqueta: "Pronóstico", icono: CalendarRange, roles: ["flujo_menor"] },
       { href: "/ventas", etiqueta: "Ventas del día", icono: Store, roles: ["administracion"] },
       { href: "/planillas", etiqueta: "Planillas", icono: Users, roles: ["administracion"] },
+      { href: "/historicos", etiqueta: "Detalle histórico", icono: Archive, roles: ["flujo_menor", "administracion"] },
     ],
   },
 ];
