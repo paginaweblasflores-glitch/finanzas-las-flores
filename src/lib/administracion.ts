@@ -72,6 +72,32 @@ async function planillaCacheada(token: string, negocioId: number, anio: number, 
   });
 }
 
+/** Cargos y nombres de los últimos 12 meses de la empresa, por planilla: para sugerirlos al escribir. */
+export interface Personal { area: FilaPlanilla["area"]; cargo: string; colaborador: string }
+export async function leerPersonal(negocioId: number, anio: number, mes: number): Promise<Personal[]> {
+  return personalCacheado(await tokenDeSesion(), negocioId, anio, mes);
+}
+async function personalCacheado(token: string, negocioId: number, anio: number, mes: number): Promise<Personal[]> {
+  "use cache";
+  cacheTag(ETIQUETA_ADMINISTRACION);
+  cacheLife(VIDA);
+  const desde = (anio - 1) * 100 + mes;
+  const { data, error } = await clienteConToken(token).from("adm_planilla").select("area, cargo, colaborador, anio, mes")
+    .eq("negocio_id", negocioId).gte("anio", anio - 1).lte("anio", anio).neq("colaborador", "")
+    .order("anio", { ascending: false }).order("mes", { ascending: false });
+  if (error) return [];
+  const vistos = new Set<string>();
+  const lista: Personal[] = [];
+  for (const f of data ?? []) {
+    if (f.anio * 100 + f.mes < desde || f.anio * 100 + f.mes > anio * 100 + mes) continue;
+    const k = `${f.area}|${f.cargo}|${f.colaborador}`;
+    if (vistos.has(k)) continue;
+    vistos.add(k);
+    lista.push({ area: f.area, cargo: f.cargo, colaborador: f.colaborador });
+  }
+  return lista;
+}
+
 // ---------------------------------------------------------------------
 // Historial de correcciones de meses cerrados (database/23)
 // ---------------------------------------------------------------------

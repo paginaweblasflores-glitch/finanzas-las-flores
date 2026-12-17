@@ -143,11 +143,33 @@ export async function cambiarPlanilla(datos: { id: number; campo: string; valor:
   } else return { ok: false, error: "Esa columna se calcula sola." };
 
   const sb = await crearClienteServidor();
-  const fila = await sb.from("adm_planilla").select("anio, mes").eq("id", d.data.id).maybeSingle();
+  const fila = await sb.from("adm_planilla").select("anio, mes, area, colaborador, horario, dia_descanso, sueldo_mensual").eq("id", d.data.id).maybeSingle();
   if (fila.error) return error(fila.error, "cambiar");
   if (!fila.data) return { ok: false, error: "Esa fila ya no existe o es de otra empresa." };
+  const cambios: Record<string, string | number | null> = { [campo]: nuevo };
+  // Planilla y cargo: el nombre (y su horario, descanso y sueldo) sale solo si ese cargo lo tiene una sola persona
+  if (campo === "cargo" && nuevo && !fila.data.colaborador) Object.assign(cambios, await quienTieneCargo(sb, perfil.negocio_id!, fila.data, String(nuevo)));
   return escribir(sb, mesCerrado(fila.data.anio, fila.data.mes), d.data.clave, "cambiar", () =>
-    sb.from("adm_planilla").update({ [campo]: nuevo, actualizado_por: perfil.id, actualizado_en: new Date().toISOString() }).eq("id", d.data.id));
+    sb.from("adm_planilla").update({ ...cambios, actualizado_por: perfil.id, actualizado_en: new Date().toISOString() }).eq("id", d.data.id));
+}
+
+/** El colaborador que tuvo ese cargo en esa planilla el último mes en que alguien lo tuvo; nada si eran varios. */
+async function quienTieneCargo(sb: Cliente, negocio: number,
+  fila: { anio: number; mes: number; area: string; horario: string; dia_descanso: string; sueldo_mensual: number | string }, cargo: string) {
+  const { data } = await sb.from("adm_planilla").select("anio, mes, colaborador, horario, dia_descanso, sueldo_mensual, horas_dia")
+    .eq("negocio_id", negocio).eq("area", fila.area).eq("cargo", cargo).neq("colaborador", "")
+    .lte("anio", fila.anio).order("anio", { ascending: false }).order("mes", { ascending: false }).limit(20);
+  const previas = (data ?? []).filter((x) => x.anio * 100 + x.mes <= fila.anio * 100 + fila.mes);
+  if (!previas.length) return {};
+  const ultimo = previas.filter((x) => x.anio === previas[0].anio && x.mes === previas[0].mes);
+  if (new Set(ultimo.map((x) => x.colaborador)).size !== 1) return {};
+  const p = ultimo[0];
+  return {
+    colaborador: p.colaborador,
+    ...(fila.horario ? {} : { horario: p.horario }),
+    ...(fila.dia_descanso ? {} : { dia_descanso: p.dia_descanso }),
+    ...(Number(fila.sueldo_mensual) ? {} : { sueldo_mensual: p.sueldo_mensual, horas_dia: p.horas_dia }),
+  };
 }
 
 export async function quitarColaborador(id: number): Promise<ResultadoAccion> {

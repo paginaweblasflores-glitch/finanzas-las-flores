@@ -5,6 +5,7 @@ import { useRef, useState, useTransition, type ReactNode } from "react";
 import { agregarColaborador, cambiarPlanilla, copiarMesAnterior, quitarColaborador } from "@/app/(app)/administracion/actions";
 import { avisar } from "@/components/avisos";
 import { claseBoton } from "@/components/ui";
+import type { Personal } from "@/lib/administracion";
 import { AREAS, calcular, NOMBRE_AREA, NOMBRE_TIPO, TIPOS_PAGO, type Area, type CampoNumero, type FilaPlanilla } from "@/lib/planilla";
 import type { ResultadoAccion } from "@/lib/tipos";
 import { cx, MESES, monto } from "@/lib/utils";
@@ -18,14 +19,19 @@ const cifra = (v: number) => (Math.abs(v) < 0.005 ? "" : monto(v));
 
 type Columna =
   | { tipo: "texto"; campo: "cargo" | "colaborador" | "horario" | "dia_descanso"; titulo: string; ancho: number }
+  | { tipo: "pago"; titulo: string; ancho: number }
   | { tipo: "numero"; campo: CampoNumero; titulo: string; ancho: number; decimales?: number }
   | { tipo: "calculo"; titulo: string; ancho: number; valor: (f: FilaPlanilla) => number; fuerte?: boolean };
 
-/** Grupos de columnas en el orden de su Excel: datos, cálculo, días, bonos, pago, descuentos y sueldo a pagar. */
+/**
+ * Grupos de columnas: primero la planilla (columna fija), luego cargo, nombre y qué se le paga, como pidió gerencia;
+ * después cálculo, días, bonos, pago, descuentos y sueldo a pagar, como en su Excel.
+ */
 export const GRUPOS: { titulo: string; color: string; columnas: Columna[] }[] = [
   { titulo: "COLABORADOR", color: "bg-[#1f3864] text-white", columnas: [
     { tipo: "texto", campo: "cargo", titulo: "CARGO", ancho: 130 },
     { tipo: "texto", campo: "colaborador", titulo: "COLABORADOR", ancho: 230 },
+    { tipo: "pago", titulo: "QUÉ SE PAGA", ancho: 124 },
     { tipo: "texto", campo: "horario", titulo: "HORARIO", ancho: 120 },
     { tipo: "texto", campo: "dia_descanso", titulo: "DÍA DESCANSO", ancho: 96 },
   ] },
@@ -75,8 +81,10 @@ const sumar = (filas: FilaPlanilla[]) =>
  * Cada fila es un colaborador; las columnas en verde, amarillo, celeste y salmón son las de su Excel,
  * y las que no se escriben se calculan solas con sus mismas fórmulas.
  */
-export function HojaPlanilla({ filas, periodo, anios, empresa, nombreEmpresa, registra, cerrado }: {
+export function HojaPlanilla({ filas, personal = [], periodo, anios, empresa, nombreEmpresa, registra, cerrado }: {
   filas: FilaPlanilla[];
+  /** Cargos y nombres de meses anteriores, para sugerirlos al escribir. */
+  personal?: Personal[];
   periodo: string;
   anios: number[];
   empresa?: string;
@@ -106,15 +114,26 @@ export function HojaPlanilla({ filas, periodo, anios, empresa, nombreEmpresa, re
 
   const idCelda = (id: number, campo: string) => `planilla-${id}-${campo}`;
 
+  const sugerencias = registra && AREAS.map((a) => {
+    const deArea = personal.filter((p) => p.area === a);
+    return (
+      <div key={a} hidden>
+        <datalist id={`cargos-${a}`}>{[...new Set(deArea.map((p) => p.cargo).filter(Boolean))].map((c) => <option key={c} value={c} />)}</datalist>
+        <datalist id={`nombres-${a}`}>{[...new Set(deArea.map((p) => p.colaborador))].map((c) => <option key={c} value={c} />)}</datalist>
+      </div>
+    );
+  });
+
   return (
     <div className="space-y-4">
-      {/* Resumen por área: lo que la gerencia compara con lo pagado en PLANILLA */}
+      {sugerencias}
+      {/* Resumen por planilla: lo que la gerencia compara con lo pagado en PLANILLA */}
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
         {[...AREAS.map((a) => ({ a: NOMBRE_AREA[a], f: filas.filter((x) => x.area === a), clave: a as Area | "TODAS" })), { a: "TOTAL", f: filas, clave: "TODAS" as const }].map(({ a, f, clave }) => (
           <button key={a} type="button" onClick={() => setArea(clave)} aria-pressed={area === clave}
             className={cx("rounded-lg border bg-white px-4 py-3 text-left shadow-tarjeta transition hover:border-primario/50",
               area === clave ? "border-primario ring-2 ring-primario/20" : "border-borde-fuerte")}>
-            <span className="block text-[11px] font-bold uppercase tracking-wide text-tinta-3">{a} · {f.length} {f.length === 1 ? "persona" : "personas"}</span>
+            <span className="block text-[11px] font-bold uppercase tracking-wide text-tinta-3">{clave === "TODAS" ? "TOTAL" : `PLANILLA ${a}`} · {f.length} {f.length === 1 ? "persona" : "personas"}</span>
             <span className="cifra mt-1 block text-lg font-bold text-tinta">S/ {monto(sumar(f).neto)}</span>
             <span className="block text-xs text-tinta-3">a pagar · pago {monto(sumar(f).pago)}</span>
           </button>
@@ -157,9 +176,9 @@ export function HojaPlanilla({ filas, periodo, anios, empresa, nombreEmpresa, re
               </tr>
               <tr>
                 <th scope="col" className={cx(borde, "fija-clara sticky left-0 z-30 h-11 bg-[#d9e1f2] px-1 text-center font-bold")}>N°</th>
-                <th scope="col" className={cx(borde, "fija-clara fija-fin sticky left-10 z-30 bg-[#d9e1f2] px-1.5 text-left font-bold")}>TIPO DE PAGO</th>
+                <th scope="col" className={cx(borde, "fija-clara fija-fin sticky left-10 z-30 bg-[#d9e1f2] px-1.5 text-left font-bold")}>PLANILLA</th>
                 {COLUMNAS.map((c) => (
-                  <th key={c.titulo} scope="col" className={cx(borde, "px-1.5 text-[10.5px] font-bold leading-tight", c.tipo === "calculo" ? "bg-[#e8edf7]" : "bg-[#d9e1f2]", c.tipo !== "texto" && "text-right")}>{c.titulo}</th>
+                  <th key={c.titulo} scope="col" className={cx(borde, "px-1.5 text-[10.5px] font-bold leading-tight", c.tipo === "calculo" ? "bg-[#e8edf7]" : "bg-[#d9e1f2]", (c.tipo === "numero" || c.tipo === "calculo") && "text-right")}>{c.titulo}</th>
                 ))}
                 {editable && <th className={cx(borde, "bg-[#d9e1f2]")}><span className="sr-only">Quitar</span></th>}
               </tr>
@@ -242,9 +261,9 @@ export function HojaPlanilla({ filas, periodo, anios, empresa, nombreEmpresa, re
               </tr>
               <tr>
                 <th scope="col" className={cx(borde, "fija-clara sticky left-0 z-30 h-11 bg-[#d9e1f2] px-1 text-center font-bold")}>N°</th>
-                <th scope="col" className={cx(borde, "fija-clara fija-fin sticky left-10 z-30 bg-[#d9e1f2] px-1.5 text-left font-bold")}>TIPO DE PAGO</th>
+                <th scope="col" className={cx(borde, "fija-clara fija-fin sticky left-10 z-30 bg-[#d9e1f2] px-1.5 text-left font-bold")}>PLANILLA</th>
                 {COLUMNAS.map((c) => (
-                  <th key={c.titulo} scope="col" className={cx(borde, "px-1.5 text-[10.5px] font-bold leading-tight", c.tipo === "calculo" ? "bg-[#e8edf7]" : "bg-[#d9e1f2]", c.tipo !== "texto" && "text-right")}>{c.titulo}</th>
+                  <th key={c.titulo} scope="col" className={cx(borde, "px-1.5 text-[10.5px] font-bold leading-tight", c.tipo === "calculo" ? "bg-[#e8edf7]" : "bg-[#d9e1f2]", (c.tipo === "numero" || c.tipo === "calculo") && "text-right")}>{c.titulo}</th>
                 ))}
                 {editable && <th className={cx(borde, "bg-[#d9e1f2]")}><span className="sr-only">Quitar</span></th>}
               </tr>
@@ -316,9 +335,15 @@ function Fila({ f, n, editable, conClave, gestiona, ocupado, idCelda, abajo, qui
   const guardar = (campo: string) => (valor: string, clave?: string) => cambiarPlanilla({ id: f.id, campo, valor, clave });
   const celda = (c: Columna): ReactNode => {
     if (c.tipo === "calculo") return <span className={cx("cifra block px-1.5 text-right", c.fuerte && "font-bold")}>{cifra(c.valor(f))}</span>;
-    if (c.tipo === "texto") {
+    if (c.tipo === "pago") {
       return editable
-        ? <CeldaTexto id={idCelda(f.id, c.campo)} valor={f[c.campo]} conClave={conClave} etiqueta={`${c.titulo} de la fila ${n}`} guardar={guardar(c.campo)} />
+        ? <SelectLista valor={f.tipo_pago} etiqueta={`Qué se paga en la fila ${n}`} opciones={TIPOS_PAGO.map((t) => [t, NOMBRE_TIPO[t]])} conClave={conClave} guardar={guardar("tipo_pago")} />
+        : <span className="block px-1.5 text-[11.5px] font-semibold">{NOMBRE_TIPO[f.tipo_pago]}</span>;
+    }
+    if (c.tipo === "texto") {
+      const lista = c.campo === "cargo" ? `cargos-${f.area}` : c.campo === "colaborador" ? `nombres-${f.area}` : undefined;
+      return editable
+        ? <CeldaTexto id={idCelda(f.id, c.campo)} valor={f[c.campo]} lista={lista} conClave={conClave} etiqueta={`${c.titulo} de la fila ${n}`} guardar={guardar(c.campo)} />
         : <span className="block truncate px-1.5" title={f[c.campo]}>{f[c.campo]}</span>;
     }
     const v = f[c.campo];
@@ -332,8 +357,8 @@ function Fila({ f, n, editable, conClave, gestiona, ocupado, idCelda, abajo, qui
       <td className={cx(borde, "sticky left-0 z-10 h-[30px] bg-white px-1 text-center text-tinta-3 group-hover:bg-[#f4f9f6]")}>{n}</td>
       <td className={cx(borde, "fija-fin sticky left-10 z-10 bg-white p-0 group-hover:bg-[#f4f9f6]")}>
         {editable
-          ? <SelectTipo valor={f.tipo_pago} n={n} conClave={conClave} guardar={guardar("tipo_pago")} />
-          : <span className="block px-1.5 text-[11.5px] font-semibold">{NOMBRE_TIPO[f.tipo_pago]}</span>}
+          ? <SelectLista valor={f.area} etiqueta={`Planilla de la fila ${n}`} opciones={AREAS.map((a) => [a, NOMBRE_AREA[a]])} conClave={conClave} guardar={guardar("area")} />
+          : <span className="block px-1.5 text-[11.5px] font-semibold">{NOMBRE_AREA[f.area]}</span>}
       </td>
       {COLUMNAS.map((c) => (
         <td key={c.titulo} className={cx(borde, "h-[30px] p-0", c.tipo === "calculo" && "bg-[#f5f7fb]", c.tipo === "calculo" && c.fuerte && "bg-[#e8edf7]")}>{celda(c)}</td>
@@ -354,13 +379,13 @@ function Fila({ f, n, editable, conClave, gestiona, ocupado, idCelda, abajo, qui
 
 type Guardar = (valor: string, clave?: string) => Promise<ResultadoAccion>;
 
-/** Tipo de pago. En un mes cerrado, doble clic y la clave para cambiarlo. */
-function SelectTipo({ valor, n, conClave, guardar }: { valor: FilaPlanilla["tipo_pago"]; n: number; conClave: boolean; guardar: Guardar }) {
+/** Planilla o qué se paga: lista para elegir. En un mes cerrado, doble clic y la clave para cambiarlo. */
+function SelectLista({ valor, etiqueta, opciones, conClave, guardar }: { valor: string; etiqueta: string; opciones: [string, string][]; conClave: boolean; guardar: Guardar }) {
   const ref = useRef<HTMLSelectElement>(null);
   const c = useClaveCelda(conClave, ref);
   return (
     <>
-      <select ref={ref} aria-label={`Tipo de pago de la fila ${n}`} value={valor} tabIndex={c.bloqueada ? -1 : undefined}
+      <select ref={ref} aria-label={etiqueta} value={valor} tabIndex={c.bloqueada ? -1 : undefined}
         onMouseDown={(e) => { if (c.bloqueada) e.preventDefault(); }}
         onKeyDown={(e) => { if (c.bloqueada && e.key !== "Tab") e.preventDefault(); }}
         onDoubleClick={c.pedir}
@@ -370,7 +395,7 @@ function SelectTipo({ valor, n, conClave, guardar }: { valor: FilaPlanilla["tipo
           guardar(e.target.value, clave).then((r) => { if (!r.ok) avisar(r.error, "error"); c.soltar(); });
         }}
         className={cx("h-full w-full bg-transparent px-1 text-[11.5px] font-semibold uppercase outline-none", c.bloqueada ? "cursor-default" : "focus:shadow-[inset_0_0_0_2px_#1a7f43]")}>
-        {TIPOS_PAGO.map((t) => <option key={t} value={t}>{NOMBRE_TIPO[t]}</option>)}
+        {opciones.map(([v, t]) => <option key={v} value={v}>{t}</option>)}
       </select>
       {c.dialogo}
     </>
@@ -378,14 +403,14 @@ function SelectTipo({ valor, n, conClave, guardar }: { valor: FilaPlanilla["tipo
 }
 
 /** Celda de texto: se guarda en mayúsculas al salir de ella. En un mes cerrado, doble clic y la clave. */
-function CeldaTexto({ id, valor, conClave, etiqueta, guardar }: { id: string; valor: string; conClave: boolean; etiqueta: string; guardar: Guardar }) {
+function CeldaTexto({ id, valor, lista, conClave, etiqueta, guardar }: { id: string; valor: string; lista?: string; conClave: boolean; etiqueta: string; guardar: Guardar }) {
   const ref = useRef<HTMLInputElement>(null);
   const [texto, setTexto] = useState<string | null>(null);
   const [guardando, iniciar] = useTransition();
   const c = useClaveCelda(conClave, ref);
   return (
     <>
-      <input ref={ref} id={id} aria-label={etiqueta} autoComplete="off" value={texto ?? valor} title={valor} readOnly={c.bloqueada}
+      <input ref={ref} id={id} aria-label={etiqueta} autoComplete="off" list={c.bloqueada ? undefined : lista} value={texto ?? valor} title={valor} readOnly={c.bloqueada}
         tabIndex={c.bloqueada ? -1 : undefined}
         onMouseDown={(e) => { if (c.bloqueada) e.preventDefault(); }}
         onDoubleClick={c.pedir}

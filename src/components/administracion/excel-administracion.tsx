@@ -50,27 +50,26 @@ function excelPlanilla(filas: FilaPlanilla[], periodo: string, empresa: string) 
   const columnas = GRUPOS.flatMap((g) => g.columnas.map((c) => ({ c, ...colorDe(g.color) })));
   const orden = AREAS.flatMap((a) => filas.filter((f) => f.area === a));
   const valor = (c: (typeof columnas)[number]["c"], f: FilaPlanilla): CeldaExcel =>
-    c.tipo === "texto" ? f[c.campo].toUpperCase() : c.tipo === "calculo" ? vacio(c.valor(f)) : f[c.campo] === null ? "" : vacio(f[c.campo] as number);
+    c.tipo === "texto" ? f[c.campo].toUpperCase() : c.tipo === "pago" ? NOMBRE_TIPO[f.tipo_pago] : c.tipo === "calculo" ? vacio(c.valor(f)) : f[c.campo] === null ? "" : vacio(f[c.campo] as number);
   const suma = (c: (typeof columnas)[number]["c"]): CeldaExcel =>
     c.tipo === "calculo" && c.fuerte ? vacio(orden.reduce((s, f) => s + c.valor(f), 0))
       : c.tipo === "calculo" && c.titulo === "TOTAL DESC." ? vacio(orden.reduce((s, f) => s + calcular(f).descuentos, 0)) : "";
 
-  const titulos = Array<string>(columnas.length + 3).fill("");
+  const titulos = Array<string>(columnas.length + 2).fill("");
   titulos[0] = `PLANILLA · ${empresa} · ${mesTexto(periodo)}`;
   descargar(libroExcel({
     hoja: mesTexto(periodo),
     titulos,
     columnas: [
       { titulo: "N.º", ancho: 6, fondo: "F0F0F0", letraBlanca: false },
-      { titulo: "ÁREA", ancho: 16, fondo: "1F3864", letraBlanca: true },
-      { titulo: "TIPO DE PAGO", ancho: 16, fondo: "1F3864", letraBlanca: true },
+      { titulo: "PLANILLA", ancho: 16, fondo: "1F3864", letraBlanca: true },
       ...columnas.map(({ c, fondo, letraBlanca }) => ({ titulo: c.titulo, ancho: Math.max(9, Math.round(c.ancho / 7)), fondo, letraBlanca })),
     ],
     filas: [
-      ...orden.map((f, i) => ({ celdas: [{ entero: i + 1 }, NOMBRE_AREA[f.area], NOMBRE_TIPO[f.tipo_pago], ...columnas.map(({ c }) => valor(c, f))] as CeldaExcel[] })),
-      { celdas: ["", "TOTAL", "", ...columnas.map(({ c }) => (c.tipo === "texto" && c.campo === "colaborador" ? `${orden.length} PERSONAS` : suma(c)))], negrita: true },
+      ...orden.map((f, i) => ({ celdas: [{ entero: i + 1 }, NOMBRE_AREA[f.area], ...columnas.map(({ c }) => valor(c, f))] as CeldaExcel[] })),
+      { celdas: ["", "TOTAL", ...columnas.map(({ c }) => (c.tipo === "texto" && c.campo === "colaborador" ? `${orden.length} PERSONAS` : suma(c)))], negrita: true },
     ],
-    fijas: 5,
+    fijas: 4,
   }), nombreArchivo("planilla", empresa, periodo));
 }
 
