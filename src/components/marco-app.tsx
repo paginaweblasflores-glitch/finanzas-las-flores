@@ -6,7 +6,7 @@ import { usePathname, useSearchParams } from "next/navigation";
 import { createContext, Suspense, use, useEffect, useRef, useState, useTransition, type ReactNode } from "react";
 import {
   Bell, FileSpreadsheet, Gauge, History, Landmark, LogOut, Menu, PanelLeftClose, PanelLeftOpen, Percent, Settings, Sheet, ShieldCheck, Store, Users,
-  Table2, TrendingUp, X, type LucideIcon,
+  CalendarRange, Table2, TrendingUp, X, type LucideIcon,
 } from "lucide-react";
 import { descartarNotificaciones } from "@/app/(app)/actions";
 import { cerrarSesion } from "@/app/login/actions";
@@ -41,6 +41,7 @@ const GRUPOS: { titulo: string; items: ItemMenu[] }[] = [
       { href: "/resumen", etiqueta: "Tabla dinámica", icono: Table2, roles: ["gerente"] },
       { href: "/ratios", etiqueta: "Ratios financieros", icono: Percent, roles: ["gerente"] },
       { href: "/pronostico", etiqueta: "Pronóstico y demanda", icono: TrendingUp, roles: ["gerente"] },
+      { href: "/pronostico-contable", etiqueta: "Pronóstico contable", icono: CalendarRange, roles: ["gerente"] },
       { href: "/caja-bancos", etiqueta: "Tesorería", icono: Landmark, roles: ["gerente"] },
       { href: "/ventas", etiqueta: "Ventas del día", icono: Store, roles: ["gerente"] },
       { href: "/planillas", etiqueta: "Planillas", icono: Users, roles: ["gerente"] },
@@ -61,6 +62,7 @@ const GRUPOS: { titulo: string; items: ItemMenu[] }[] = [
       { href: "/bancos", etiqueta: "Resumen de bancos", icono: Landmark, roles: ["flujo_mayor"] },
       { href: "/flujo-menor", etiqueta: "Flujo de caja", icono: Sheet, roles: ["flujo_menor"] },
       { href: "/resumen", etiqueta: "Tabla dinámica", icono: Table2, roles: ["flujo_mayor", "flujo_menor"] },
+      { href: "/pronostico-contable", etiqueta: "Pronóstico", icono: CalendarRange, roles: ["flujo_menor"] },
       { href: "/ventas", etiqueta: "Ventas del día", icono: Store, roles: ["administracion"] },
       { href: "/planillas", etiqueta: "Planillas", icono: Users, roles: ["administracion"] },
     ],

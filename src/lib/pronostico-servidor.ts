@@ -1,0 +1,76 @@
+/**
+ * Lectura del pronóstico contable (database/29) y de lo pagado de verdad en el flujo menor,
+ * con la misma caché por usuario que el resto del sistema: Supabase aplica RLS con su token
+ * (cada jefe contable solo ve su empresa; gerencia, todas).
+ */
+import { cacheLife, cacheTag } from "next/cache";
+import { esquemaSupuestos, type Cuota, type Supuestos } from "@/lib/pronostico";
+import { clienteConToken, tokenDeSesion } from "@/lib/supabase/token";
+import { numero } from "@/lib/utils";
+
+export const ETIQUETA_PRONOSTICO = "pronostico";
+const VIDA = { stale: 30, revalidate: 120, expire: 900 };
+
+const faltaTabla = (e: { code?: string } | null) => e?.code === "42P01" || e?.code === "PGRST205";
+
+export interface DatosPronostico {
+  /** null: falta ejecutar database/29. */
+  listo: boolean;
+  /** Años con pronóstico de esta empresa. */
+  anios: number[];
+  supuestos: Supuestos | null;
+  cuotas: Cuota[];
+  actualizadoEn: string | null;
+}
+
+export async function leerPronostico(negocioId: number, anio: number): Promise<DatosPronostico> {
+  return pronosticoCacheado(await tokenDeSesion(), negocioId, anio);
+}
+async function pronosticoCacheado(token: string, negocioId: number, anio: number): Promise<DatosPronostico> {
+  "use cache";
+  cacheTag(ETIQUETA_PRONOSTICO);
+  cacheLife(VIDA);
+  const sb = clienteConToken(token);
+  const [s, c] = await Promise.all([
+    sb.from("pro_supuestos").select("anio, datos, actualizado_en").eq("negocio_id", negocioId).order("anio"),
+    sb.from("pro_cuotas").select("id, prestamo, vencimiento, amortizacion, interes, seguro, cuota").eq("negocio_id", negocioId).eq("anio", anio).order("vencimiento").order("prestamo"),
+  ]);
+  if (faltaTabla(s.error) || faltaTabla(c.error)) return { listo: false, anios: [], supuestos: null, cuotas: [], actualizadoEn: null };
+  if (s.error) throw new Error(`pronóstico: ${s.error.message}`);
+  if (c.error) throw new Error(`cuotas: ${c.error.message}`);
+  const delAnio = (s.data ?? []).find((x) => x.anio === anio);
+  const leido = delAnio ? esquemaSupuestos.safeParse(delAnio.datos) : null;
+  return {
+    listo: true,
+    anios: (s.data ?? []).map((x) => x.anio),
+    supuestos: leido?.success ? leido.data : null,
+    cuotas: (c.data ?? []).map((x) => ({ ...x, amortizacion: numero(x.amortizacion), interes: numero(x.interes), seguro: numero(x.seguro), cuota: numero(x.cuota) })),
+    actualizadoEn: delAnio?.actualizado_en ?? null,
+  };
+}
+
+/** Lo pagado en el flujo menor de la empresa, por concepto y mes del año: concepto → 12 montos. */
+export async function leerPagadoMenor(negocioId: number, anio: number, subcategorias: Map<number, string>): Promise<Record<string, number[]>> {
+  const filas = await pagadoCacheado(await tokenDeSesion(), negocioId, anio);
+  const r: Record<string, number[]> = {};
+  for (const f of filas) {
+    const concepto = subcategorias.get(f.subcategoria_id);
+    if (!concepto) continue;
+    (r[concepto] ??= Array<number>(12).fill(0))[f.mes - 1] += f.importe;
+  }
+  return r;
+}
+async function pagadoCacheado(token: string, negocioId: number, anio: number) {
+  "use cache";
+  cacheTag(ETIQUETA_PRONOSTICO, "movimientos");
+  cacheLife(VIDA);
+  const sb = clienteConToken(token);
+  const cajas = await sb.from("fin_cuentas").select("id").eq("negocio_id", negocioId).eq("tipo", "caja_menor");
+  const ids = (cajas.data ?? []).map((c) => c.id);
+  if (!ids.length) return [];
+  const { data, error } = await sb.from("fin_movimientos").select("fecha, importe, subcategoria_id")
+    .eq("flujo", "menor").eq("tipo", "egreso").in("cuenta_id", ids).eq("anulado", false).neq("estado", "rechazado")
+    .gte("fecha", `${anio}-01-01`).lte("fecha", `${anio}-12-31`).not("subcategoria_id", "is", null).limit(20000);
+  if (error) throw new Error(`pagado: ${error.message}`);
+  return (data ?? []).map((m) => ({ mes: Number(m.fecha.slice(5, 7)), importe: numero(m.importe), subcategoria_id: m.subcategoria_id as number }));
+}
