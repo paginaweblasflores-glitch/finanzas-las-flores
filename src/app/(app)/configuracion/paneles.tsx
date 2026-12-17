@@ -27,12 +27,16 @@ function useAccion() {
 /* ================================================================== */
 /* Conceptos y detalles                                                */
 /* ================================================================== */
-export function PanelConceptos({ categorias, lineas }: { categorias: Categoria[]; lineas: LineaPyg[] }) {
+export function PanelConceptos({ categorias, lineas, negocios }: { categorias: Categoria[]; lineas: LineaPyg[]; negocios: Negocio[] }) {
   const [flujo, setFlujo] = useState<"menor" | "mayor">("menor");
+  // Flujo menor: cada empresa tiene su propia lista (la de su caja)
+  const conLista = negocios.filter((n) => categorias.some((c) => c.flujo === "menor" && c.negocio_id === n.id));
+  const [empresa, setEmpresa] = useState<number | null>(conLista[0]?.id ?? null);
+  const deEmpresa = flujo === "menor" && conLista.length > 0 ? empresa : null;
   const [abierta, setAbierta] = useState<number | null>(null);
   const [nuevaCat, setNuevaCat] = useState<{ tipo: "ingreso" | "egreso"; nombre: string } | null>(null);
   const { pendiente, ejecutar } = useAccion();
-  const lista = categorias.filter((c) => c.flujo === flujo);
+  const lista = categorias.filter((c) => c.flujo === flujo && (deEmpresa === null || c.negocio_id === deEmpresa));
 
   return (
     <div>
@@ -44,6 +48,15 @@ export function PanelConceptos({ categorias, lineas }: { categorias: Categoria[]
             </button>
           ))}
         </div>
+        {flujo === "menor" && conLista.length > 1 && (
+          <div className="flex gap-1 rounded-xl bg-fondo p-1">
+            {conLista.map((n) => (
+              <button key={n.id} onClick={() => setEmpresa(n.id)} className={cx("h-8 rounded-lg px-3 text-sm font-semibold", empresa === n.id ? "bg-superficie text-tinta shadow-tarjeta" : "text-tinta-2")}>
+                {n.nombre}
+              </button>
+            ))}
+          </div>
+        )}
       </div>
 
       {(["egreso", "ingreso"] as const).map((tipo) => (
@@ -59,7 +72,7 @@ export function PanelConceptos({ categorias, lineas }: { categorias: Categoria[]
               <input autoFocus value={nuevaCat.nombre} onChange={(e) => setNuevaCat({ tipo, nombre: e.target.value })} placeholder="Nombre del concepto" className={campo} />
               <button
                 disabled={pendiente}
-                onClick={() => ejecutar(() => guardarCategoria({ id: null, flujo, tipo, nombre: nuevaCat.nombre, activo: true }), () => setNuevaCat(null))}
+                onClick={() => ejecutar(() => guardarCategoria({ id: null, flujo, tipo, nombre: nuevaCat.nombre, activo: true, negocio_id: deEmpresa }), () => setNuevaCat(null))}
                 className="h-10 rounded-xl bg-primario px-4 text-sm font-semibold text-white"
               >
                 Crear

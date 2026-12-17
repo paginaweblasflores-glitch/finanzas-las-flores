@@ -53,7 +53,7 @@ async function Contenido({ searchParams }: { searchParams: PageProps<"/configura
 
       <Candado abiertaHasta={clave?.configuracion_hasta ?? null}>
       <Tarjeta className="overflow-hidden">
-        {pestana === "conceptos" && <PanelConceptos categorias={cat.categorias} lineas={cat.lineas} />}
+        {pestana === "conceptos" && <PanelConceptos categorias={cat.categorias} lineas={cat.lineas} negocios={cat.negocios} />}
         {pestana === "cuentas" && (
           <PanelCuentas cuentas={cat.cuentas.filter((c) => c.tipo !== "por_cobrar")} negocios={cat.negocios} perfiles={cat.perfiles} saldos={Object.fromEntries(saldos.map((s) => [s.cuenta_id, s.saldo]))} />
         )}

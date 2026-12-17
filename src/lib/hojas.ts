@@ -9,7 +9,14 @@
  */
 import type { Categoria, Cuenta, MedioPago, Movimiento, Negocio, TipoMovimiento } from "@/lib/tipos";
 
-const ENTRE_CUENTAS = new Set(["INGRESA.FLUJO.MAYOR", "Flujo.menor", "Transferencias", "Traslado bancario", "BBVA"]);
+/** Nombre de concepto sin los puntos del Excel («GASTOS.DE.GESTION» → «GASTOS DE GESTION»). */
+export const sinPuntos = (t: string) => t.replace(/(?<=\p{L})\.(?=\p{L})/gu, " ");
+
+/** Conceptos que en el sistema se escriben con espacios y no con puntos. */
+export const INGRESA_FLUJO_MAYOR = "INGRESA FLUJO MAYOR";
+export const FLUJO_MENOR = "Flujo menor";
+
+const ENTRE_CUENTAS = new Set([INGRESA_FLUJO_MAYOR, FLUJO_MENOR, "Transferencias", "Traslado bancario", "BBVA"]);
 
 /**
  * ¿Solo mueve dinero entre cuentas propias? No es venta ni gasto de la corporación.
@@ -18,7 +25,7 @@ const ENTRE_CUENTAS = new Set(["INGRESA.FLUJO.MAYOR", "Flujo.menor", "Transferen
 export function esTraslado(f: { concepto: string; detalle1: string; importe: number }, cuenta: Cuenta["tipo"] | undefined): boolean {
   if (f.concepto === "Culqi") return f.detalle1 === "Transferencias";
   if (f.concepto === "YAPE") return f.detalle1 === "Ingresos" && (f.importe < 0 || cuenta !== "efectivo");
-  return ENTRE_CUENTAS.has(f.concepto);
+  return ENTRE_CUENTAS.has(sinPuntos(f.concepto));
 }
 
 export const SIN_DETALLE = "(sin detalle)";
@@ -333,7 +340,7 @@ export function interpretarMayor(f: FilaEscrita, ctx: ContextoHoja): Interpretac
   }
   const entra = entran[0];
   const sale = salen[0];
-  const menor = f.concepto === "Flujo.menor" ? ctx.cuentas.find((c) => c.codigo === (f.detalle1 === "Santa Elena" ? "caja-santa-elena" : "caja-conchopata")) : null;
+  const menor = sinPuntos(f.concepto) === FLUJO_MENOR ? ctx.cuentas.find((c) => c.codigo === (f.detalle1 === "Santa Elena" ? "caja-santa-elena" : "caja-conchopata")) : null;
 
   // La diferencia entre lo que sale y lo que llega es lo que cobra el banco
   const comisionBanco = (b: BloqueBanco, salio: number, llego: number): Hijo[] | null => {
@@ -526,7 +533,7 @@ export function filasMenor(movimientos: Movimiento[], ctx: ContextoHoja, inicio:
     const importe = m.tipo === "ingreso" || recibe ? m.importe : -m.importe;
     const vale = !m.anulado && m.estado !== "rechazado" && !(recibe && m.estado === "pendiente");
     if (vale) saldo += importe;
-    const k = recibe ? { concepto: "INGRESA.FLUJO.MAYOR", detalle: "CAJA" } : concepto(m.subcategoria_id);
+    const k = recibe ? { concepto: INGRESA_FLUJO_MAYOR, detalle: "CAJA" } : concepto(m.subcategoria_id);
     return {
       id: m.id, fecha: m.fecha, negocioId: m.negocio_id, empresa: "", concepto: k?.concepto ?? "", detalle1: k?.detalle ?? "",
       detalle2: mayus(m.descripcion), responsable: mayus(m.responsable), comprobante: mayus(m.comprobante), importe, saldo: redondear(saldo),

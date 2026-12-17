@@ -64,6 +64,8 @@ export interface Categoria {
   icono: string | null;
   orden: number;
   activo: boolean;
+  /** Flujo menor: empresa cuya caja usa esta lista (cada caja tiene la suya). null: todas. */
+  negocio_id?: number | null;
   subcategorias: Subcategoria[];
 }
 

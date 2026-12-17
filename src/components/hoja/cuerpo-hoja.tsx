@@ -3,7 +3,7 @@
 import { memo, useLayoutEffect, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
 import { flushSync } from "react-dom";
 import { Clock } from "lucide-react";
-import type { FilaHoja } from "@/lib/hojas";
+import { FLUJO_MENOR, INGRESA_FLUJO_MAYOR, sinPuntos, type FilaHoja } from "@/lib/hojas";
 import { cx, monto } from "@/lib/utils";
 import type { Columna } from "./hoja";
 
@@ -120,9 +120,9 @@ export const seEscribe = (c: Columna) => c.tipo === "texto" || c.tipo === "impor
 function claseCelda(c: Columna, f: FilaHoja, mayor: boolean, fuera: boolean): string {
   if (c.clave === "concepto") {
     if (fuera) return "";
-    if (!mayor) return f.concepto === "INGRESA.FLUJO.MAYOR" ? "!bg-[#00b050] font-semibold text-black" : "";
+    if (!mayor) return sinPuntos(f.concepto) === INGRESA_FLUJO_MAYOR ? "!bg-[#00b050] font-semibold text-black" : "";
     if (f.concepto === "Ventas") return "!bg-[#00b050] text-black";
-    return f.concepto === "Flujo.menor" ? "!bg-[#ffc000] text-black" : "";
+    return sinPuntos(f.concepto) === FLUJO_MENOR ? "!bg-[#ffc000] text-black" : "";
   }
   if (c.tipo === "importe") return cx("cifra text-right", !fuera && f.importe < 0 && (mayor ? "!bg-[#ffc7ce] text-[#9c0006]" : "font-medium text-[#c00000]"));
   if (c.tipo === "saldo") return cx("cifra text-right font-semibold", f.saldo < 0 && "!bg-[#ffc7ce] text-[#9c0006]");

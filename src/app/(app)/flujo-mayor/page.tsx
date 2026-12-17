@@ -6,7 +6,7 @@ import { leerAnios, leerCatalogos, leerCierres, leerMovimientos, leerSaldosAl } 
 import { bloquesDeBancos, filasMayor } from "@/lib/hojas";
 import { contextoHoja } from "@/lib/hojas-servidor";
 import { exigirModulo } from "@/lib/sesion";
-import { hoyLima, periodoDe, periodoValido, rangoDePeriodo } from "@/lib/utils";
+import { hoyLima, periodoDe, periodoValido, rangoDeVista } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Flujo mayor" };
 
@@ -21,7 +21,9 @@ async function Contenido({ searchParams }: { searchParams: PageProps<"/flujo-may
   const hoja = sp.hoja === "dolares" ? "dolares" : "soles";
   const hoy = hoyLima();
   const periodo = periodoValido(sp.periodo, periodoDe(hoy));
-  const { desde, hasta } = rangoDePeriodo(periodo);
+  // «Todo el año»: los 12 meses juntos, solo para consultar y filtrar
+  const todoAnio = sp.todo === "1";
+  const { desde, hasta } = rangoDeVista(periodo, todoAnio);
   // Todo a la vez: ninguna consulta espera a otra
   const [cat, cierres, anios, delMes, saldosAl] = await Promise.all([
     leerCatalogos(), leerCierres(), leerAnios(), leerMovimientos({ flujo: "mayor", desde, hasta }), leerSaldosAl(desde),
@@ -47,7 +49,8 @@ async function Contenido({ searchParams }: { searchParams: PageProps<"/flujo-may
   return (
     <div className="flex h-[calc(100dvh-5.5rem)] min-h-[500px] flex-col lg:h-[calc(100dvh-2.5rem)]">
       <Hoja
-        key={`${hoja}-${periodo}`}
+        key={`${hoja}-${periodo}-${todoAnio}`}
+        todoAnio={todoAnio}
         variante="mayor"
         hoja={hoja}
         titulo={hoja === "dolares" ? "CONSORCIO LAS FLORES EFECTIVO DOLARES" : "CONSORCIO LAS FLORES EFECTIVO"}

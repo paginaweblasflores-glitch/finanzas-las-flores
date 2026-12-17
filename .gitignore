@@ -57,3 +57,5 @@ database/12_datos_prueba_excel.sql
 database/15_solo_datos_reales.sql
 database/18_usuarios_administracion.sql
 database/19_datos_administracion.sql
+database/26_usuario_jefe_umaru.sql
+database/27_datos_flujo_menor_umaru.sql

@@ -62,9 +62,17 @@ export function FiltroColumna({ titulo, valores: calcular, marcados, alCambiar, 
           setBusca("");
           setPos({ top: r.bottom + 4, left: Math.max(8, Math.min(comoTitulo ? r.left : r.right - 250, window.innerWidth - 262)) });
         }}
-        className={comoTitulo ? cx("block h-full w-full truncate px-1.5 text-center font-bold uppercase", marcados && "underline decoration-2 underline-offset-4") : cx("grid size-[18px] shrink-0 place-items-center rounded border", marcados ? "border-primario bg-primario text-white" : "border-black/25 bg-white text-[#333] hover:bg-[#eef3fd]")}
+        className={comoTitulo ? "group/filtro flex h-full w-full items-center justify-center gap-1 px-1.5 font-bold uppercase" : cx("grid size-[18px] shrink-0 place-items-center rounded border", marcados ? "border-primario bg-primario text-white" : "border-black/25 bg-white text-[#333] hover:bg-[#eef3fd]")}
       >
-        {comoTitulo ? titulo : marcados ? <ListFilter className="size-3" aria-hidden /> : <ChevronDown className="size-3" aria-hidden />}
+        {comoTitulo ? (
+          <>
+            <span className="truncate">{titulo}</span>
+            {/* Como en Excel: flecha del autofiltro; con filtro puesto, embudo resaltado */}
+            {marcados
+              ? <ListFilter className="size-[15px] shrink-0 rounded-sm bg-white p-px text-primario" aria-hidden />
+              : <ChevronDown className="size-3.5 shrink-0 opacity-55 transition-opacity group-hover/filtro:opacity-100" aria-hidden />}
+          </>
+        ) : marcados ? <ListFilter className="size-3" aria-hidden /> : <ChevronDown className="size-3" aria-hidden />}
       </button>
       {pos && createPortal(
         <div ref={panel} style={pos} role="dialog" aria-label={`Filtro de ${titulo}`} className="fixed z-[70] w-[250px] rounded-lg border border-borde-fuerte bg-superficie text-[13px] text-tinta shadow-flotante">

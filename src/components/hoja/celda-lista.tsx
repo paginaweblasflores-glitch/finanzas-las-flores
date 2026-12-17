@@ -4,7 +4,7 @@ import { useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from "re
 import { createPortal } from "react-dom";
 import { cx } from "@/lib/utils";
 
-const plano = (t: string) => t.normalize("NFD").replace(/[̀-ͯ]/g, "").toUpperCase().trim();
+const plano = (t: string) => t.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/\./g, " ").toUpperCase().trim();
 
 interface Props {
   valor: string;

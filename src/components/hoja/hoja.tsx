@@ -53,6 +53,8 @@ interface Props {
   cerrado: boolean;
   /** Botón adicional en la barra (entregas por confirmar). */
   extra?: ReactNode;
+  /** Los 12 meses del año juntos: solo para consultar y filtrar. */
+  todoAnio?: boolean;
 }
 
 const COLOR_MAYOR: Record<ColumnaBanco, string> = {
@@ -64,8 +66,10 @@ const POR_DEFECTO: Record<string, { detalle1?: string; detalle2?: string }> = {
 };
 
 /** Hoja de registro con las mismas columnas, colores, listas y filtros que el Excel. La última fila es la de registro. */
-export function Hoja({ variante, titulo, filas, inicio, ctx, hoy, periodo, anios, ruta, hoja = "soles", cerrado, extra }: Props) {
+export function Hoja({ variante, titulo, filas, inicio, ctx, hoy, periodo, anios, ruta, hoja = "soles", cerrado: mesCerrado, extra, todoAnio = false }: Props) {
   const router = useRouter();
+  // En «Todo el año» no se registra: se consulta, se filtra y, con doble clic, se va al mes de la fila
+  const cerrado = mesCerrado || todoAnio;
   const mayor = variante === "mayor";
   const esDolares = hoja === "dolares";
   const moneda = esDolares ? "US$" : "S/";
@@ -106,7 +110,7 @@ export function Hoja({ variante, titulo, filas, inicio, ctx, hoy, periodo, anios
       { clave: "concepto", titulo: "CONCEPTO", ancho: 180, texto: "concepto", tipo: "texto", cabecera: c },
       { clave: "detalle1", titulo: "DETALLE 1", ancho: 134, texto: "detalle1", tipo: "texto", cabecera: c },
       { clave: "detalle2", titulo: "DETALLE 2", ancho: 176, texto: "detalle2", tipo: "texto", cabecera: c },
-      { clave: "comprobante", titulo: "COMPROBANTE", ancho: 122, texto: "comprobante", tipo: "texto", cabecera: c },
+      { clave: "comprobante", titulo: "COMPROBANTE", ancho: 132, texto: "comprobante", tipo: "texto", cabecera: c },
       { clave: "importe", titulo: "IMPORTE", ancho: 106, tipo: "importe", cabecera: c },
       { clave: "saldo", titulo: "SALDO", ancho: 112, tipo: "saldo", cabecera: c },
       ...bloquesVista.flatMap(({ b, i }): Columna[] => [
@@ -274,13 +278,14 @@ export function Hoja({ variante, titulo, filas, inicio, ctx, hoy, periodo, anios
   const idCorregida = corrigiendo?.id ?? null;
   const cambiada = correccion?.cambiada ?? false;
   const corregir = useCallback((f: FilaHoja, celda: string) => {
+    if (todoAnio) return router.push(`${ruta}?periodo=${f.fecha.slice(0, 7)}${hoja === "dolares" ? "&hoja=dolares" : ""}`);
     if (f.id === idCorregida) return;
     if (cambiada) return avisar("Primero guarde la corrección abierta (Enter) o cancélela (Esc).", "error");
     if (f.anulado || f.estado === "rechazado") return avisar("Esa fila está anulada.", "error");
     if (!f.propia) return avisar("Esa fila la registró otro usuario: solo quien la registró puede corregirla.", "error");
     if (finalizado) setPedirClave({ f, celda });
     else abrir(f, celda, null);
-  }, [idCorregida, cambiada, finalizado, abrir]);
+  }, [todoAnio, router, ruta, hoja, idCorregida, cambiada, finalizado, abrir]);
 
   // Al abrir la corrección, el cursor queda en la celda del doble clic
   const celdaInicial = correccion?.celda;
@@ -383,10 +388,11 @@ export function Hoja({ variante, titulo, filas, inicio, ctx, hoy, periodo, anios
   const ultimo = filas[filas.length - 1];
   const saldoActual = ultimo?.saldo ?? inicio.caja;
   const elegida = filas.find((f) => f.id === seleccion) ?? null;
-  const anulable = Boolean(elegida?.propia && !elegida.anulado && elegida.estado !== "rechazado");
+  const anulable = !todoAnio && Boolean(elegida?.propia && !elegida.anulado && elegida.estado !== "rechazado");
 
   const anio = periodo.slice(0, 4);
-  const enlace = (p: string, h: string = hoja) => `${ruta}?periodo=${p}${h === "dolares" ? "&hoja=dolares" : ""}`;
+  const enlace = (p: string, h: string = hoja, todo = false) => `${ruta}?periodo=${p}${h === "dolares" ? "&hoja=dolares" : ""}${todo ? "&todo=1" : ""}`;
+  const nombreMes = todoAnio ? `Todo el año ${anio}` : `${MESES[Number(periodo.slice(5)) - 1]} ${anio}`;
 
   /** El mes en un Excel con las mismas columnas de la hoja. Con filtros puestos, solo lo que se ve. */
   function descargarExcel() {
@@ -411,12 +417,12 @@ export function Hoja({ variante, titulo, filas, inicio, ctx, hoy, periodo, anios
         : c.tipo === "saldo-banco" ? inicio.bancos[c.indice!]
         : c.tipo === "general" ? bloques.reduce((s, b, j) => s + (b.enGeneral ? inicio.bancos[j] : 0), 0) : "";
     const totalDe = (c: Columna): CeldaExcel =>
-      c.clave === "concepto" ? "TOTAL DEL MES"
+      c.clave === "concepto" ? (todoAnio ? "TOTAL DEL AÑO" : "TOTAL DEL MES")
         : c.tipo === "importe" ? suma
         : c.tipo === "banco" ? vivas.reduce((s, { f }) => s + (f.bancos[c.clave] ?? 0), 0) : "";
 
     const elegidaEmpresa = empresa ? empresaDe(ctx.negocios, empresa) : "";
-    const mes = `${MESES[Number(periodo.slice(5)) - 1]} ${anio}`.toUpperCase();
+    const mes = nombreMes.toUpperCase();
     const titulos = Array<string>(columnas.length + 1).fill("");
     titulos[0] = [titulo, mes, elegidaEmpresa, Object.keys(filtros).length ? "CON FILTROS" : ""].filter(Boolean).join(" · ");
     let lugar = 9;
@@ -438,7 +444,7 @@ export function Hoja({ variante, titulo, filas, inicio, ctx, hoy, periodo, anios
         { celdas: ["", ...columnas.map(totalDe)], negrita: true },
       ],
       fijas: fijas ? fijas + 1 : 0,
-    }), `${["flujo", variante, esDolares && "dolares", elegidaEmpresa.toLowerCase().replace(/\s+/g, "-"), periodo].filter(Boolean).join("-")}.xlsx`);
+    }), `${["flujo", variante, esDolares && "dolares", elegidaEmpresa.toLowerCase().replace(/\s+/g, "-"), todoAnio ? anio : periodo].filter(Boolean).join("-")}.xlsx`);
   }
 
   const campo = (k: string, extra?: string) =>
@@ -451,7 +457,7 @@ export function Hoja({ variante, titulo, filas, inicio, ctx, hoy, periodo, anios
       <div className="mb-2.5 flex flex-wrap items-center gap-2">
         <h1 className="mr-auto text-lg font-bold uppercase tracking-tight text-tinta">
           {mayor ? "Flujo mayor" : "Flujo de caja"}
-          <span className="ml-2 text-sm font-medium text-tinta-3">{MESES[Number(periodo.slice(5)) - 1]} {anio}</span>
+          <span className="ml-2 text-sm font-medium text-tinta-3">{nombreMes}</span>
         </h1>
         {mayor && (
           <label className="flex items-center gap-2 text-sm font-medium uppercase text-tinta-2">
@@ -570,7 +576,9 @@ export function Hoja({ variante, titulo, filas, inicio, ctx, hoy, periodo, anios
         {/* Mensaje de la fila y barra de estado */}
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-[#b5b5b5] bg-[#f7f7f7] px-3 py-1.5 text-[12.5px]">
           <div className="flex min-h-8 min-w-0 flex-1 flex-wrap items-center gap-2" aria-live="polite">
-            {cerrado && !corrigiendo ? (
+            {todoAnio ? (
+              <span className="text-tinta-2">Solo consulta. Doble clic en una fila para ir a su mes.</span>
+            ) : cerrado && !corrigiendo ? (
               <span className="text-tinta-2">Mes cerrado. Para corregir, doble clic en la celda.</span>
             ) : errorServidor ? (
               <span role="alert" className="flex items-center gap-1.5 font-medium text-peligro"><CircleAlert className="size-4 shrink-0" aria-hidden />{errorServidor}</span>
@@ -599,11 +607,12 @@ export function Hoja({ variante, titulo, filas, inicio, ctx, hoy, periodo, anios
 
         {/* Pestañas de meses, como las hojas del libro */}
         <nav aria-label="Meses" className="desplazable flex items-end gap-px overflow-x-auto border-t border-[#b5b5b5] bg-[#e6e6e6] px-2 pt-1 text-[12px]">
-          <Desplegable aria-label="Año" valor={anio} alCambiar={(v) => router.push(enlace(`${v}-${periodo.slice(5)}`))} opciones={anios.map((a) => ({ valor: String(a), texto: String(a) }))}
+          <Desplegable aria-label="Año" valor={anio} alCambiar={(v) => router.push(enlace(`${v}-${periodo.slice(5)}`, hoja, todoAnio))} opciones={anios.map((a) => ({ valor: String(a), texto: String(a) }))}
             className="mb-1 mr-2 h-7 w-[78px] shrink-0 rounded border border-[#b5b5b5] bg-white px-2 text-[12px] font-semibold" />
+          {!esDolares && <Pestana href={enlace(periodo, "soles", true)} activa={todoAnio}>TODO EL AÑO</Pestana>}
           {MESES.map((m, i) => {
             const p = `${anio}-${String(i + 1).padStart(2, "0")}`;
-            return <Pestana key={m} href={enlace(p, "soles")} activa={p === periodo && !esDolares}>{m.toUpperCase()}</Pestana>;
+            return <Pestana key={m} href={enlace(p, "soles")} activa={p === periodo && !esDolares && !todoAnio}>{m.toUpperCase()}</Pestana>;
           })}
           {mayor && <Pestana href={enlace(periodo, "dolares")} activa={esDolares}>DOLARES</Pestana>}
         </nav>

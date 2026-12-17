@@ -142,7 +142,7 @@ async function Contenido({ searchParams }: { searchParams: PageProps<"/caja-banc
       <SeccionPlegable key={`${periodo}${hayFiltro}`} abierta={hayFiltro} titulo="Buscar movimientos" descripcion={`${lista.length} en ${nombrePeriodo(periodo).toLowerCase()}, de los dos flujos. Solo consulta.`}>
         <FiltrosMovimientos
           tipos={[{ valor: "ingreso", texto: "Ingresos" }, { valor: "egreso", texto: "Egresos" }, { valor: "transferencia", texto: "Traslados y entregas" }]}
-          categorias={cat.categorias.map((c) => ({ valor: String(c.id), texto: `${c.nombre} (flujo ${c.flujo}, ${c.tipo})` }))}
+          categorias={cat.categorias.map((c) => ({ valor: String(c.id), texto: `${c.nombre} (flujo ${c.flujo}${c.negocio_id ? ` ${cat.negocios.find((n) => n.id === c.negocio_id)?.nombre ?? ""}` : ""}, ${c.tipo})` }))}
           cuentas={cuentas.map((c) => ({ valor: String(c.id), texto: c.nombre }))}
         />
         {lista.length ? (

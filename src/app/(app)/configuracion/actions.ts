@@ -43,6 +43,7 @@ const esquemaCategoria = z.object({
   tipo: z.enum(["ingreso", "egreso"]),
   nombre: z.string().trim().min(2, "Escribe el nombre del concepto.").max(60),
   activo: z.boolean(),
+  negocio_id: z.number().int().positive().nullable().optional(),
 });
 
 export async function guardarCategoria(datos: z.input<typeof esquemaCategoria>): Promise<ResultadoAccion> {

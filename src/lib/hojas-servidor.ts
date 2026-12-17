@@ -12,7 +12,8 @@ export function contextoHoja(cat: Catalogos, variante: "mayor" | "menor", hoja: 
     negocios: cat.negocios,
     // La hoja de dólares es solo efectivo, sin columnas de bancos
     cuentas: variante === "menor" ? [caja] : cat.cuentas.filter((c) => hoja === "soles" || c.tipo === "caja_menor" || c.id === caja.id),
-    categorias: cat.categorias.filter((c) => c.flujo === variante),
+    // Flujo menor: cada caja con la lista de conceptos de su empresa
+    categorias: cat.categorias.filter((c) => c.flujo === variante && (variante === "mayor" || c.negocio_id == null || c.negocio_id === caja.negocio_id)),
     cajaId: caja.id,
     tasaCulqi: cat.parametros.comision_culqi ?? 0.036,
   };

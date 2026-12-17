@@ -23,6 +23,11 @@ export function periodoValido(valor: string | undefined | null, respaldo: string
   return valor && /^\d{4}-(0[1-9]|1[0-2])$/.test(valor) ? valor : respaldo;
 }
 
+/** Rango para la hoja: el mes, o todo su año en la vista «Todo el año». */
+export function rangoDeVista(periodo: string, todoAnio: boolean): { desde: string; hasta: string } {
+  return todoAnio ? { desde: `${periodo.slice(0, 4)}-01-01`, hasta: `${periodo.slice(0, 4)}-12-31` } : rangoDePeriodo(periodo);
+}
+
 export function rangoDePeriodo(periodo: string): { desde: string; hasta: string } {
   const [a, m] = periodo.split("-").map(Number);
   const ultimo = new Date(Date.UTC(a, m, 0)).getUTCDate();
