@@ -8,7 +8,7 @@ import { AREAS, TIPOS_PAGO } from "@/lib/planilla";
 import { obtenerSesion } from "@/lib/sesion";
 import { crearClienteServidor } from "@/lib/supabase/server";
 import type { ResultadoAccion } from "@/lib/tipos";
-import { hoyLima, periodoDe } from "@/lib/utils";
+import { hoyLima } from "@/lib/utils";
 
 /** Monto escrito como en el Excel: 1,234.50 · 1234,5 · vacío. */
 function leerNumero(texto: string, decimales = 2): number | null {
@@ -36,10 +36,13 @@ function error(e: { message: string; code?: string }, que: string): ResultadoAcc
 const fecha = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const clave = z.string().max(8).optional();
 
-/** ¿El mes ya terminó? (hora de Lima). Sus cambios piden la clave de corrección. */
-const mesCerrado = (anio: number, mes: number) => `${anio}-${String(mes).padStart(2, "0")}` < periodoDe(hoyLima());
-
 type Cliente = Awaited<ReturnType<typeof crearClienteServidor>>;
+
+/** ¿La empresa ya cerró ese mes? Sus cambios piden la clave de corrección. */
+async function mesCerrado(sb: Cliente, anio: number, mes: number): Promise<boolean> {
+  const { data } = await sb.rpc("adm_mes_pasado", { p_anio: anio, p_mes: mes });
+  return data === true;
+}
 
 /**
  * Guarda; si el mes está cerrado, con la clave de esa celda: la base se abre solo para este guardado
@@ -78,7 +81,7 @@ export async function guardarVenta(datos: { puntoId: number; fecha: string; impo
   if (importe !== null && importe < 0) return { ok: false, error: "La venta no puede ser negativa." };
 
   const sb = await crearClienteServidor();
-  const cerrado = mesCerrado(Number(d.data.fecha.slice(0, 4)), Number(d.data.fecha.slice(5, 7)));
+  const cerrado = await mesCerrado(sb, Number(d.data.fecha.slice(0, 4)), Number(d.data.fecha.slice(5, 7)));
   return escribir(sb, cerrado, d.data.clave, "venta", () => importe === null
     ? sb.from("adm_ventas").delete().eq("punto_id", d.data.puntoId).eq("fecha", d.data.fecha)
     : sb.from("adm_ventas").upsert({ punto_id: d.data.puntoId, fecha: d.data.fecha, importe, actualizado_por: perfil.id, actualizado_en: new Date().toISOString() }));
@@ -92,7 +95,7 @@ export async function guardarMeta(datos: { puntoId: number; anio: number; mes: n
   const meta = leerNumero(d.data.meta);
   if (Number.isNaN(meta) || (meta !== null && meta < 0)) return { ok: false, error: "Escriba la meta del mes, por ejemplo 470,000." };
   const sb = await crearClienteServidor();
-  return escribir(sb, mesCerrado(d.data.anio, d.data.mes), d.data.clave, "meta", () => meta === null
+  return escribir(sb, await mesCerrado(sb, d.data.anio, d.data.mes), d.data.clave, "meta", () => meta === null
     ? sb.from("adm_metas").delete().eq("punto_id", d.data.puntoId).eq("anio", d.data.anio).eq("mes", d.data.mes)
     : sb.from("adm_metas").upsert({ punto_id: d.data.puntoId, anio: d.data.anio, mes: d.data.mes, meta }));
 }
@@ -149,7 +152,7 @@ export async function cambiarPlanilla(datos: { id: number; campo: string; valor:
   const cambios: Record<string, string | number | null> = { [campo]: nuevo };
   // Planilla y cargo: el nombre (y su horario, descanso y sueldo) sale solo si ese cargo lo tiene una sola persona
   if (campo === "cargo" && nuevo && !fila.data.colaborador) Object.assign(cambios, await quienTieneCargo(sb, perfil.negocio_id!, fila.data, String(nuevo)));
-  return escribir(sb, mesCerrado(fila.data.anio, fila.data.mes), d.data.clave, "cambiar", () =>
+  return escribir(sb, await mesCerrado(sb, fila.data.anio, fila.data.mes), d.data.clave, "cambiar", () =>
     sb.from("adm_planilla").update({ ...cambios, actualizado_por: perfil.id, actualizado_en: new Date().toISOString() }).eq("id", d.data.id));
 }
 

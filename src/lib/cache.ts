@@ -10,6 +10,7 @@
  */
 import { cacheLife, cacheTag } from "next/cache";
 import { clienteConToken, tokenDeSesion } from "@/lib/supabase/token";
+import type { Cierre } from "@/lib/cierres";
 import { numero } from "@/lib/utils";
 import type {
   Acceso, Catalogos, Categoria, Cuenta, FilaPyg, Flujo, LineaPyg, Movimiento, Negocio,
@@ -466,19 +467,20 @@ export async function leerEstadoClave(): Promise<EstadoClaveCorreccion | null> {
   return (data as EstadoClaveCorreccion | null) ?? null;
 }
 
-export async function leerCierres(): Promise<{ flujo: Flujo; anio: number; mes: number; cerrado_en: string }[]> {
+/** Meses cerrados de cada ámbito (flujo mayor, cada caja menor, la administración de cada empresa). */
+export async function leerCierres(): Promise<Cierre[]> {
   return cierresCacheado(await tokenDeSesion());
 }
-async function cierresCacheado(token: string): Promise<{ flujo: Flujo; anio: number; mes: number; cerrado_en: string }[]> {
+async function cierresCacheado(token: string): Promise<Cierre[]> {
   "use cache";
   cacheTag(ETIQUETAS.catalogos);
   cacheLife(VIDA_CATALOGO);
   const { data } = await clienteConToken(token)
-    .from("fin_cierres")
-    .select("flujo, anio, mes, cerrado_en")
+    .from("cie_cierres")
+    .select("ambito, ref_id, anio, mes, cerrado_por, cerrado_en")
     .order("anio", { ascending: false })
     .order("mes", { ascending: false });
-  return data ?? [];
+  return (data as Cierre[] | null) ?? [];
 }
 
 /** Primera y última fecha registrada en un flujo (null: en los dos). */

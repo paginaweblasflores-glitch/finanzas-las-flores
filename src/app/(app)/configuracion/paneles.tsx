@@ -6,6 +6,7 @@ import { avisar } from "@/components/avisos";
 import { Paginacion, usePaginacion } from "@/components/paginacion";
 import { Insignia } from "@/components/ui";
 import type { Categoria, Cuenta, LineaPyg, Negocio, Parametro, Perfil, ResultadoAccion } from "@/lib/tipos";
+import { indiceCierres, type Ambito, type Cierre } from "@/lib/cierres";
 import { cx, MESES, soles } from "@/lib/utils";
 import { alternarCierre, guardarCategoria, guardarCuenta, guardarDetalle, guardarParametros } from "./actions";
 import { Desplegable } from "@/components/desplegable";
@@ -327,40 +328,63 @@ export function PanelMetas({ parametros }: { parametros: Parametro[] }) {
 /* ================================================================== */
 /* Cierre de meses                                                     */
 /* ================================================================== */
-export function PanelCierres({ periodos, cerrados }: { periodos: string[]; cerrados: string[] }) {
+/** Columna de la tabla: lo que cierra una persona (flujo mayor, una caja menor o la administración de una empresa). */
+export interface AmbitoCierre { ambito: Ambito; ref: number; nombre: string; quien: string }
+
+export function PanelCierres({ periodos, actual, ambitos, cierres, perfiles }: {
+  periodos: string[];
+  actual: string;
+  ambitos: AmbitoCierre[];
+  cierres: Cierre[];
+  perfiles: Perfil[];
+}) {
   const { pendiente, ejecutar } = useAccion();
-  const cerrado = new Set(cerrados);
+  const idx = indiceCierres(cierres);
   const pag = usePaginacion(periodos);
+  const quien = (id: string | null) => perfiles.find((p) => p.id === id)?.nombre.split(" ")[0];
+  const dia = (iso: string) => new Date(iso).toLocaleDateString("es-PE", { day: "2-digit", month: "short", timeZone: "America/Lima" });
   return (
     <div>
       <div className="desplazable overflow-x-auto">
-        <table className="w-full min-w-[560px] text-sm">
+        <table className="w-full text-sm" style={{ minWidth: 180 + ambitos.length * 170 }}>
           <thead>
             <tr className="border-b border-borde-cabecera bg-cabecera text-left text-xs font-semibold uppercase tracking-wide text-tinta-2">
-              <th className="px-5 py-3">Mes</th><th className="px-3 py-3">Flujo mayor</th><th className="px-3 py-3">Flujo menor</th>
+              <th className="px-5 py-3">Mes</th>
+              {ambitos.map((x) => (
+                <th key={`${x.ambito}-${x.ref}`} className="px-3 py-3">
+                  {x.nombre}
+                  <span className="block text-[11px] font-medium normal-case tracking-normal text-tinta-3">{x.quien}</span>
+                </th>
+              ))}
             </tr>
           </thead>
           <tbody>
             {pag.visibles.map((p) => {
               const [a, m] = p.split("-").map(Number);
+              const enCurso = p >= actual;
               return (
                 <tr key={p} className="border-b border-borde/70">
                   <td className="px-5 py-2.5 font-medium">{MESES[m - 1]} {a}</td>
-                  {(["mayor", "menor"] as const).map((f) => {
-                    const est = cerrado.has(`${f}-${p}`);
+                  {ambitos.map((x) => {
+                    const c = idx.de(x.ambito, x.ref, p);
+                    if (enCurso) return <td key={`${x.ambito}-${x.ref}`} className="px-3 py-2.5 text-xs text-tinta-3">En curso</td>;
                     return (
-                      <td key={f} className="px-3 py-2.5">
-                        <button
-                          disabled={pendiente}
-                          onClick={() => ejecutar(() => alternarCierre({ flujo: f, anio: a, mes: m, cerrar: !est }))}
-                          className={cx(
-                            "flex h-8 items-center gap-1.5 rounded-lg px-3 text-xs font-semibold ring-1 ring-inset transition",
-                            est ? "bg-tinta text-white ring-tinta" : "bg-superficie text-tinta-2 ring-borde-fuerte hover:bg-fondo",
-                          )}
-                        >
-                          {est ? <Lock className="size-3.5" /> : <LockOpen className="size-3.5" />}
-                          {est ? "Cerrado" : "Abierto"}
-                        </button>
+                      <td key={`${x.ambito}-${x.ref}`} className="px-3 py-2.5">
+                        <div className="flex items-center gap-2">
+                          <button
+                            disabled={pendiente}
+                            title={c ? "Reabrir el mes" : "Cerrar el mes"}
+                            onClick={() => ejecutar(() => alternarCierre({ ambito: x.ambito, ref: x.ref, anio: a, mes: m, cerrar: !c }))}
+                            className={cx(
+                              "flex h-8 items-center gap-1.5 rounded-lg px-3 text-xs font-semibold ring-1 ring-inset transition",
+                              c ? "bg-tinta text-white ring-tinta hover:bg-tinta/85" : "bg-aviso-suave text-aviso ring-aviso/30 hover:bg-aviso/15",
+                            )}
+                          >
+                            {c ? <Lock className="size-3.5" /> : <LockOpen className="size-3.5" />}
+                            {c ? "Cerrado" : "Por cerrar"}
+                          </button>
+                          {c?.cerrado_por && <span className="whitespace-nowrap text-xs text-tinta-3">{quien(c.cerrado_por)} · {dia(c.cerrado_en)}</span>}
+                        </div>
                       </td>
                     );
                   })}

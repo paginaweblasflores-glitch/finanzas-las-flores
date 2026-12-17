@@ -3,6 +3,8 @@ import { Wallet } from "lucide-react";
 import { Hoja } from "@/components/hoja/hoja";
 import { EntregasPendientes } from "@/components/movimientos/entregas-pendientes";
 import { EstadoVacio, Tarjeta } from "@/components/ui";
+import { BotonCerrarMes } from "@/components/cierre-mes";
+import { indiceCierres, mesesPorCerrar } from "@/lib/cierres";
 import { leerAnios, leerCatalogos, leerCierres, leerEntregasPendientes, leerMovimientos, leerSaldosAl } from "@/lib/cache";
 import { filasMenor } from "@/lib/hojas";
 import { contextoHoja } from "@/lib/hojas-servidor";
@@ -41,7 +43,7 @@ async function Contenido({ searchParams }: { searchParams: PageProps<"/flujo-men
   const caja = cat.cuentas.find((c) => c.id === ctx.cajaId)!;
   const inicio = saldosAl?.[caja.id] ?? caja.saldo_inicial;
   const porConfirmar = pendientes.filter((p) => p.cuenta_destino_id === caja.id);
-  const [anio, mes] = periodo.split("-").map(Number);
+  const [anio] = periodo.split("-").map(Number);
 
   return (
     <div className="flex h-[calc(100dvh-5.5rem)] min-h-[500px] flex-col gap-3 lg:h-[calc(100dvh-2.5rem)]">
@@ -49,7 +51,9 @@ async function Contenido({ searchParams }: { searchParams: PageProps<"/flujo-men
         key={`${periodo}-${todoAnio}`}
         todoAnio={todoAnio}
         variante="menor"
-        extra={porConfirmar.length > 0 && (
+        extra={<>
+          <BotonCerrarMes pendientes={mesesPorCerrar(cierres, "caja", caja.id, hoy)} />
+          {porConfirmar.length > 0 && (
           <EntregasPendientes
             key={sp.entregas ?? ""}
             abiertoAlInicio={sp.entregas === "1"}
@@ -58,7 +62,8 @@ async function Contenido({ searchParams }: { searchParams: PageProps<"/flujo-men
               origen: cat.cuentas.find((c) => c.id === p.cuenta_id)?.nombre ?? "flujo mayor",
             }))}
           />
-        )}
+          )}
+        </>}
         titulo={`FLUJO MENOR ${caja.nombre.replace(/^caja\s+/i, "").toUpperCase()} ${anio}`}
         filas={filasMenor([...delMes].reverse(), ctx, inicio, perfil.id)}
         inicio={{ caja: inicio, bancos: [] }}
@@ -67,7 +72,7 @@ async function Contenido({ searchParams }: { searchParams: PageProps<"/flujo-men
         periodo={periodo}
         anios={anios.includes(anio) ? anios : [...anios, anio].sort((a, b) => b - a)}
         ruta="/flujo-menor"
-        cerrado={cierres.some((c) => c.flujo === "menor" && c.anio === anio && c.mes === mes)}
+        cerrado={indiceCierres(cierres).cerrado("caja", caja.id, periodo)}
       />
     </div>
   );

@@ -4,6 +4,7 @@ import { CuadreFlujo } from "@/components/administracion/cuadre-flujo";
 import { DescargarPlanilla } from "@/components/administracion/excel-administracion";
 import { HojaPlanilla } from "@/components/administracion/hoja-planilla";
 import { SelectorRuta } from "@/components/selector-ruta";
+import { BotonCerrarMes } from "@/components/cierre-mes";
 import { EncabezadoPagina, EstadoVacio, Tarjeta } from "@/components/ui";
 import { leerCuadre, leerPersonal, leerPlanilla } from "@/lib/administracion";
 import { contextoAdministracion } from "@/lib/administracion-servidor";
@@ -47,6 +48,7 @@ async function Contenido({ searchParams }: { searchParams: PageProps<"/planillas
                 opciones={ctx.negocios.map((n) => ({ valor: `/planillas?periodo=${ctx.periodo}&empresa=${n.codigo}`, texto: n.nombre }))}
                 className="h-9 w-[210px] rounded-lg border border-borde-fuerte bg-white px-3 text-sm font-semibold text-tinta" />
             )}
+            <BotonCerrarMes pendientes={ctx.porCerrar} />
             {filas && <DescargarPlanilla filas={filas} periodo={ctx.periodo} empresa={nombreEmpresa} />}
           </div>
         }

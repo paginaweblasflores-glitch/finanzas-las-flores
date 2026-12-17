@@ -6,7 +6,8 @@ import { leerCatalogos, leerCierres, leerEstadoClave, leerSaldos } from "@/lib/c
 import { exigirModulo, NOMBRE_ROL } from "@/lib/sesion";
 import { cx, hoyLima, iniciales, moverPeriodo, periodoDe } from "@/lib/utils";
 import { Candado } from "./candado";
-import { PanelCierres, PanelConceptos, PanelCuentas, PanelMetas } from "./paneles";
+import { PanelCierres, PanelConceptos, PanelCuentas, PanelMetas, type AmbitoCierre } from "./paneles";
+import type { Catalogos } from "@/lib/tipos";
 
 export const metadata: Metadata = { title: "Configuración" };
 
@@ -17,6 +18,21 @@ const PESTANAS = [
   { id: "cierres", texto: "Cierre de meses", icono: CalendarCheck },
   { id: "usuarios", texto: "Usuarios", icono: Users },
 ] as const;
+
+/** Quién cierra qué: flujo mayor, cada caja menor y la administración de cada empresa. */
+function ambitosDeCierre(cat: Catalogos): AmbitoCierre[] {
+  const nombre = (id: string | null | undefined) => cat.perfiles.find((p) => p.id === id)?.nombre ?? "Sin responsable";
+  const conAdministracion = [...new Set(cat.perfiles.filter((p) => p.rol === "administracion" && p.negocio_id).map((p) => p.negocio_id!))];
+  return [
+    { ambito: "mayor", ref: 0, nombre: "Flujo mayor", quien: cat.perfiles.filter((p) => p.rol === "flujo_mayor").map((p) => p.nombre).join(", ") || "—" },
+    ...cat.cuentas.filter((c) => c.tipo === "caja_menor" && c.activo).map((c): AmbitoCierre => ({ ambito: "caja", ref: c.id, nombre: c.nombre, quien: nombre(c.responsable_id) })),
+    ...conAdministracion.map((n): AmbitoCierre => ({
+      ambito: "administracion", ref: n,
+      nombre: `Administración ${cat.negocios.find((x) => x.id === n)?.nombre ?? ""}`.trim(),
+      quien: cat.perfiles.filter((p) => p.rol === "administracion" && p.negocio_id === n).map((p) => p.nombre).join(", "),
+    })),
+  ];
+}
 
 export default function PaginaConfiguracion({ searchParams }: PageProps<"/configuracion">) {
   return (
@@ -60,8 +76,11 @@ async function Contenido({ searchParams }: { searchParams: PageProps<"/configura
         {pestana === "metas" && <PanelMetas parametros={cat.listaParametros} />}
         {pestana === "cierres" && (
           <PanelCierres
-            periodos={Array.from({ length: 12 }, (_, i) => moverPeriodo(actual, -i))}
-            cerrados={cierres.map((c) => `${c.flujo}-${c.anio}-${String(c.mes).padStart(2, "0")}`)}
+            periodos={Array.from({ length: 13 }, (_, i) => moverPeriodo(actual, -i))}
+            actual={actual}
+            ambitos={ambitosDeCierre(cat)}
+            cierres={cierres}
+            perfiles={cat.perfiles}
           />
         )}
         {pestana === "usuarios" && (

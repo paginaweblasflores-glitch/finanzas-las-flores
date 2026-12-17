@@ -4,6 +4,7 @@ import { CuadreFlujo } from "@/components/administracion/cuadre-flujo";
 import { DescargarVentas } from "@/components/administracion/excel-administracion";
 import { HojaVentas } from "@/components/administracion/hoja-ventas";
 import { SelectorRuta } from "@/components/selector-ruta";
+import { BotonCerrarMes } from "@/components/cierre-mes";
 import { EncabezadoPagina, EstadoVacio, Tarjeta } from "@/components/ui";
 import { leerCuadre, leerMesVentas } from "@/lib/administracion";
 import { contextoAdministracion } from "@/lib/administracion-servidor";
@@ -46,6 +47,7 @@ async function Contenido({ searchParams }: { searchParams: PageProps<"/ventas">[
                 opciones={ctx.negocios.map((n) => ({ valor: `/ventas?periodo=${ctx.periodo}&empresa=${n.codigo}`, texto: n.nombre }))}
                 className="h-9 w-[210px] rounded-lg border border-borde-fuerte bg-white px-3 text-sm font-semibold text-tinta" />
             )}
+            <BotonCerrarMes pendientes={ctx.porCerrar} />
             {datos && <DescargarVentas datos={datos} periodo={ctx.periodo} hoy={ctx.hoy} empresa={nombreEmpresa} />}
           </div>
         }

@@ -4,6 +4,7 @@ import { MarcoApp, PantallaLista, type Notificacion } from "@/components/marco-a
 import { SiluetaPantalla } from "@/components/silueta-pantalla";
 import { INICIO, obtenerSesion } from "@/lib/sesion";
 import { leerCorrecciones, NOMBRE_CAMPO } from "@/lib/administracion";
+import { indiceCierres } from "@/lib/cierres";
 import { leerAccesos, leerCambios, leerCambiosColumnas, leerCatalogos, leerCierres, leerEntregasPendientes, leerNotificacionesVistas } from "@/lib/cache";
 import type { Perfil } from "@/lib/tipos";
 import { fechaHora, soles } from "@/lib/utils";
@@ -46,9 +47,10 @@ async function reunirNotificaciones(perfil: Perfil): Promise<Notificacion[]> {
     leerNotificacionesVistas(),
     perfil.rol === "gerente" ? leerCierres() : Promise.resolve([]),
   ]);
-  /** ¿La fila es de un mes que gerencia ya cerró? */
-  const mesCerrado = (flujo: string, fecha: string) =>
-    cierres.some((c) => c.flujo === flujo && c.anio === Number(fecha.slice(0, 4)) && c.mes === Number(fecha.slice(5, 7)));
+  /** ¿La fila es de un mes ya cerrado? (flujo mayor, o la caja menor de la fila) */
+  const idxCierres = indiceCierres(cierres);
+  const mesCerrado = (m: { flujo: string; fecha: string; cuenta_id: number }) =>
+    m.flujo === "mayor" ? idxCierres.cerrado("mayor", 0, m.fecha.slice(0, 7)) : idxCierres.cerrado("caja", m.cuenta_id, m.fecha.slice(0, 7));
   const yaVista = new Set(vistas);
 
   const nombreCuenta = (id: number | null) => catalogos.cuentas.find((c) => c.id === id)?.nombre ?? "caja";
@@ -70,7 +72,7 @@ async function reunirNotificaciones(perfil: Perfil): Promise<Notificacion[]> {
   // Cada corrección o anulación llega a gerencia, con lo que había antes
   for (const c of cambios) {
     if (yaVista.has(`cambio-${c.id}`)) continue;
-    if (!mesCerrado(c.antes.flujo, c.antes.fecha) && !mesCerrado(c.despues.flujo, c.despues.fecha)) continue;
+    if (!mesCerrado(c.antes) && !mesCerrado(c.despues)) continue;
     notificaciones.push({
       id: `cambio-${c.id}`,
       tono: c.accion === "anulacion" ? "peligro" : "aviso",

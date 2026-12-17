@@ -49,7 +49,7 @@ interface Props {
   ruta: string;
   /** Flujo mayor: hoja de soles o de dólares. */
   hoja?: "soles" | "dolares";
-  /** Mes cerrado por gerencia: no se registra y solo se corrige con contraseña. */
+  /** Mes ya cerrado (después de la aprobación de gerencia): no se registra y solo se corrige con contraseña. */
   cerrado: boolean;
   /** Botón adicional en la barra (entregas por confirmar). */
   extra?: ReactNode;
@@ -245,8 +245,8 @@ export function Hoja({ variante, titulo, filas, inicio, ctx, hoy, periodo, anios
     poner({ bancos, importe });
   }
 
-  /** Mes anterior al actual o cerrado por gerencia: se corrige solo con la contraseña. */
-  const finalizado = cerrado || periodo < hoy.slice(0, 7);
+  /** Mes cerrado: se corrige solo con la contraseña. Un mes terminado sin cerrar se corrige libremente. */
+  const finalizado = cerrado;
 
   function cancelar() {
     setCorreccion(null);

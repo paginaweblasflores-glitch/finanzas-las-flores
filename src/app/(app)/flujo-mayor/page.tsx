@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import { Landmark } from "lucide-react";
 import { Hoja } from "@/components/hoja/hoja";
 import { EstadoVacio, Tarjeta } from "@/components/ui";
+import { BotonCerrarMes } from "@/components/cierre-mes";
+import { indiceCierres, mesesPorCerrar } from "@/lib/cierres";
 import { leerAnios, leerCatalogos, leerCierres, leerMovimientos, leerSaldosAl } from "@/lib/cache";
 import { bloquesDeBancos, filasMayor } from "@/lib/hojas";
 import { contextoHoja } from "@/lib/hojas-servidor";
@@ -44,7 +46,7 @@ async function Contenido({ searchParams }: { searchParams: PageProps<"/flujo-may
 
   const inicial = (id: number) => saldosAl?.[id] ?? cat.cuentas.find((c) => c.id === id)?.saldo_inicial ?? 0;
   const inicio = { caja: inicial(ctx.cajaId), bancos: bloquesDeBancos(ctx.cuentas).map((b) => inicial(b.cuentaId)) };
-  const [anio, mes] = periodo.split("-").map(Number);
+  const [anio] = periodo.split("-").map(Number);
 
   return (
     <div className="flex h-[calc(100dvh-5.5rem)] min-h-[500px] flex-col lg:h-[calc(100dvh-2.5rem)]">
@@ -61,7 +63,8 @@ async function Contenido({ searchParams }: { searchParams: PageProps<"/flujo-may
         periodo={periodo}
         anios={anios.includes(anio) ? anios : [...anios, anio].sort((a, b) => b - a)}
         ruta="/flujo-mayor"
-        cerrado={cierres.some((c) => c.flujo === "mayor" && c.anio === anio && c.mes === mes)}
+        cerrado={indiceCierres(cierres).cerrado("mayor", 0, periodo)}
+        extra={perfil.rol === "flujo_mayor" && <BotonCerrarMes pendientes={mesesPorCerrar(cierres, "mayor", 0, hoy)} />}
       />
     </div>
   );

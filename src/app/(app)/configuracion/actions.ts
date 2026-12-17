@@ -135,7 +135,8 @@ export async function guardarParametros(lista: { clave: string; valor: number }[
 
 /* ---------------- Cierre de meses ---------------- */
 const esquemaCierre = z.object({
-  flujo: z.enum(["mayor", "menor"]),
+  ambito: z.enum(["mayor", "caja", "administracion"]),
+  ref: z.number().int().min(0),
   anio: z.number().int().min(2000).max(2100),
   mes: z.number().int().min(1).max(12),
   cerrar: z.boolean(),
@@ -148,11 +149,11 @@ export async function alternarCierre(datos: z.input<typeof esquemaCierre>): Prom
   const d = esquemaCierre.safeParse(datos);
   if (!d.success) return { ok: false, error: "Datos no válidos." };
   const sb = await crearClienteServidor();
-  const { flujo, anio, mes, cerrar } = d.data;
+  const { ambito, ref, anio, mes, cerrar } = d.data;
   const { error } = cerrar
-    ? await sb.from("fin_cierres").upsert({ flujo, anio, mes, cerrado_por: perfil.id })
-    : await sb.from("fin_cierres").delete().match({ flujo, anio, mes });
+    ? await sb.from("cie_cierres").upsert({ ambito, ref_id: ref, anio, mes, cerrado_por: perfil.id })
+    : await sb.from("cie_cierres").delete().match({ ambito, ref_id: ref, anio, mes });
   if (error) return errorDb(error);
   refrescar();
-  return { ok: true, mensaje: cerrar ? "Mes cerrado: ya nadie puede modificarlo." : "Mes abierto de nuevo." };
+  return { ok: true, mensaje: cerrar ? "Mes cerrado." : "Mes reabierto: se corrige sin clave hasta que se vuelva a cerrar." };
 }
