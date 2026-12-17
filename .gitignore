@@ -61,3 +61,8 @@ database/26_usuario_jefe_umaru.sql
 database/27_datos_flujo_menor_umaru.sql
 database/30_datos_pronostico_las_flores.sql
 database/3[3-7]_flujo_menor_las_flores_*.sql
+database/38_ventas_scorecard_*.sql
+database/40_sunat_las_flores_*.sql
+database/42_servicios_*.sql
+database/43_proveedores_*.sql
+database/44_planilla_*.sql

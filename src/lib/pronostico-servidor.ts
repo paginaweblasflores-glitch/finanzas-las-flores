@@ -74,3 +74,28 @@ async function pagadoCacheado(token: string, negocioId: number, anio: number) {
   if (error) throw new Error(`pagado: ${error.message}`);
   return (data ?? []).map((m) => ({ mes: Number(m.fecha.slice(5, 7)), importe: numero(m.importe), subcategoria_id: m.subcategoria_id as number }));
 }
+
+/** Lo real de SUNAT de la empresa (database/39 y 40): años con datos y, del año pedido, concepto → 12 montos. */
+export async function leerReales(negocioId: number, anio: number): Promise<{ anios: number[]; reales: Record<string, number[]>; etiquetas: Record<string, string> }> {
+  return realesCacheado(await tokenDeSesion(), negocioId, anio);
+}
+async function realesCacheado(token: string, negocioId: number, anio: number) {
+  "use cache";
+  cacheTag(ETIQUETA_PRONOSTICO);
+  cacheLife(VIDA);
+  const sb = clienteConToken(token);
+  const [a, d] = await Promise.all([
+    sb.from("pro_reales").select("anio").eq("negocio_id", negocioId).in("concepto", ["ventas_con_igv", "servicios_total", "proveedores_total", "planilla_pagada"]).order("anio").limit(2000),
+    sb.from("pro_reales").select("*").eq("negocio_id", negocioId).eq("anio", anio).limit(5000),
+  ]);
+  if (faltaTabla(a.error) || faltaTabla(d.error)) return { anios: [], reales: {}, etiquetas: {} };
+  if (a.error) throw new Error(`años SUNAT: ${a.error.message}`);
+  if (d.error) throw new Error(`SUNAT: ${d.error.message}`);
+  const reales: Record<string, number[]> = {};
+  const etiquetas: Record<string, string> = {};
+  for (const f of d.data ?? []) {
+    (reales[f.concepto] ??= Array<number>(12).fill(0))[f.mes - 1] += numero(f.importe);
+    if (f.etiqueta) etiquetas[f.concepto] = f.etiqueta;
+  }
+  return { anios: [...new Set((a.data ?? []).map((x) => x.anio as number))], reales, etiquetas };
+}

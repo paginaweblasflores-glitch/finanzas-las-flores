@@ -61,7 +61,7 @@ export interface FilaPronostico {
 }
 
 export interface SeccionPronostico {
-  clave: "ventas" | "liquidaciones" | "compras" | "planilla" | "gastos" | "prestamos" | "impuestos" | "caja";
+  clave: "ventas" | "liquidaciones" | "compras" | "planilla" | "gastos" | "prestamos" | "impuestos" | "caja" | "declarado" | "pagado" | "gastos_mes" | "servicios" | "proveedores" | "planilla_pagada";
   titulo: string;
   filas: FilaPronostico[];
 }
@@ -166,3 +166,62 @@ export function calcularPronostico(s: Supuestos, cuotas: Cuota[]) {
 }
 
 export type Pronostico = ReturnType<typeof calcularPronostico>;
+
+/** Lo real de un año según los Excel SUNAT (database/40): concepto → 12 montos. */
+export type Reales = Record<string, number[]>;
+
+const GRUPOS_SERVICIO = [["luz", "Luz"], ["agua", "Agua"], ["tel", "Internet y teléfono"], ["cel", "Celulares"], ["otros", "Otros"]] as const;
+
+/** Las secciones de lo real: lo declarado, lo pagado a SUNAT, los gastos, los servicios, la planilla y los proveedores del mes. */
+export function seccionesReales(r: Reales, etiquetas: Record<string, string> = {}): SeccionPronostico[] {
+  const v = (...claves: string[]) => doce((i) => r2(claves.reduce((t, k) => t + (r[k]?.[i] ?? 0), 0)));
+  const hay = (...claves: string[]) => claves.some((k) => r[k]?.some((x) => Math.abs(x) >= 0.005));
+  const con = (nombre: string, claves: string[], extra: Partial<FilaPronostico> = {}) => (hay(...claves) ? [fila(nombre, v(...claves), extra)] : []);
+
+  // Saldo a favor de IGV: es un saldo, el total del año es el del último mes con dato
+  const favor = v("credito_fiscal").map((x) => -x);
+  const ultimo = [...favor].reverse().find((x) => Math.abs(x) >= 0.005) ?? 0;
+  const cuotas = ["cuota_1", "cuota_2", "cuota_3", "cuota_4"], intereses = ["interes_1", "interes_2", "interes_3", "interes_4"];
+  const papa = Object.keys(r).filter((k) => k.startsWith("prov_papa_")).sort();
+  const otros = ["activos", "quinta", "cuarta", "alquiler_1", "alquiler_2", "liq_compra", "otro"];
+
+  const secciones: SeccionPronostico[] = [
+    { clave: "declarado", titulo: "Declarado a SUNAT", filas: [
+      ...con("Ventas con IGV", ["ventas_con_igv"], { fuerte: true }), ...con("Ventas sin IGV", ["ventas_sin_igv"], { detalle: true }),
+      ...con("IGV de ventas", ["igv_ventas"], { detalle: true }), ...con("IGV de compras", ["igv_compras"], { detalle: true }),
+      ...con("Percepciones", ["percepciones"], { detalle: true }),
+      ...(hay("credito_fiscal") ? [{ ...fila("Saldo a favor de IGV", favor, { detalle: true }), total: ultimo }] : []),
+    ] },
+    { clave: "pagado", titulo: "Pagado a SUNAT", filas: [
+      ...con("Total tributos", ["impuesto_total"], { fuerte: true }), ...con("Renta", ["renta"], { detalle: true }), ...con("IGV", ["igv"], { detalle: true }),
+      ...con("EsSalud", ["essalud"], { detalle: true }), ...con("ONP", ["onp"], { detalle: true }), ...con("AFP", ["afp"], { detalle: true }),
+      ...con("Otros tributos", otros, { detalle: true }), ...con("Honorarios", ["honorario"]), ...con("Comp. fact.", ["comprobantes"]),
+      ...con("Pago total", ["pago_total"], { fuerte: true }),
+    ] },
+    { clave: "gastos_mes", titulo: "Gastos del mes", filas: [
+      ...con("Compras", ["compras_total"], { fuerte: true }), ...con("Compras sin IGV", ["compras_sin_igv"], { detalle: true }),
+      ...con("IGV de compras", ["compras_igv"], { detalle: true }), ...con("Planilla", ["planilla"], { fuerte: true }),
+      ...con("Liquidaciones de compra", ["liquidaciones"], { fuerte: true }), ...con("Cuotas de préstamos", cuotas, { fuerte: true }),
+      ...con("Intereses", intereses, { detalle: true }), ...con("Alquileres", ["alquiler_camioneta", "alquiler_terreno"], { fuerte: true }),
+      ...con("Camioneta", ["alquiler_camioneta"], { detalle: true }), ...con("Terreno", ["alquiler_terreno"], { detalle: true }),
+    ] },
+    { clave: "servicios", titulo: "Servicios pagados", filas: [
+      ...con("Total servicios", ["servicios_total"], { fuerte: true }),
+      ...GRUPOS_SERVICIO.flatMap(([g, nombre]) => {
+        const claves = Object.keys(r).filter((k) => k.startsWith(`serv_${g}_`)).sort();
+        return claves.length ? [fila(nombre, v(...claves)), ...claves.map((k) => fila(etiquetas[k] ?? k, v(k), { detalle: true }))] : [];
+      }),
+    ] },
+    { clave: "planilla_pagada", titulo: "Planilla pagada", filas: [
+      ...con("Total planilla", ["planilla_pagada"], { fuerte: true }),
+      ...con("Administrativo", ["plan_adm"]), ...con("Producción", ["plan_prod"]),
+      ...con("Ventas", ["plan_ventas"]), ...con("Apoyo", ["plan_apoyo"]),
+    ] },
+    { clave: "proveedores", titulo: "Pagos a proveedores", filas: [
+      ...con("Total proveedores", ["proveedores_total"], { fuerte: true }),
+      ...con("Carne", ["prov_carne"]), ...con("Trucha", ["prov_trucha"]), ...con("Queso", ["prov_queso"]),
+      ...con("Papa", papa), ...papa.map((k) => fila(etiquetas[k] ?? k, v(k), { detalle: true })),
+    ] },
+  ];
+  return secciones.filter((s) => s.filas.length);
+}

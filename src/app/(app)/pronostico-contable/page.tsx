@@ -7,10 +7,11 @@ import { VistaMes } from "@/components/pronostico/vista-mes";
 import { SelectorRuta } from "@/components/selector-ruta";
 import { EncabezadoPagina, EstadoVacio, Tarjeta } from "@/components/ui";
 import { leerCatalogos } from "@/lib/cache";
-import { calcularPronostico } from "@/lib/pronostico";
-import { leerPagadoMenor, leerPronostico } from "@/lib/pronostico-servidor";
+import { calcularPronostico, seccionesReales } from "@/lib/pronostico";
+import { leerPagadoMenor, leerPronostico, leerReales } from "@/lib/pronostico-servidor";
 import { exigirModulo } from "@/lib/sesion";
-import { hoyLima, MESES } from "@/lib/utils";
+import type { SeccionPronostico } from "@/lib/pronostico";
+import { fechaHora, hoyLima, MESES } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Pronóstico contable" };
 
@@ -50,7 +51,9 @@ export default async function PaginaPronosticoContable({ searchParams }: PagePro
     const q = new URLSearchParams({ ...(gerente ? { empresa: negocio.codigo } : {}), anio: String(anio), mes: mes ? String(mes) : "todo", ...cambio });
     return `/pronostico-contable?${q}`;
   };
-  const anios = [...new Set([...datos.anios, anioHoy, anioHoy + 1])].sort();
+  const { anios: aniosReales, reales, etiquetas } = await leerReales(negocio.id, anio);
+  const anios = [...new Set([...datos.anios, ...aniosReales, anioHoy, anioHoy + 1])].sort();
+  const real = seccionesReales(reales, etiquetas);
 
   // Lo pagado de verdad en su flujo menor, por concepto (PROVEEDORES, PLANILLA, SUNAT…)
   const nombres = new Map<number, string>();
@@ -64,7 +67,7 @@ export default async function PaginaPronosticoContable({ searchParams }: PagePro
     <>
       <EncabezadoPagina
         titulo="Pronóstico contable"
-        descripcion={`${negocio.nombre} · ${mes ? `${MESES[mes - 1]} ${anio}` : `Todo el año ${anio}`}`}
+        descripcion={`${negocio.nombre} · ${!p ? anio : mes ? `${MESES[mes - 1]} ${anio}` : `Todo el año ${anio}`}`}
         acciones={
           <div className="flex flex-wrap items-center gap-2">
             {gerente && conCaja.length > 1 && (
@@ -74,12 +77,15 @@ export default async function PaginaPronosticoContable({ searchParams }: PagePro
             )}
             <SelectorRuta etiqueta="Año" valor={ruta({})} opciones={anios.map((a) => ({ valor: a === anio ? ruta({}) : ruta({ anio: String(a), mes: a === anioHoy ? String(mesHoy) : "1" }), texto: String(a) }))}
               className="h-9 w-[96px] rounded-lg border border-borde-fuerte bg-white px-3 text-sm font-semibold text-tinta" />
+            {gerente && datos.listo && !p && real.length > 0 && <BotonCrearPronostico negocio={negocio.id} anio={anio} />}
           </div>
         }
       />
 
       {!datos.listo ? (
         <Tarjeta><EstadoVacio icono={CalendarRange} titulo="Falta preparar la base de datos" texto="Ejecute database/29_pronostico_contable.sql en Supabase." /></Tarjeta>
+      ) : !p && real.length ? (
+        <RealSunat secciones={real} anio={anio} />
       ) : !p ? (
         <Tarjeta>
           <EstadoVacio icono={CalendarRange} titulo={`Aún no hay pronóstico ${anio} de ${negocio.nombre}`}
@@ -93,10 +99,21 @@ export default async function PaginaPronosticoContable({ searchParams }: PagePro
           </div>
           {mes
             ? <VistaMes p={p} mes={mes} anio={anio} cuotas={datos.cuotas} pagado={pagado} conPagado={mes <= hastaMes} />
-            : <TablaAnio p={p} anio={anio} pagado={pagado} hastaMes={hastaMes} />}
-          {gerente && <EditorSupuestos negocio={negocio.id} anio={anio} supuestos={datos.supuestos!} actualizadoEn={datos.actualizadoEn} />}
+            : <TablaAnio secciones={p.secciones} etiqueta={`Pronóstico ${anio}`} pagado={pagado} hastaMes={hastaMes} />}
+          {real.length > 0 && <RealSunat secciones={real} anio={anio} />}
+          {gerente && <EditorSupuestos negocio={negocio.id} anio={anio} supuestos={datos.supuestos!} actualizado={datos.actualizadoEn ? fechaHora(datos.actualizadoEn) : null} />}
         </div>
       )}
     </>
+  );
+}
+
+/** Lo real del año según los Excel de contabilidad: declarado y pagado a SUNAT, gastos y servicios del mes. */
+function RealSunat({ secciones, anio }: { secciones: SeccionPronostico[]; anio: number }) {
+  return (
+    <section aria-labelledby="real-sunat" className="space-y-2">
+      <h2 id="real-sunat" className="px-1 text-sm font-semibold text-tinta">Lo real · {anio}</h2>
+      <TablaAnio secciones={secciones} etiqueta={`Lo real ${anio}`} />
+    </section>
   );
 }

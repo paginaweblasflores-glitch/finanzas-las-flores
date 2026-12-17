@@ -7,7 +7,7 @@ import { avisar } from "@/components/avisos";
 import { SeccionPlegable } from "@/components/plegable";
 import { claseBoton } from "@/components/ui";
 import type { Supuestos } from "@/lib/pronostico";
-import { cx, fechaHora, MESES, MESES_CORTOS } from "@/lib/utils";
+import { cx, MESES, MESES_CORTOS } from "@/lib/utils";
 
 /** Número escrito con comas de miles o punto decimal; vacío = 0. */
 const leer = (t: string) => {
@@ -23,7 +23,7 @@ const TASAS: Tasa[] = ["igv_ventas", "coef_renta", "compras_ventas", "igv_compra
 const MONTOS: Monto[] = ["planilla_mensual", "essalud", "alquiler", "servicios", "credito_inicial", "caja_inicial"];
 
 /** Gerencia: los supuestos del año. Al guardar, todo el pronóstico se vuelve a calcular. */
-export function EditorSupuestos({ negocio, anio, supuestos, actualizadoEn }: { negocio: number; anio: number; supuestos: Supuestos; actualizadoEn: string | null }) {
+export function EditorSupuestos({ negocio, anio, supuestos, actualizado }: { negocio: number; anio: number; supuestos: Supuestos; actualizado: string | null }) {
   const inicial = () => ({
     ventas: supuestos.ventas.map(texto),
     tasas: Object.fromEntries(TASAS.map((k) => [k, pctTexto(supuestos[k])])) as Record<Tasa, string>,
@@ -75,7 +75,7 @@ export function EditorSupuestos({ negocio, anio, supuestos, actualizadoEn }: { n
   );
 
   return (
-    <SeccionPlegable titulo="Supuestos del pronóstico" descripcion={`Gerencia · ${anio}${actualizadoEn ? ` · actualizado ${fechaHora(actualizadoEn)}` : ""}`}>
+    <SeccionPlegable titulo="Supuestos del pronóstico" descripcion={`Gerencia · ${anio}${actualizado ? ` · actualizado ${actualizado}` : ""}`}>
       <div className="space-y-6 px-5 pb-5">
         <Grupo titulo="Ventas con IGV por mes">
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 xl:grid-cols-6">

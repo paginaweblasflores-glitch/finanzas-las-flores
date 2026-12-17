@@ -1,17 +1,19 @@
 import { Tarjeta } from "@/components/ui";
-import type { FilaPronostico, Pronostico } from "@/lib/pronostico";
+import type { FilaPronostico, SeccionPronostico } from "@/lib/pronostico";
 import { cx, MESES_CORTOS, monto } from "@/lib/utils";
 
 const cifra = (v: number) => (Math.abs(v) < 0.005 ? "—" : monto(v));
 const PAGADO = [["PROVEEDORES", "Proveedores"], ["PLANILLA", "Planilla"], ["SUNAT", "SUNAT"]] as const;
 
 /** Todo el año como el consolidado del Excel: cada sección con sus filas, los doce meses y el total. */
-export function TablaAnio({ p, anio, pagado, hastaMes }: { p: Pronostico; anio: number; pagado: Record<string, number[]>; hastaMes: number }) {
+export function TablaAnio({ secciones, etiqueta, pagado = {}, hastaMes = 0 }: {
+  secciones: SeccionPronostico[]; etiqueta: string; pagado?: Record<string, number[]>; hastaMes?: number;
+}) {
   const columnas = 14;
   return (
     <Tarjeta className="overflow-hidden">
       <div className="desplazable max-h-[72vh] overflow-auto">
-        <table aria-label={`Pronóstico ${anio}`} className="w-full min-w-[1280px] border-separate border-spacing-0 text-[13px]">
+        <table aria-label={etiqueta} className="w-full min-w-[1280px] border-separate border-spacing-0 text-[13px]">
           <thead className="sticky top-0 z-20">
             <tr>
               <th scope="col" className="sticky left-0 z-30 min-w-[250px] border-b border-borde-cabecera bg-cabecera px-4 py-2.5 text-left text-xs font-semibold">CONCEPTO</th>
@@ -19,7 +21,7 @@ export function TablaAnio({ p, anio, pagado, hastaMes }: { p: Pronostico; anio: 
               <th scope="col" className="border-b border-borde-cabecera bg-cabecera px-4 py-2.5 text-right text-xs font-semibold">TOTAL</th>
             </tr>
           </thead>
-          {p.secciones.map((s) => (
+          {secciones.map((s) => (
             <tbody key={s.clave}>
               <tr>
                 <th colSpan={columnas} scope="colgroup" className="border-b border-borde bg-superficie-2 px-4 pb-1.5 pt-3 text-left text-[11px] font-bold uppercase tracking-wider text-tinta-3">
