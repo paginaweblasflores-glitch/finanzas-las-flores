@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
 import { FiltrosMovimientos } from "@/components/movimientos/controles";
 import { FilaPlegable, SeccionPlegable } from "@/components/plegable";
-import { TablaPaginada } from "@/components/paginacion";
+import { TablaTesoreria } from "@/components/movimientos/tabla-tesoreria";
 import { SelectorPeriodo } from "@/components/selector-periodo";
-import { EncabezadoPagina, EstadoVacio, Indicadores, Insignia, tabla, Tarjeta, TituloTarjeta, type Indicador } from "@/components/ui";
+import { EncabezadoPagina, EstadoVacio, Indicadores, tabla, Tarjeta, TituloTarjeta, type Indicador } from "@/components/ui";
 import { leerCatalogos, leerEntregasPendientes, leerMovimientos, leerPyg, leerSaldos, leerSaldosAl } from "@/lib/cache";
 import { calcularResultado, enSoles, total } from "@/lib/ejecutivo";
 import { soloCompletos } from "@/lib/pyg";
@@ -11,7 +11,7 @@ import { SIN_DETALLE } from "@/lib/hojas";
 import { efecto } from "@/lib/movimientos";
 import { exigirModulo } from "@/lib/sesion";
 import type { Cuenta } from "@/lib/tipos";
-import { cx, hoyLima, monto, nombrePeriodo, periodoDe, periodoValido, rangoDePeriodo, soles } from "@/lib/utils";
+import { cx, hoyLima, monto, nombrePeriodo, periodoDe, periodoValido, rangoDePeriodo } from "@/lib/utils";
 import { CalendarClock, CreditCard, Search, Truck, Wallet } from "lucide-react";
 
 export const metadata: Metadata = { title: "Tesorería" };
@@ -25,7 +25,6 @@ const GRUPOS: { tipo: Cuenta["tipo"]; titulo: string }[] = [
 ];
 const cifra = (v: number) => (Math.abs(v) < 0.005 ? "—" : `${v < 0 ? "−" : ""}${monto(Math.abs(v))}`);
 const { th } = tabla;
-const td = "border-b border-borde/70 px-4 py-2.5";
 
 /** Posición de caja de la corporación: cuánto hay, dónde, para cuántos días alcanza y cada movimiento, solo para consultar. */
 async function Contenido({ searchParams }: { searchParams: PageProps<"/caja-bancos">["searchParams"] }) {
@@ -146,25 +145,15 @@ async function Contenido({ searchParams }: { searchParams: PageProps<"/caja-banc
           cuentas={cuentas.map((c) => ({ valor: String(c.id), texto: c.nombre }))}
         />
         {lista.length ? (
-          <TablaPaginada
-            className="w-full min-w-[980px] text-sm"
-            nombre="movimientos"
-            encabezado={<tr>{["Fecha", "Cuenta", "Concepto", "Descripción", "Responsable", "Comprobante"].map((t) => <th key={t} className={cx(th, "text-left")}>{t}</th>)}<th className={cx(th, "text-right")}>Importe</th></tr>}
-            filas={lista.map((m) => {
-              const k = concepto.get(m.subcategoria_id ?? 0);
-              return (
-                <tr key={m.id} className={cx("hover:bg-superficie-2", (m.anulado || m.estado === "rechazado") && "text-tinta-3")}>
-                  <td className={cx(td, "whitespace-nowrap")}>{m.fecha.split("-").reverse().join("/")}</td>
-                  <td className={td}>{[nombre(m.cuenta_id), nombre(m.cuenta_destino_id)].filter(Boolean).join(" → ")}</td>
-                  <td className={td}>{k?.nombre ?? "Transferencias"}{k?.detalle && <span className="text-tinta-3"> · {k.detalle}</span>} {m.anulado && <Insignia tono="peligro">Anulado</Insignia>}{m.estado === "pendiente" && <Insignia tono="aviso">Por confirmar</Insignia>}</td>
-                  <td className={td}>{m.descripcion}</td><td className={td}>{m.responsable}</td><td className={cx(td, "whitespace-nowrap")}>{m.comprobante}</td>
-                  <td className={cx(td, "cifra whitespace-nowrap text-right font-semibold", m.anulado ? "line-through" : m.tipo === "egreso" ? "text-peligro" : m.tipo === "ingreso" ? "text-exito" : "")}>
-                    {m.tipo === "egreso" ? "−" : ""}{soles(m.importe, cat.cuentas.find((c) => c.id === m.cuenta_id)?.moneda)}
-                  </td>
-                </tr>
-              );
-            })}
-          />
+          <TablaTesoreria filas={lista.map((m) => {
+            const k = concepto.get(m.subcategoria_id ?? 0);
+            return {
+              id: m.id, fecha: m.fecha, cuenta: [nombre(m.cuenta_id), nombre(m.cuenta_destino_id)].filter(Boolean).join(" → "),
+              concepto: k?.nombre ?? "Transferencias", detalle: k?.detalle ?? "", descripcion: m.descripcion ?? "", responsable: m.responsable ?? "",
+              comprobante: m.comprobante ?? "", tipo: m.tipo, importe: m.importe, moneda: cat.cuentas.find((c) => c.id === m.cuenta_id)?.moneda ?? "PEN",
+              anulado: m.anulado, pendiente: m.estado === "pendiente", rechazado: m.estado === "rechazado",
+            };
+          })} />
         ) : (
           <EstadoVacio icono={Search} titulo="Sin movimientos" texto="No hay registros con estos filtros en el mes elegido." />
         )}

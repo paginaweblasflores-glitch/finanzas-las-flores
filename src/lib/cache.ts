@@ -9,6 +9,7 @@
  *   etiqueta, así quien guarda ve su cambio al instante (y los demás también).
  */
 import { cacheLife, cacheTag } from "next/cache";
+import { todasLasPaginas } from "@/lib/paginas";
 import { clienteConToken, tokenDeSesion } from "@/lib/supabase/token";
 import type { Cierre } from "@/lib/cierres";
 import { numero } from "@/lib/utils";
@@ -134,15 +135,15 @@ async function movimientosCacheado(token: string, f: FiltroMovimientos): Promise
   cacheLife(VIDA_DATOS);
 
   const sb = clienteConToken(token);
-  const filtrar = async (pagina: number) => {
+  const filtrar = async (desde: number, hasta: number, contar: boolean) => {
   let q = sb
     .from("fin_movimientos")
-    .select(COLUMNAS_MOV)
+    .select(COLUMNAS_MOV, contar ? { count: "exact" } : undefined)
     .gte("fecha", f.desde)
     .lte("fecha", f.hasta)
     .order("fecha", { ascending: false })
     .order("id", { ascending: false })
-    .range(pagina * 1000, pagina * 1000 + 999);
+    .range(desde, hasta);
 
   if (f.flujo) {
     // Una caja menor también ve las entregas que le llegan del flujo mayor
@@ -167,14 +168,9 @@ async function movimientosCacheado(token: string, f: FiltroMovimientos): Promise
   return q;
   };
 
-  // La base entrega como máximo 1000 filas por respuesta: un mes del flujo mayor puede tener más
-  const filas: Movimiento[] = [];
-  for (let pagina = 0; pagina < 20; pagina++) {
-    const { data, error } = await filtrar(pagina);
-    if (error) throw new Error(`movimientos: ${error.message}`);
-    filas.push(...((data ?? []) as unknown as Movimiento[]));
-    if ((data?.length ?? 0) < 1000) break;
-  }
+  // Más de 1000 filas (un año del flujo menor): las páginas se piden a la vez
+  const { filas, error } = await todasLasPaginas<Movimiento>(filtrar);
+  if (error) throw new Error(`movimientos: ${error.message}`);
   return filas.map((m) => ({ ...m, importe: numero(m.importe) }));
 }
 

@@ -1,6 +1,7 @@
 /** Lecturas de administración (ventas del día y planillas), con caché por usuario como el resto del sistema. */
 import { cacheLife, cacheTag } from "next/cache";
 import { calcular, type FilaPlanilla } from "@/lib/planilla";
+import { conTotal, todasLasPaginas } from "@/lib/paginas";
 import { clienteConToken, tokenDeSesion } from "@/lib/supabase/token";
 import { numero } from "@/lib/utils";
 
@@ -174,19 +175,17 @@ async function cuadreCacheado(token: string, que: "ventas" | "planilla", negocio
     const puntos = await sb.from("adm_puntos_venta").select("id").eq("negocio_id", negocioId);
     if (puntos.error) return faltaTabla(puntos.error) ? null : Promise.reject(new Error(puntos.error.message));
     const ids = puntos.data.map((p) => p.id);
-    const v = ids.length ? await sb.from("adm_ventas").select("fecha, importe").in("punto_id", ids).gte("fecha", desde).lte("fecha", hasta).limit(10000) : { data: [], error: null };
+    const v = ids.length
+      ? await todasLasPaginas<{ fecha: string; importe: string }>((d, h, c) =>
+        sb.from("adm_ventas").select("fecha, importe", conTotal(c)).in("punto_id", ids).gte("fecha", desde).lte("fecha", hasta).order("fecha").order("punto_id").range(d, h))
+      : { filas: [], error: null };
     if (v.error) throw new Error(`cuadre ventas: ${v.error.message}`);
-    for (const x of v.data ?? []) meses[Number(x.fecha.slice(5, 7)) - 1].registrado += numero(x.importe);
+    for (const x of v.filas) meses[Number(x.fecha.slice(5, 7)) - 1].registrado += numero(x.importe);
   } else {
     // Por partes: la base entrega a lo más 1000 filas por consulta y un año de planilla tiene más
-    const todas: Record<string, unknown>[] = [];
-    for (let desdeFila = 0; ; desdeFila += 1000) {
-      const p = await sb.from("adm_planilla").select(COLUMNAS_PLANILLA + ", mes").eq("negocio_id", negocioId).eq("anio", anio)
-        .order("id").range(desdeFila, desdeFila + 999);
-      if (p.error) return faltaTabla(p.error) ? null : Promise.reject(new Error(p.error.message));
-      todas.push(...(p.data as unknown as Record<string, unknown>[]));
-      if (p.data.length < 1000) break;
-    }
+    const { filas: todas, error } = await todasLasPaginas<Record<string, unknown>>((d, h, c) =>
+      sb.from("adm_planilla").select(COLUMNAS_PLANILLA + ", mes", conTotal(c)).eq("negocio_id", negocioId).eq("anio", anio).order("id").range(d, h));
+    if (error) return faltaTabla(error) ? null : Promise.reject(new Error(error.message));
     for (const f of todas) {
       const fila = { ...f, pago_fijo: f.pago_fijo === null ? null : numero(f.pago_fijo as string) } as Record<string, unknown>;
       for (const k of NUMEROS) fila[k] = numero(f[k] as string);
@@ -195,11 +194,12 @@ async function cuadreCacheado(token: string, que: "ventas" | "planilla", negocio
   }
 
   if (subcategorias.length && cuentasSoles.length) {
-    const m = await sb.from("fin_movimientos").select("fecha, importe")
-      .eq("negocio_id", negocioId).in("subcategoria_id", subcategorias).in("cuenta_id", cuentasSoles)
-      .eq("anulado", false).neq("estado", "rechazado").gte("fecha", desde).lte("fecha", hasta).limit(20000);
+    const m = await todasLasPaginas<{ fecha: string; importe: string }>((d, h, c) =>
+      sb.from("fin_movimientos").select("fecha, importe", conTotal(c))
+        .eq("negocio_id", negocioId).in("subcategoria_id", subcategorias).in("cuenta_id", cuentasSoles)
+        .eq("anulado", false).neq("estado", "rechazado").gte("fecha", desde).lte("fecha", hasta).order("id").range(d, h));
     if (m.error) throw new Error(`cuadre flujo: ${m.error.message}`);
-    for (const x of m.data ?? []) meses[Number(x.fecha.slice(5, 7)) - 1].flujo += numero(x.importe);
+    for (const x of m.filas) meses[Number(x.fecha.slice(5, 7)) - 1].flujo += numero(x.importe);
   }
   return meses.map((x) => ({ ...x, registrado: Math.round(x.registrado * 100) / 100, flujo: Math.round(x.flujo * 100) / 100 }));
 }

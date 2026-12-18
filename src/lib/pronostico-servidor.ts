@@ -5,6 +5,7 @@
  */
 import { cacheLife, cacheTag } from "next/cache";
 import { esquemaSupuestos, type Cuota, type Supuestos } from "@/lib/pronostico";
+import { conTotal, todasLasPaginas } from "@/lib/paginas";
 import { clienteConToken, tokenDeSesion } from "@/lib/supabase/token";
 import { numero } from "@/lib/utils";
 
@@ -68,11 +69,12 @@ async function pagadoCacheado(token: string, negocioId: number, anio: number) {
   const cajas = await sb.from("fin_cuentas").select("id").eq("negocio_id", negocioId).eq("tipo", "caja_menor");
   const ids = (cajas.data ?? []).map((c) => c.id);
   if (!ids.length) return [];
-  const { data, error } = await sb.from("fin_movimientos").select("fecha, importe, subcategoria_id")
-    .eq("flujo", "menor").eq("tipo", "egreso").in("cuenta_id", ids).eq("anulado", false).neq("estado", "rechazado")
-    .gte("fecha", `${anio}-01-01`).lte("fecha", `${anio}-12-31`).not("subcategoria_id", "is", null).limit(20000);
+  const { filas, error } = await todasLasPaginas<{ fecha: string; importe: string; subcategoria_id: number }>((d, h, c) =>
+    sb.from("fin_movimientos").select("fecha, importe, subcategoria_id", conTotal(c))
+      .eq("flujo", "menor").eq("tipo", "egreso").in("cuenta_id", ids).eq("anulado", false).neq("estado", "rechazado")
+      .gte("fecha", `${anio}-01-01`).lte("fecha", `${anio}-12-31`).not("subcategoria_id", "is", null).order("id").range(d, h));
   if (error) throw new Error(`pagado: ${error.message}`);
-  return (data ?? []).map((m) => ({ mes: Number(m.fecha.slice(5, 7)), importe: numero(m.importe), subcategoria_id: m.subcategoria_id as number }));
+  return filas.map((m) => ({ mes: Number(m.fecha.slice(5, 7)), importe: numero(m.importe), subcategoria_id: m.subcategoria_id as number }));
 }
 
 /** Lo real de SUNAT de la empresa (database/39 y 40): años con datos y, del año pedido, concepto → 12 montos. */
@@ -86,14 +88,15 @@ async function realesCacheado(token: string, negocioId: number, anio: number) {
   const sb = clienteConToken(token);
   const [a, d] = await Promise.all([
     sb.from("pro_reales").select("anio").eq("negocio_id", negocioId).in("concepto", ["ventas_con_igv", "servicios_total", "proveedores_total", "planilla_pagada"]).order("anio").limit(2000),
-    sb.from("pro_reales").select("*").eq("negocio_id", negocioId).eq("anio", anio).limit(5000),
+    todasLasPaginas<{ concepto: string; mes: number; importe: string; etiqueta: string | null }>((d, h, c) =>
+      sb.from("pro_reales").select("concepto, mes, importe, etiqueta", conTotal(c)).eq("negocio_id", negocioId).eq("anio", anio).order("mes").order("concepto").range(d, h)),
   ]);
   if (faltaTabla(a.error) || faltaTabla(d.error)) return { anios: [], reales: {}, etiquetas: {} };
   if (a.error) throw new Error(`años SUNAT: ${a.error.message}`);
   if (d.error) throw new Error(`SUNAT: ${d.error.message}`);
   const reales: Record<string, number[]> = {};
   const etiquetas: Record<string, string> = {};
-  for (const f of d.data ?? []) {
+  for (const f of d.filas) {
     (reales[f.concepto] ??= Array<number>(12).fill(0))[f.mes - 1] += numero(f.importe);
     if (f.etiqueta) etiquetas[f.concepto] = f.etiqueta;
   }
@@ -117,12 +120,10 @@ async function trabajadoresCacheado(token: string, negocioId: number, anio: numb
   if (ultimo.error) throw new Error(`planilla SUNAT: ${ultimo.error.message}`);
   if (!ultimo.data?.length) return null;
   const fuente = ultimo.data[0].anio as number;
+  const { filas, error } = await todasLasPaginas<{ mes: number; trabajador: string }>((d, h, c) =>
+    sb.from("rh_planilla_sunat").select("mes, trabajador", conTotal(c)).eq("negocio_id", negocioId).eq("anio", fuente).order("mes").order("orden").range(d, h));
+  if (error) throw new Error(`planilla SUNAT: ${error.message}`);
   const porMes = Array.from({ length: 12 }, () => new Set<string>());
-  for (let desde = 0; ; desde += 1000) {
-    const { data, error } = await sb.from("rh_planilla_sunat").select("mes, trabajador").eq("negocio_id", negocioId).eq("anio", fuente).order("mes").order("orden").range(desde, desde + 999);
-    if (error) throw new Error(`planilla SUNAT: ${error.message}`);
-    for (const f of data ?? []) porMes[Number(f.mes) - 1]?.add(String(f.trabajador).trim().toUpperCase());
-    if ((data ?? []).length < 1000) break;
-  }
+  for (const f of filas) porMes[Number(f.mes) - 1]?.add(String(f.trabajador).trim().toUpperCase());
   return { anio: fuente, valores: porMes.map((s) => s.size) };
 }

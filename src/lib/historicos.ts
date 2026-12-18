@@ -3,6 +3,7 @@
  * planilla declarada a SUNAT, vacaciones y ventas por año. Solo lectura, con RLS por empresa.
  */
 import { cacheLife, cacheTag } from "next/cache";
+import { conTotal, todasLasPaginas } from "@/lib/paginas";
 import { clienteConToken, tokenDeSesion } from "@/lib/supabase/token";
 import { numero } from "@/lib/utils";
 
@@ -23,18 +24,14 @@ export interface FilaPlanillaSunat {
 export interface Vacacion { trabajador: string; fecha_ingreso: string | null; vacaciones: string | null; estado: string }
 export interface VentaResumen { anio: number; mes: number; ventas: number | null; clientes: number | null }
 
-/** Todas las filas de una consulta, de mil en mil (Supabase devuelve como máximo mil por vez). */
-async function todas<T>(consulta: (desde: number, hasta: number) => PromiseLike<{ data: unknown[] | null; error: { message: string; code?: string } | null }>): Promise<T[] | null> {
-  const r: T[] = [];
-  for (let desde = 0; ; desde += 1000) {
-    const p = await consulta(desde, desde + 999);
-    if (p.error) {
-      if (faltaTabla(p.error)) return null;
-      throw new Error(p.error.message);
-    }
-    r.push(...((p.data ?? []) as T[]));
-    if ((p.data ?? []).length < 1000) return r;
+/** Todas las filas de una consulta (Supabase devuelve como máximo mil por vez; las páginas van a la vez). */
+async function todas<T>(consulta: (desde: number, hasta: number, contar: boolean) => PromiseLike<{ data: unknown[] | null; error: { message: string; code?: string } | null; count?: number | null }>): Promise<T[] | null> {
+  const { filas, error } = await todasLasPaginas<T>(consulta);
+  if (error) {
+    if (faltaTabla(error)) return null;
+    throw new Error(error.message);
   }
+  return filas;
 }
 
 /** Años con algún dato de esta empresa (de las compras, entregas y planilla SUNAT). */
@@ -68,8 +65,8 @@ async function entregasCacheado(token: string, negocioId: number, anio: number) 
   cacheTag(ETIQUETA_HISTORICOS);
   cacheLife(VIDA);
   const sb = clienteConToken(token);
-  const filas = await todas<Record<string, unknown>>((d, h) =>
-    sb.from("com_entregas").select("fecha, grupo, proveedor, producto, cantidad, precio, importe").eq("negocio_id", negocioId)
+  const filas = await todas<Record<string, unknown>>((d, h, c) =>
+    sb.from("com_entregas").select("fecha, grupo, proveedor, producto, cantidad, precio, importe", conTotal(c)).eq("negocio_id", negocioId)
       .gte("fecha", `${anio}-01-01`).lte("fecha", `${anio}-12-31`).order("fecha").order("id").range(d, h));
   return filas?.map((f) => ({
     fecha: String(f.fecha), grupo: String(f.grupo), proveedor: String(f.proveedor ?? ""), producto: String(f.producto ?? ""),
@@ -85,8 +82,8 @@ async function facturasCacheado(token: string, negocioId: number, anio: number) 
   cacheTag(ETIQUETA_HISTORICOS);
   cacheLife(VIDA);
   const sb = clienteConToken(token);
-  const filas = await todas<Record<string, unknown>>((d, h) =>
-    sb.from("com_facturas").select("mes, tipo, fecha, proveedor, ruc, documento, articulo, cantidad, total, subtotal, igv, percepcion, exonerado, retencion, observacion")
+  const filas = await todas<Record<string, unknown>>((d, h, c) =>
+    sb.from("com_facturas").select("mes, tipo, fecha, proveedor, ruc, documento, articulo, cantidad, total, subtotal, igv, percepcion, exonerado, retencion, observacion", conTotal(c))
       .eq("negocio_id", negocioId).eq("anio", anio).order("mes").order("id").range(d, h));
   return filas?.map((f) => ({
     mes: Number(f.mes), tipo: f.tipo as Factura["tipo"], fecha: (f.fecha as string | null) ?? null, proveedor: String(f.proveedor ?? ""), ruc: String(f.ruc ?? ""),
@@ -103,8 +100,8 @@ async function planillaCacheado(token: string, negocioId: number, anio: number) 
   cacheTag(ETIQUETA_HISTORICOS);
   cacheLife(VIDA);
   const sb = clienteConToken(token);
-  const filas = await todas<Record<string, unknown>>((d, h) =>
-    sb.from("rh_planilla_sunat").select("mes, trabajador, sueldo, essalud, onp, afp, renta_quinta, seguro, vac_truncas, pago_total, fecha_ingreso, baja")
+  const filas = await todas<Record<string, unknown>>((d, h, c) =>
+    sb.from("rh_planilla_sunat").select("mes, trabajador, sueldo, essalud, onp, afp, renta_quinta, seguro, vac_truncas, pago_total, fecha_ingreso, baja", conTotal(c))
       .eq("negocio_id", negocioId).eq("anio", anio).order("mes").order("orden").range(d, h));
   return filas?.map((f) => ({
     mes: Number(f.mes), trabajador: String(f.trabajador), sueldo: num(f.sueldo), essalud: num(f.essalud), onp: num(f.onp), afp: num(f.afp),
