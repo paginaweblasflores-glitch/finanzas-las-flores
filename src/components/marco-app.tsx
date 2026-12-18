@@ -94,6 +94,9 @@ export function PantallaLista() {
   return null;
 }
 
+/** La pantalla del menú o una de sus páginas internas; «/pronostico» no es «/pronostico-contable». */
+const estaEn = (ruta: string, href: string) => ruta === href || ruta.startsWith(`${href}/`);
+
 export function MarcoApp({ menuOculto, perfil, notificaciones, children }: Props) {
   const ruta = usePathname();
   // La empresa que mira la gerencia se mantiene al pasar de un módulo a otro
@@ -104,7 +107,7 @@ export function MarcoApp({ menuOculto, perfil, notificaciones, children }: Props
   const setAbierto = (v: boolean) => setRutaAbierta(v ? ruta : null);
   const [oculto, setOculto] = useState(menuOculto);
   const alternarMenu = () => { recordarMenu(!oculto); setOculto(!oculto); };
-  const actual = GRUPOS.flatMap((g) => g.items).find((i) => i.roles.includes(perfil.rol) && ruta.startsWith(i.href));
+  const actual = GRUPOS.flatMap((g) => g.items).find((i) => i.roles.includes(perfil.rol) && estaEn(ruta, i.href));
   // Las hojas de registro usan todo el ancho de la pantalla, como el Excel
   const enHoja = ruta === "/flujo-mayor" || ruta === "/flujo-menor";
 
@@ -156,7 +159,7 @@ export function MarcoApp({ menuOculto, perfil, notificaciones, children }: Props
               {mini ? <div aria-hidden className="mx-2 mb-2 border-t border-lateral-borde" /> : <p className="px-3 pb-1 text-[12px] font-semibold uppercase tracking-wider text-lateral-tenue">{g.titulo}</p>}
               <ul className="space-y-0.5">
                 {items.map((i) => {
-                  const activo = ruta.startsWith(i.href);
+                  const activo = estaEn(ruta, i.href);
                   return (
                     <li key={i.href}>
                       <Link
