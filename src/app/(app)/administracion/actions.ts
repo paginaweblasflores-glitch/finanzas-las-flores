@@ -102,6 +102,26 @@ export async function guardarMeta(datos: { puntoId: number; anio: number; mes: n
 
 const periodo = z.object({ anio: z.number().int().min(2000).max(2100), mes: z.number().int().min(1).max(12) });
 
+/** Clientes atendidos en el mes. Un mes cerrado se completa sin clave si estaba vacío; corregirlo la pide. */
+export async function guardarClientes(datos: { anio: number; mes: number; clientes: string; clave?: string }): Promise<ResultadoAccion> {
+  const perfil = await administracion();
+  if (!perfil?.negocio_id) return { ok: false, error: "Solo administración registra los clientes." };
+  const d = periodo.extend({ clientes: z.string().max(12), clave }).safeParse(datos);
+  if (!d.success) return { ok: false, error: "Datos incompletos." };
+  const { anio, mes } = d.data;
+  if (`${anio}-${String(mes).padStart(2, "0")}` > hoyLima().slice(0, 7)) return { ok: false, error: "Ese mes todavía no llega." };
+  const clientes = leerNumero(d.data.clientes);
+  if (clientes !== null && (!Number.isInteger(clientes) || clientes < 1 || clientes > 1_000_000)) return { ok: false, error: "Escriba la cantidad de clientes, por ejemplo 8,500." };
+  const negocio = perfil.negocio_id;
+  const sb = await crearClienteServidor();
+  const previo = await sb.from("adm_clientes").select("clientes").eq("negocio_id", negocio).eq("anio", anio).eq("mes", mes).maybeSingle();
+  if (previo.error) return error(previo.error, "clientes");
+  const pideClave = previo.data !== null && await mesCerrado(sb, anio, mes);
+  return escribir(sb, pideClave, d.data.clave, "clientes", () => clientes === null
+    ? sb.from("adm_clientes").delete().eq("negocio_id", negocio).eq("anio", anio).eq("mes", mes)
+    : sb.from("adm_clientes").upsert({ negocio_id: negocio, anio, mes, clientes, actualizado_por: perfil.id, actualizado_en: new Date().toISOString() }));
+}
+
 export async function agregarColaborador(datos: { anio: number; mes: number; area: string }): Promise<ResultadoAccion> {
   const perfil = await administracion();
   if (!perfil) return { ok: false, error: "Solo administración registra la planilla." };

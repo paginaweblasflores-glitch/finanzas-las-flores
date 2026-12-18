@@ -7,7 +7,7 @@ import { SelectorRuta } from "@/components/selector-ruta";
 import { EncabezadoPagina, EstadoVacio, tabla, Tarjeta, TituloTarjeta } from "@/components/ui";
 import { leerCatalogos } from "@/lib/cache";
 import {
-  leerAniosHistoricos, leerEntregas, leerFacturas, leerPlanillaSunat, leerVacaciones, leerVentasResumen,
+  leerAniosHistoricos, leerEntregas, leerFacturas, leerPlanillaSunat, leerVacaciones,
   type Entrega, type Factura, type FilaPlanillaSunat,
 } from "@/lib/historicos";
 import { exigirModulo } from "@/lib/sesion";
@@ -20,16 +20,15 @@ const VISTAS = [
   { clave: "compras", nombre: "Facturas y liquidaciones" },
   { clave: "planilla", nombre: "Planilla SUNAT" },
   { clave: "vacaciones", nombre: "Vacaciones" },
-  { clave: "ventas", nombre: "Ventas por año" },
 ] as const;
 type Vista = (typeof VISTAS)[number]["clave"];
-const SIN_ANIO: Vista[] = ["vacaciones", "ventas"];
+const SIN_ANIO: Vista[] = ["vacaciones"];
 
 const cifra = (v: number | null | undefined, decimales = 2) =>
   v == null || v === 0 ? "" : decimales === 2 ? monto(v) : v.toLocaleString("es-PE", { maximumFractionDigits: decimales });
 const sumar = <T,>(xs: T[], f: (x: T) => number | null | undefined) => xs.reduce((s, x) => s + (f(x) ?? 0), 0);
 
-/** Detalle que vino en los Excel de la carpeta de carga: cada entrega, factura, trabajador declarado y las ventas de años atrás. */
+/** Detalle que vino en los Excel de la carpeta de carga: cada entrega, factura y trabajador declarado. */
 export default async function PaginaHistoricos({ searchParams }: PageProps<"/historicos">) {
   const perfil = await exigirModulo("historicos");
   const sp = (await searchParams) as Record<string, string | undefined>;
@@ -62,8 +61,7 @@ export default async function PaginaHistoricos({ searchParams }: PageProps<"/his
   if (vista === "entregas") cuerpo = <VistaEntregas filas={await leerEntregas(negocio.id, anio)} mes={mes} anio={anio} />;
   else if (vista === "compras") cuerpo = <VistaCompras filas={await leerFacturas(negocio.id, anio)} mes={mes} anio={anio} />;
   else if (vista === "planilla") cuerpo = <VistaPlanilla filas={await leerPlanillaSunat(negocio.id, anio)} mes={mes} anio={anio} />;
-  else if (vista === "vacaciones") cuerpo = <VistaVacaciones filas={await leerVacaciones(negocio.id)} />;
-  else cuerpo = <VistaVentas datos={await leerVentasResumen(negocio.id)} />;
+  else cuerpo = <VistaVacaciones filas={await leerVacaciones(negocio.id)} />;
 
   return (
     <div className="space-y-4">
@@ -387,54 +385,5 @@ function VistaVacaciones({ filas }: { filas: Awaited<ReturnType<typeof leerVacac
         ))}
       </Tabla>
     </Tarjeta>
-  );
-}
-
-/* Ventas por año ------------------------------------------------------ */
-
-function VistaVentas({ datos }: { datos: Awaited<ReturnType<typeof leerVentasResumen>> }) {
-  if (datos == null) return <SinDatos texto="Falta ejecutar database/47" />;
-  const anuales = datos.ventas.filter((v) => v.mes === 0);
-  if (!anuales.length) return <SinDatos texto="Sin ventas históricas" />;
-  const mensuales = datos.ventas.filter((v) => v.mes > 0);
-  const aniosMes = [...new Set(mensuales.map((v) => v.anio))];
-  return (
-    <>
-      <Tarjeta>
-        <TituloTarjeta titulo="Ventas y clientes por año" />
-        <Tabla cabeceras={[{ t: "AÑO", izq: true }, { t: "VENTAS" }, { t: "CLIENTES" }, { t: "TICKET PROMEDIO" }]}>
-          {anuales.map((v) => (
-            <tr key={v.anio}>
-              <td className={tdIzq}>{v.anio}</td>
-              <td className={td}>{cifra(v.ventas)}</td>
-              <td className={td}>{v.clientes?.toLocaleString("es-PE") ?? ""}</td>
-              <td className={td}>{v.ventas && v.clientes ? monto(v.ventas / v.clientes) : ""}</td>
-            </tr>
-          ))}
-        </Tabla>
-      </Tarjeta>
-      {aniosMes.length > 0 && (
-        <Tarjeta>
-          <TituloTarjeta titulo="Ventas por mes" />
-          <Tabla cabeceras={[{ t: "MES", izq: true }, ...aniosMes.map((a) => ({ t: String(a) }))]}
-            pie={<tr className={filaTotal}><td className="text-left">TOTAL</td>{aniosMes.map((a) => <td key={a} className="cifra text-right">{monto(sumar(mensuales.filter((v) => v.anio === a), (v) => v.ventas))}</td>)}</tr>}>
-            {MESES.map((m, i) => (
-              <tr key={m}>
-                <td className={tdIzq}>{m}</td>
-                {aniosMes.map((a) => <td key={a} className={td}>{cifra(mensuales.find((v) => v.anio === a && v.mes === i + 1)?.ventas)}</td>)}
-              </tr>
-            ))}
-          </Tabla>
-        </Tarjeta>
-      )}
-      {datos.objetivos.length > 0 && (
-        <Tarjeta>
-          <TituloTarjeta titulo="Objetivos de gerencia" />
-          <ol className="list-decimal space-y-1.5 px-10 py-4 text-sm text-tinta">
-            {datos.objetivos.map((o) => <li key={o}>{o}</li>)}
-          </ol>
-        </Tarjeta>
-      )}
-    </>
   );
 }

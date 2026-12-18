@@ -1,6 +1,6 @@
 /**
  * Lectura del detalle histórico (database/47): entregas a proveedores, facturas y liquidaciones de compra,
- * planilla declarada a SUNAT, vacaciones y ventas por año. Solo lectura, con RLS por empresa.
+ * planilla declarada a SUNAT y vacaciones. Solo lectura, con RLS por empresa.
  */
 import { cacheLife, cacheTag } from "next/cache";
 import { conTotal, todasLasPaginas } from "@/lib/paginas";
@@ -22,7 +22,6 @@ export interface FilaPlanillaSunat {
   seguro: number | null; vac_truncas: number | null; pago_total: number | null; fecha_ingreso: string | null; baja: string;
 }
 export interface Vacacion { trabajador: string; fecha_ingreso: string | null; vacaciones: string | null; estado: string }
-export interface VentaResumen { anio: number; mes: number; ventas: number | null; clientes: number | null }
 
 /** Todas las filas de una consulta (Supabase devuelve como máximo mil por vez; las páginas van a la vez). */
 async function todas<T>(consulta: (desde: number, hasta: number, contar: boolean) => PromiseLike<{ data: unknown[] | null; error: { message: string; code?: string } | null; count?: number | null }>): Promise<T[] | null> {
@@ -121,25 +120,4 @@ async function vacacionesCacheado(token: string, negocioId: number) {
   if (faltaTabla(r.error)) return null;
   if (r.error) throw new Error(r.error.message);
   return (r.data ?? []) as Vacacion[];
-}
-
-export async function leerVentasResumen(negocioId: number): Promise<{ ventas: VentaResumen[]; objetivos: string[] } | null> {
-  return ventasCacheado(await tokenDeSesion(), negocioId);
-}
-async function ventasCacheado(token: string, negocioId: number) {
-  "use cache";
-  cacheTag(ETIQUETA_HISTORICOS);
-  cacheLife(VIDA);
-  const sb = clienteConToken(token);
-  const [v, o] = await Promise.all([
-    sb.from("adm_ventas_resumen").select("anio, mes, ventas, clientes").eq("negocio_id", negocioId).order("anio").order("mes"),
-    sb.from("adm_objetivos").select("texto").eq("negocio_id", negocioId).order("orden"),
-  ]);
-  if (faltaTabla(v.error)) return null;
-  if (v.error) throw new Error(v.error.message);
-  if (o.error) throw new Error(o.error.message);
-  return {
-    ventas: (v.data ?? []).map((f) => ({ anio: f.anio, mes: f.mes, ventas: num(f.ventas), clientes: f.clientes })),
-    objetivos: (o.data ?? []).map((f) => f.texto as string),
-  };
 }

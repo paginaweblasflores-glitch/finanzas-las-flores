@@ -35,7 +35,7 @@ function datosDe(cat: Catalogos, m: Movimiento): Record<string, string> {
   };
 }
 
-const HOJA = { ventas: "Ventas", metas: "Meta", planilla: "Planilla" } as const;
+const HOJA = { ventas: "Ventas", metas: "Meta", planilla: "Planilla", clientes: "Clientes" } as const;
 const TEXTOS = new Set(["colaborador", "area", "tipo_pago", "cargo", "horario", "dia_descanso"]);
 
 /** Un valor guardado, como se ve en la hoja: montos con dos decimales; vacío es «—». */
@@ -43,6 +43,7 @@ function valorAdm(c: CorreccionAdm, v: string | null) {
   if (v === null || v === "") return "—";
   if (TEXTOS.has(c.campo)) return v;
   const n = Number(v);
+  if (c.campo === "clientes" && Number.isFinite(n)) return n.toLocaleString("en-US");
   return Number.isFinite(n) ? (["dias_trabajados", "dias_descanso", "feriados", "horas_dia", "tardanza_min", "factor_tardanza"].includes(c.campo) ? String(n) : monto(n)) : v;
 }
 

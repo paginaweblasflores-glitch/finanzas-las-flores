@@ -136,7 +136,8 @@ export function HojaPlanilla({ filas, personal = [], periodo, anios, empresa, no
               area === clave ? "border-primario ring-2 ring-primario/20" : "border-borde-fuerte")}>
             <span className="block text-[11px] font-bold uppercase tracking-wide text-tinta-3">{clave === "TODAS" ? "TOTAL" : `PLANILLA ${a}`} ({f.length} {f.length === 1 ? "persona" : "personas"})</span>
             <span className="cifra mt-1 block text-lg font-bold text-tinta">S/ {monto(sumar(f).neto)}</span>
-            <span className="block text-xs text-tinta-3">a pagar, pago {monto(sumar(f).pago)}</span>
+            <span className="mt-0.5 block text-xs text-tinta-3">Ganado {monto(sumar(f).pago)}</span>
+            <span className="block text-xs text-tinta-3">Descuentos {monto(sumar(f).pago - sumar(f).neto)}</span>
           </button>
         ))}
       </div>

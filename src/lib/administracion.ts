@@ -105,7 +105,7 @@ async function personalCacheado(token: string, negocioId: number, anio: number, 
 export interface CorreccionAdm {
   id: number;
   negocio_id: number;
-  hoja: "ventas" | "metas" | "planilla";
+  hoja: "ventas" | "metas" | "planilla" | "clientes";
   anio: number;
   mes: number;
   fila: string;
@@ -122,7 +122,7 @@ export const NOMBRE_CAMPO: Record<string, string> = {
   horario: "Horario", dia_descanso: "Día de descanso", sueldo_mensual: "Sueldo mensual", horas_dia: "Horas por día", pago_fijo: "Pago fijo",
   dias_trabajados: "Días trabajados", dias_descanso: "Días de descanso", feriados: "Feriados", vacaciones: "Vacaciones", cumpleanos: "Cumpleaños",
   otros: "Otros", adelanto: "Adelanto", buena_salud: "Buena salud", inventario: "Inventario", desc_planilla: "Desc. planilla", faltas: "Faltas",
-  tardanza_min: "Tardanza (min)", factor_tardanza: "Factor tardanza", otros_desc: "Otros descuentos",
+  tardanza_min: "Tardanza (min)", factor_tardanza: "Factor tardanza", otros_desc: "Otros descuentos", clientes: "Clientes",
 };
 
 export async function leerCorrecciones(limite = 300): Promise<CorreccionAdm[]> {

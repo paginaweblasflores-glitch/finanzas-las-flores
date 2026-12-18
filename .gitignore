@@ -73,3 +73,4 @@ database/50_planilla_sunat_*.sql
 database/50_vacaciones.sql
 database/51_ventas_historicas.sql
 database/52_servicios_nombres_*.sql
+database/55_clientes_score_card.sql

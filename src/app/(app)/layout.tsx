@@ -100,7 +100,7 @@ async function reunirNotificaciones(perfil: Perfil): Promise<Notificacion[]> {
     notificaciones.push({
       id: `adm-${c.id}`,
       tono: "aviso",
-      titulo: c.hoja === "planilla" ? "Planilla corregida" : c.hoja === "metas" ? "Meta corregida" : "Venta corregida",
+      titulo: c.hoja === "planilla" ? "Planilla corregida" : c.hoja === "metas" ? "Meta corregida" : c.hoja === "clientes" ? "Clientes corregidos" : "Venta corregida",
       texto: `${nombrePerfil(c.usuario_id)}, ${c.fila}, ${NOMBRE_CAMPO[c.campo] ?? c.campo}: ${c.antes ?? "—"} → ${c.despues ?? "—"}, ${fechaHora(c.fecha)}`,
       fecha: c.fecha.slice(0, 10),
       href: "/historial",
