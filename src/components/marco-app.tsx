@@ -32,17 +32,28 @@ interface ItemMenu {
 }
 
 // Cada rol ve sus módulos ordenados de lo más importante a lo menos. El primero es su pantalla de entrada.
+// Gerencia los ve en bloques, según el área que hace el trabajo.
 const GRUPOS: { titulo: string; items: ItemMenu[] }[] = [
   {
     titulo: "Gerencia",
     items: [
       { href: "/indicadores", etiqueta: "Informe ejecutivo", icono: Gauge, roles: ["gerente"] },
       { href: "/estado-resultados", etiqueta: "Estado de resultados", icono: FileSpreadsheet, roles: ["gerente"] },
-      { href: "/resumen", etiqueta: "Tabla dinámica", icono: Table2, roles: ["gerente"] },
       { href: "/ratios", etiqueta: "Ratios financieros", icono: Percent, roles: ["gerente"] },
       { href: "/pronostico", etiqueta: "Pronóstico y demanda", icono: TrendingUp, roles: ["gerente"] },
-      { href: "/pronostico-contable", etiqueta: "Pronóstico contable", icono: CalendarRange, roles: ["gerente"] },
+    ],
+  },
+  {
+    titulo: "Contabilidad",
+    items: [
+      { href: "/resumen", etiqueta: "Tabla dinámica", icono: Table2, roles: ["gerente"] },
       { href: "/caja-bancos", etiqueta: "Tesorería", icono: Landmark, roles: ["gerente"] },
+      { href: "/pronostico-contable", etiqueta: "Pronóstico contable", icono: CalendarRange, roles: ["gerente"] },
+    ],
+  },
+  {
+    titulo: "Administración",
+    items: [
       { href: "/ventas", etiqueta: "Ventas del día", icono: Store, roles: ["gerente"] },
       { href: "/score-card", etiqueta: "Score Card", icono: ChartColumn, roles: ["gerente"] },
       { href: "/planillas", etiqueta: "Planillas", icono: Users, roles: ["gerente"] },
@@ -123,6 +134,12 @@ export function MarcoApp({ menuOculto, perfil, notificaciones, children }: Props
     return () => clearTimeout(t);
   }, [lista, precargadas, modulos.length]);
 
+  const gerente = perfil.rol === "gerente";
+  // Si el menú no entra completo, que la pantalla abierta se vea en él
+  useEffect(() => {
+    document.querySelectorAll('nav[aria-label="Principal"] [aria-current=page]').forEach((e) => e.scrollIntoView({ block: "nearest" }));
+  }, [ruta]);
+
   // «mini»: solo iconos, para dejarle el ancho al contenido
   const lateral = (mini: boolean) => (
     <div className="flex h-full flex-col">
@@ -155,7 +172,7 @@ export function MarcoApp({ menuOculto, perfil, notificaciones, children }: Props
           const items = g.items.filter((i) => i.roles.includes(perfil.rol));
           if (!items.length) return null;
           return (
-            <div key={g.titulo} className="mt-3">
+            <div key={g.titulo} className={cx("mt-3", gerente && "lg:mt-2 [&+&]:lg:border-t [&+&]:lg:border-lateral-borde [&+&]:lg:pt-2")}>
               {mini ? <div aria-hidden className="mx-2 mb-2 border-t border-lateral-borde" /> : <p className="px-3 pb-1 text-[12px] font-semibold uppercase tracking-wider text-lateral-tenue">{g.titulo}</p>}
               <ul className="space-y-0.5">
                 {items.map((i) => {
@@ -163,17 +180,19 @@ export function MarcoApp({ menuOculto, perfil, notificaciones, children }: Props
                   return (
                     <li key={i.href}>
                       <Link
-                        href={empresa && g.titulo === "Gerencia" ? `${i.href}?empresa=${encodeURIComponent(empresa)}` : i.href}
+                        href={empresa && gerente && g.titulo !== "Control" ? `${i.href}?empresa=${encodeURIComponent(empresa)}` : i.href}
                         prefetch={modulos.indexOf(i.href) < precargadas}
                         aria-current={activo ? "page" : undefined}
                         title={mini ? i.etiqueta : undefined}
                         className={cx(
                           mini && "justify-center",
                           "group relative flex min-h-9 items-center gap-3 rounded-lg px-3 py-2 text-[13.5px] font-medium transition",
+                          // Gerencia tiene más módulos: filas más juntas en escritorio
+                          gerente && "lg:min-h-[30px] lg:gap-2.5 lg:whitespace-nowrap lg:py-1",
                           activo ? "bg-lateral-3 text-white" : "text-lateral-texto hover:bg-lateral-2 hover:text-white",
                         )}
                       >
-                        {activo && <span aria-hidden className="absolute -left-3 top-1.5 h-6 w-1 rounded-r-full bg-[#5b8ff5]" />}
+                        {activo && <span aria-hidden className="absolute -left-3 top-1/2 h-6 w-1 -translate-y-1/2 rounded-r-full bg-[#5b8ff5]" />}
                         <i.icono className={cx("size-[17px] shrink-0", activo ? "text-[#8fb3ff]" : "text-lateral-tenue group-hover:text-lateral-texto")} aria-hidden />
                         <span className={cx(mini && "sr-only")}>{i.etiqueta}</span>
                       </Link>
