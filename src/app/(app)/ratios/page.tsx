@@ -68,7 +68,7 @@ async function Contenido({ searchParams }: { searchParams: PageProps<"/ratios">[
     <div className="space-y-5">
       <EncabezadoPagina
         titulo="Ratios financieros"
-        descripcion={<>{empresa.nombre} · {nombreMeses(meses, anio)}{enCurso ? " (en curso)" : ""}</>}
+        descripcion={<>{empresa.nombre}, {nombreMeses(meses, anio)}{enCurso ? " (en curso)" : ""}</>}
         acciones={<><SelectorEmpresa empresa={empresa} negocios={cat.negocios} ruta="/ratios" params={sp} /><SelectorCorte corte={corte} anios={anios} ruta="/ratios" params={sp} hoy={hoy} /></>}
       />
       {anio === anioHoy && <AvisoGastos faltan={gastosSinRegistrar(cat, saldos, empresa)} />}

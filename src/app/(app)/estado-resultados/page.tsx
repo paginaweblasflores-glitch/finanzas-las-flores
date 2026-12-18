@@ -43,7 +43,7 @@ async function Contenido({ searchParams }: { searchParams: PageProps<"/estado-re
     <div className="space-y-5">
       <EncabezadoPagina
         titulo="Estado de resultados"
-        descripcion={`${empresa.nombre} · ${corte.etiqueta} · en soles`}
+        descripcion={`${empresa.nombre}, ${corte.etiqueta}, en soles`}
         acciones={
           <>
             <SelectorEmpresa empresa={empresa} negocios={cat.negocios} ruta="/estado-resultados" params={sp} />

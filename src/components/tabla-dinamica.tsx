@@ -290,7 +290,7 @@ export function TablaDinamica({ flujo, filas, porMes, desde, hasta, hoy, desdeAn
             <p className="mr-auto px-1 text-sm font-semibold">
               {valor === "importe" ? "Suma de importe" : "Cantidad de registros"}
               <span className="ml-2 font-normal text-tinta-3">
-                {negocios.find((n) => n.id === empresa)?.nombre.concat(" · ")}{textoPeriodo}
+                {negocios.find((n) => n.id === empresa)?.nombre.concat(", ")}{textoPeriodo}
               </span>
             </p>
             <button type="button" onClick={() => setCerrados(new Set())} className={cx(botonBarra, "text-tinta-2 hover:bg-fondo")}><UnfoldVertical className="size-4" aria-hidden />Expandir</button>

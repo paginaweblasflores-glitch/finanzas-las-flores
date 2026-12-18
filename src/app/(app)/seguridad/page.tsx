@@ -66,7 +66,7 @@ async function Contenido() {
                           </td>
                         </>
                       }
-                      detalle={<tr className={tabla.filaDetalle}><td colSpan={4} className="py-2.5 pl-10 pr-4">{a.sistema} · {a.navegador} · IP <span className="cifra">{a.ip ?? "sin dato"}</span></td></tr>}
+                      detalle={<tr className={tabla.filaDetalle}><td colSpan={4} className="py-2.5 pl-10 pr-4">{a.sistema}, {a.navegador}, IP <span className="cifra">{a.ip ?? "sin dato"}</span></td></tr>}
                     />
                   );
                 })}

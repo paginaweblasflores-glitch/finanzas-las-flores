@@ -383,7 +383,7 @@ export function PanelCierres({ periodos, actual, ambitos, cierres, perfiles }: {
                             {c ? <Lock className="size-3.5" /> : <LockOpen className="size-3.5" />}
                             {c ? "Cerrado" : "Por cerrar"}
                           </button>
-                          {c?.cerrado_por && <span className="whitespace-nowrap text-xs text-tinta-3">{quien(c.cerrado_por)} · {dia(c.cerrado_en)}</span>}
+                          {c?.cerrado_por && <span className="whitespace-nowrap text-xs text-tinta-3">{quien(c.cerrado_por)}, {dia(c.cerrado_en)}</span>}
                         </div>
                       </td>
                     );

@@ -123,7 +123,7 @@ export function TablaPyg({ datos, meses, suman, enCurso, parciales }: { datos: D
                     for (const d of datos.detalle[l.codigo] ?? []) {
                       if (!dentro.has(d.mes)) continue;
                       // Dentro de «Proveedores» no hace falta repetir «PROVEEDORES»
-                      const k = d.categoria.toLowerCase() === l.nombre.toLowerCase() ? d.subcategoria : `${d.categoria} · ${d.subcategoria}`;
+                      const k = d.categoria.toLowerCase() === l.nombre.toLowerCase() ? d.subcategoria : `${d.categoria}, ${d.subcategoria}`;
                       const g = conceptos.get(k) ?? { flujo: d.flujo, meses: Array(12).fill(0) };
                       g.meses[d.mes - 1] += d.importe;
                       conceptos.set(k, g);
@@ -148,7 +148,7 @@ export function TablaPyg({ datos, meses, suman, enCurso, parciales }: { datos: D
                         {lineaAbierta && [...conceptos].sort((a, b) => Math.abs(suma(col(b[1].meses))) - Math.abs(suma(col(a[1].meses)))).map(([nombre, g]) => (
                           <tr key={nombre} className="border-b border-borde/40 bg-fondo text-xs text-tinta-2">
                             <th scope="row" className={cx(primera, "bg-fondo py-1.5 pl-[64px] pr-4 font-normal")}>
-                              {nombre} <span className="whitespace-nowrap text-tinta-3">· {g.flujo === "mayor" ? "flujo mayor" : "flujo menor"}</span>
+                              {nombre} <span className="whitespace-nowrap text-tinta-3">({g.flujo === "mayor" ? "flujo mayor" : "flujo menor"})</span>
                             </th>
                             {col(g.meses).map((v, i) => <td key={i} className={cx(celda, "py-1.5")}><Cifra v={v} /></td>)}
                             <td className={cx(celda, "py-1.5")}><Cifra v={suma(col(g.meses))} /></td>

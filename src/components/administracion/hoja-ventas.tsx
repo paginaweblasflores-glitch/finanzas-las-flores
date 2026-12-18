@@ -60,7 +60,7 @@ export function HojaVentas({ datos, periodo, hoy, anios, empresa, nombreEmpresa,
             </colgroup>
             <thead className="sticky top-0 z-10">
               <tr>
-                <th colSpan={puntos.length + 2} className={cx(borde, VERDE, "h-8 text-center text-[13px] font-bold tracking-wide")}>VENTAS POR DIA · {nombreEmpresa}</th>
+                <th colSpan={puntos.length + 2} className={cx(borde, VERDE, "h-8 text-center text-[13px] font-bold tracking-wide")}>VENTAS POR DIA {nombreEmpresa}</th>
               </tr>
               <tr>
                 <th scope="col" className={cx(borde, VERDE, "h-9 px-1.5 font-bold")}>{MESES[mes - 1].toUpperCase()}</th>
@@ -109,7 +109,7 @@ export function HojaVentas({ datos, periodo, hoy, anios, empresa, nombreEmpresa,
   const control = (
     <>
         <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-[#b5b5b5] px-4 py-2.5">
-          <h2 className="text-sm font-bold uppercase text-tinta">Control de metas · {MESES[mes - 1]} {anio}</h2>
+          <h2 className="text-sm font-bold uppercase text-tinta">Control de metas de {MESES[mes - 1]} {anio}</h2>
           <p className="text-xs text-tinta-3">
             Día {transcurridos} de {diasMes}
           </p>
@@ -169,7 +169,7 @@ export function HojaVentas({ datos, periodo, hoy, anios, empresa, nombreEmpresa,
           {control}
           <PestanasMeses periodo={periodo} anios={anios} ruta="/ventas" empresa={empresa} />
         </div>
-        <SeccionPlegable titulo={`Ventas por día · ${nombreEmpresa}`} descripcion={`${MESES[mes - 1]} ${anio} · total S/ ${monto(totalMes)}`}>
+        <SeccionPlegable titulo={`Ventas por día de ${nombreEmpresa}`} descripcion={`${MESES[mes - 1]} ${anio}, total S/ ${monto(totalMes)}`}>
           {hojaDia}
         </SeccionPlegable>
       </div>

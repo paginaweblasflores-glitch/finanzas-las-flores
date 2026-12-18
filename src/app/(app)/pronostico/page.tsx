@@ -55,7 +55,7 @@ export default async function PaginaPronostico({ searchParams }: PageProps<"/pro
 
   return (
     <div className="space-y-5">
-      <EncabezadoPagina titulo="Pronóstico y demanda" descripcion={`${empresa.nombre} · próximos 12 meses desde ${MESES[mesHoy - 1].toLowerCase()} ${anioHoy}, con los meses cerrados como base`}
+      <EncabezadoPagina titulo="Pronóstico y demanda" descripcion={`${empresa.nombre}, próximos 12 meses desde ${MESES[mesHoy - 1].toLowerCase()} ${anioHoy}, con los meses cerrados como base`}
         acciones={<SelectorEmpresa empresa={empresa} negocios={cat.negocios} ruta="/pronostico" params={sp} />} />
       <AvisoGastos faltan={gastosSinRegistrar(cat, saldos, empresa)} />
 

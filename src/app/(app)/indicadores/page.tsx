@@ -123,7 +123,7 @@ async function Contenido({ searchParams }: { searchParams: PageProps<"/indicador
   const encabezado = (
     <EncabezadoPagina
       titulo="Informe ejecutivo"
-      descripcion={<>{empresa.nombre} · {nombreMeses(meses, anio)}{enCurso ? " (en curso)" : ant ? ` frente a ${nombreMeses(meses, anio - 1).toLowerCase()}` : ""} · en soles</>}
+      descripcion={<>{empresa.nombre}, {nombreMeses(meses, anio)}{enCurso ? " (en curso)" : ant ? ` frente a ${nombreMeses(meses, anio - 1).toLowerCase()}` : ""}, en soles</>}
       acciones={
         <>
           <SelectorEmpresa empresa={empresa} negocios={negocios} ruta="/indicadores" params={sp} />

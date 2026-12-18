@@ -72,7 +72,7 @@ export function EntregasPendientes({ entregas, abiertoAlInicio = false }: { entr
             {entregas.map((e) => (
               <li key={e.id} className="px-4 py-3">
                 <p className="cifra font-semibold text-tinta">{soles(e.importe)}</p>
-                <p className="text-xs text-tinta-3">{fechaCorta(e.fecha)} · desde {e.origen}{e.comprobante ? ` · ${e.comprobante}` : ""}</p>
+                <p className="text-xs text-tinta-3">{fechaCorta(e.fecha)}, desde {e.origen}{e.comprobante ? `, ${e.comprobante}` : ""}</p>
                 {rechazando === e.id ? (
                   <div className="mt-2.5 space-y-2">
                     <input

@@ -58,7 +58,7 @@ async function Contenido({ searchParams }: { searchParams: PageProps<"/planillas
         : (
           <div className="space-y-4">
             <HojaPlanilla filas={filas} personal={personal} periodo={ctx.periodo} anios={ctx.anios} empresa={ctx.empresa} nombreEmpresa={nombreEmpresa} registra={ctx.editable} cerrado={ctx.cerrado} />
-            {cuadre && <CuadreFlujo titulo={`Cuadre con flujo menor · ${negocio.nombre}`} anio={ctx.anio} meses={cuadre} registrado="Planilla a pagar" flujo="Pagado en PLANILLA (flujo menor)" />}
+            {cuadre && <CuadreFlujo titulo={`Cuadre con flujo menor de ${negocio.nombre}`} anio={ctx.anio} meses={cuadre} registrado="Planilla a pagar" flujo="Pagado en PLANILLA (flujo menor)" />}
           </div>
         )}
     </>

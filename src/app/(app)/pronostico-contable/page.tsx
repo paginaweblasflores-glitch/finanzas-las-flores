@@ -70,7 +70,7 @@ export default async function PaginaPronosticoContable({ searchParams }: PagePro
     <>
       <EncabezadoPagina
         titulo="Pronóstico contable"
-        descripcion={`${negocio.nombre} · ${!p && !real.length ? anio : mes ? `${MESES[mes - 1]} ${anio}` : `Todo el año ${anio}`}`}
+        descripcion={`${negocio.nombre}, ${!p && !real.length ? anio : mes ? `${MESES[mes - 1]} ${anio}` : `Todo el año ${anio}`}`}
         acciones={
           <div className="flex flex-wrap items-center gap-2">
             {gerente && conCaja.length > 1 && (
@@ -124,7 +124,7 @@ export default async function PaginaPronosticoContable({ searchParams }: PagePro
 function RealSunat({ secciones, anio }: { secciones: SeccionPronostico[]; anio: number }) {
   return (
     <section aria-labelledby="real-sunat" className="space-y-2">
-      <h2 id="real-sunat" className="px-1 text-sm font-semibold text-tinta">Lo real · {anio}</h2>
+      <h2 id="real-sunat" className="px-1 text-sm font-semibold text-tinta">Lo real {anio}</h2>
       <TablaAnio secciones={secciones} etiqueta={`Lo real ${anio}`} />
     </section>
   );

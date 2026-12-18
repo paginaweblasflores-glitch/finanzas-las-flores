@@ -134,9 +134,9 @@ export function HojaPlanilla({ filas, personal = [], periodo, anios, empresa, no
           <button key={a} type="button" onClick={() => setArea(clave)} aria-pressed={area === clave}
             className={cx("rounded-lg border bg-white px-4 py-3 text-left shadow-tarjeta transition hover:border-primario/50",
               area === clave ? "border-primario ring-2 ring-primario/20" : "border-borde-fuerte")}>
-            <span className="block text-[11px] font-bold uppercase tracking-wide text-tinta-3">{clave === "TODAS" ? "TOTAL" : `PLANILLA ${a}`} · {f.length} {f.length === 1 ? "persona" : "personas"}</span>
+            <span className="block text-[11px] font-bold uppercase tracking-wide text-tinta-3">{clave === "TODAS" ? "TOTAL" : `PLANILLA ${a}`} ({f.length} {f.length === 1 ? "persona" : "personas"})</span>
             <span className="cifra mt-1 block text-lg font-bold text-tinta">S/ {monto(sumar(f).neto)}</span>
-            <span className="block text-xs text-tinta-3">a pagar · pago {monto(sumar(f).pago)}</span>
+            <span className="block text-xs text-tinta-3">a pagar, pago {monto(sumar(f).pago)}</span>
           </button>
         ))}
       </div>
@@ -144,7 +144,7 @@ export function HojaPlanilla({ filas, personal = [], periodo, anios, empresa, no
       {registra ? (
       <div className="overflow-hidden rounded-lg border border-borde-fuerte bg-white shadow-tarjeta">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#b5b5b5] bg-[#f3f3f3] px-3 py-2">
-          <p className="text-sm font-bold uppercase text-tinta">Planilla de {MESES[mes - 1]} {anio} · {nombreEmpresa}{area !== "TODAS" && ` · ${NOMBRE_AREA[area]}`}</p>
+          <p className="text-sm font-bold uppercase text-tinta">Planilla de {MESES[mes - 1]} {anio}, {nombreEmpresa}{area !== "TODAS" && `, ${NOMBRE_AREA[area]}`}</p>
           {gestiona && (
             <div className="flex flex-wrap gap-2">
               {!filas.length && (
@@ -192,7 +192,7 @@ export function HojaPlanilla({ filas, personal = [], periodo, anios, empresa, no
                 <tbody key={a}>
                   <tr>
                     <th colSpan={COLUMNAS.length + 2 + (editable ? 1 : 0)} scope="colgroup" className={cx(borde, "h-8 bg-[#fff2cc] px-2 text-left text-[12.5px] font-bold")}>
-                      <span className="sticky left-2">PLANILLA {NOMBRE_AREA[a]} · {deArea.length} {deArea.length === 1 ? "COLABORADOR" : "COLABORADORES"}</span>
+                      <span className="sticky left-2">PLANILLA {NOMBRE_AREA[a]} ({deArea.length} {deArea.length === 1 ? "COLABORADOR" : "COLABORADORES"})</span>
                     </th>
                   </tr>
                   {deArea.map((f, i) => (
@@ -245,7 +245,7 @@ export function HojaPlanilla({ filas, personal = [], periodo, anios, empresa, no
         <div className="overflow-hidden rounded-lg border border-borde-fuerte bg-white shadow-tarjeta">
           <PestanasMeses periodo={periodo} anios={anios} ruta="/planillas" empresa={empresa} />
         </div>
-        <SeccionPlegable titulo={`Planilla por colaborador · ${nombreEmpresa}`} descripcion={`${MESES[mes - 1]} ${anio}${area !== "TODAS" ? ` · ${NOMBRE_AREA[area].toLowerCase()}` : ""} · a pagar S/ ${monto(total.neto)}`}>
+        <SeccionPlegable titulo={`Planilla por colaborador de ${nombreEmpresa}`} descripcion={`${MESES[mes - 1]} ${anio}${area !== "TODAS" ? `, ${NOMBRE_AREA[area].toLowerCase()}` : ""}, a pagar S/ ${monto(total.neto)}`}>
         <div ref={marcarCorrido} className="desplazable max-h-[70vh] overflow-auto">
           <table aria-label="Planilla del mes" className="border-separate border-spacing-0 text-[12px] uppercase text-[#1b1b1b]" style={{ tableLayout: "fixed", width: COLUMNAS.reduce((s, c) => s + c.ancho, 0) + 40 + 132 + (editable ? 36 : 0) }}>
             <colgroup>
@@ -277,7 +277,7 @@ export function HojaPlanilla({ filas, personal = [], periodo, anios, empresa, no
                 <tbody key={a}>
                   <tr>
                     <th colSpan={COLUMNAS.length + 2 + (editable ? 1 : 0)} scope="colgroup" className={cx(borde, "h-8 bg-[#fff2cc] px-2 text-left text-[12.5px] font-bold")}>
-                      <span className="sticky left-2">PLANILLA {NOMBRE_AREA[a]} · {deArea.length} {deArea.length === 1 ? "COLABORADOR" : "COLABORADORES"}</span>
+                      <span className="sticky left-2">PLANILLA {NOMBRE_AREA[a]} ({deArea.length} {deArea.length === 1 ? "COLABORADOR" : "COLABORADORES"})</span>
                     </th>
                   </tr>
                   {deArea.map((f, i) => (

@@ -6,7 +6,7 @@ import "./globals.css";
 const jakarta = Plus_Jakarta_Sans({ variable: "--font-jakarta", subsets: ["latin"], display: "swap" });
 
 export const metadata: Metadata = {
-  title: { default: "Las Flores · Finanzas", template: "%s · Las Flores" },
+  title: { default: "Las Flores Finanzas", template: "%s | Las Flores" },
   description: "Gestión financiera de Corporación Las Flores: flujos de caja, estado de resultados e indicadores.",
   icons: { icon: "/logos/flores-icon.png", apple: "/app/apple-touch-icon.png" },
   robots: { index: false, follow: false },

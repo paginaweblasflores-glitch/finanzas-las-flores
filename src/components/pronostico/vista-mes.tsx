@@ -58,8 +58,8 @@ export function VistaMes({ p, mes, anio, cuotas, pagado, conPagado }: {
       </div>
 
       <Tarjeta>
-        <TituloTarjeta titulo={`Vencimientos de préstamos · ${MESES[i]}`} icono={CalendarClock}
-          descripcion={delMes.length ? `${delMes.length} ${delMes.length === 1 ? "cuota" : "cuotas"} · ${soles(r.prestamos[i])}` : "Sin cuotas este mes"} />
+        <TituloTarjeta titulo={`Vencimientos de préstamos de ${MESES[i].toLowerCase()}`} icono={CalendarClock}
+          descripcion={delMes.length ? `${delMes.length} ${delMes.length === 1 ? "cuota" : "cuotas"}, ${soles(r.prestamos[i])}` : "Sin cuotas este mes"} />
         {delMes.length > 0 && (
           <div className="desplazable overflow-x-auto">
             <table className="w-full min-w-[640px] text-sm">

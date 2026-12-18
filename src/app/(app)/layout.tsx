@@ -77,7 +77,7 @@ async function reunirNotificaciones(perfil: Perfil): Promise<Notificacion[]> {
       id: `cambio-${c.id}`,
       tono: c.accion === "anulacion" ? "peligro" : "aviso",
       titulo: c.accion === "anulacion" ? "Fila anulada" : "Fila corregida",
-      texto: `${nombrePerfil(c.usuario_id)} · ${soles(c.antes.importe)}${c.accion === "correccion" && c.despues.importe !== c.antes.importe ? ` → ${soles(c.despues.importe)}` : ""} · ${fechaHora(c.fecha)}`,
+      texto: `${nombrePerfil(c.usuario_id)}, ${soles(c.antes.importe)}${c.accion === "correccion" && c.despues.importe !== c.antes.importe ? ` → ${soles(c.despues.importe)}` : ""}, ${fechaHora(c.fecha)}`,
       fecha: c.fecha.slice(0, 10),
       href: "/historial",
     });
@@ -89,7 +89,7 @@ async function reunirNotificaciones(perfil: Perfil): Promise<Notificacion[]> {
       id: `columna-${c.id}`,
       tono: c.accion === "quitar" ? "peligro" : "aviso",
       titulo: c.accion === "crear" ? "Columna de banco agregada" : c.accion === "quitar" ? "Columna de banco quitada" : "Columna de banco renombrada",
-      texto: `${nombrePerfil(c.usuario_id)} · ${c.accion === "renombrar" ? `${c.antes} → ${c.despues}` : c.accion === "crear" ? c.despues : c.antes} · ${fechaHora(c.fecha)}`,
+      texto: `${nombrePerfil(c.usuario_id)}, ${c.accion === "renombrar" ? `${c.antes} → ${c.despues}` : c.accion === "crear" ? c.despues : c.antes}, ${fechaHora(c.fecha)}`,
       fecha: c.fecha.slice(0, 10),
       href: "/historial",
     });
@@ -101,7 +101,7 @@ async function reunirNotificaciones(perfil: Perfil): Promise<Notificacion[]> {
       id: `adm-${c.id}`,
       tono: "aviso",
       titulo: c.hoja === "planilla" ? "Planilla corregida" : c.hoja === "metas" ? "Meta corregida" : "Venta corregida",
-      texto: `${nombrePerfil(c.usuario_id)} · ${c.fila} · ${NOMBRE_CAMPO[c.campo] ?? c.campo}: ${c.antes ?? "—"} → ${c.despues ?? "—"} · ${fechaHora(c.fecha)}`,
+      texto: `${nombrePerfil(c.usuario_id)}, ${c.fila}, ${NOMBRE_CAMPO[c.campo] ?? c.campo}: ${c.antes ?? "—"} → ${c.despues ?? "—"}, ${fechaHora(c.fecha)}`,
       fecha: c.fecha.slice(0, 10),
       href: "/historial",
     });
@@ -112,7 +112,7 @@ async function reunirNotificaciones(perfil: Perfil): Promise<Notificacion[]> {
       id: `acceso-${a.id}`,
       tono: "peligro",
       titulo: "Ingreso desde un equipo nuevo",
-      texto: `${nombrePerfil(a.usuario_id)} · ${a.dispositivo ?? ""} ${a.sistema ?? ""} · ${a.navegador ?? ""} · ${fechaHora(a.fecha)}`,
+      texto: `${nombrePerfil(a.usuario_id)}, ${a.dispositivo ?? ""} ${a.sistema ?? ""}, ${a.navegador ?? ""}, ${fechaHora(a.fecha)}`,
       fecha: a.fecha.slice(0, 10),
       href: "/seguridad",
     });

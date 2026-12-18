@@ -24,7 +24,7 @@ export function CuadreFlujo({ titulo, anio, meses, registrado, flujo }: {
 
   return (
     <div className="overflow-hidden rounded-lg border border-borde-fuerte bg-white shadow-tarjeta">
-      <h2 className="border-b border-[#b5b5b5] px-4 py-2.5 text-sm font-bold uppercase text-tinta">{titulo} · {anio}</h2>
+      <h2 className="border-b border-[#b5b5b5] px-4 py-2.5 text-sm font-bold uppercase text-tinta">{titulo} {anio}</h2>
       {!conDatos.length ? (
         <p className="px-4 py-6 text-center text-sm text-tinta-3">Sin datos en {anio}.</p>
       ) : (

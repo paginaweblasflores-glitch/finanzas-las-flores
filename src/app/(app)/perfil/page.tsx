@@ -57,7 +57,7 @@ export default async function PaginaPerfil() {
                     <li key={a.id} className="flex items-center gap-3 px-5 py-3 text-sm">
                       <Icono className="size-4 shrink-0 text-tinta-3" aria-hidden />
                       <div className="min-w-0 flex-1">
-                        <p className="truncate font-medium text-tinta">{[a.dispositivo, a.sistema, a.navegador].filter(Boolean).join(" · ") || "Equipo"}</p>
+                        <p className="truncate font-medium text-tinta">{[a.dispositivo, a.sistema, a.navegador].filter(Boolean).join(", ") || "Equipo"}</p>
                         <p className="text-xs text-tinta-3">{fechaHora(a.fecha)}</p>
                       </div>
                       {a.nuevo_dispositivo && (

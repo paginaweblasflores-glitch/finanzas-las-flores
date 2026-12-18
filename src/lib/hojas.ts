@@ -299,7 +299,7 @@ export function interpretarMayor(f: FilaEscrita, ctx: ContextoHoja): Interpretac
       importe: a.v, descripcion: "ABONO DE CULQI",
     });
   }
-  const textoAbono = abonos.map((a) => ` · abono de Culqi ${cifra(a.v, a.b.moneda)} a ${nombre(a.b.cuentaId)}`).join("");
+  const textoAbono = abonos.map((a) => `, abono de Culqi ${cifra(a.v, a.b.moneda)} a ${nombre(a.b.cuentaId)}`).join("");
   const subComision = buscarSub(ctx.categorias, "mayor", "Financiero", "", ["egreso"]);
 
   // 1) Venta con tarjeta: sale del efectivo y queda por depositar; la comisión se calcula sola
@@ -355,7 +355,7 @@ export function interpretarMayor(f: FilaEscrita, ctx: ContextoHoja): Interpretac
     const com = comisionBanco(sale.b, sale.v, entra.v);
     if (!com) return falla(entra.celda, `No cuadra: salen ${cifra(sale.v, sale.b.moneda)} y entran ${cifra(entra.v, entra.b.moneda)}.`);
     return armar({ tipo: "transferencia", cuenta_id: sale.b.cuentaId, cuenta_destino_id: entra.b.cuentaId, medio_pago: "transferencia", importe: entra.v }, [...com, ...hijosAbono],
-      `Traslado ${cifra(entra.v, entra.b.moneda)} de ${nombre(sale.b.cuentaId)} a ${nombre(entra.b.cuentaId)}${com.length ? ` · comisión ${cifra(com[0].importe, sale.b.moneda)}` : ""}${textoAbono}`);
+      `Traslado ${cifra(entra.v, entra.b.moneda)} de ${nombre(sale.b.cuentaId)} a ${nombre(entra.b.cuentaId)}${com.length ? `, comisión ${cifra(com[0].importe, sale.b.moneda)}` : ""}${textoAbono}`);
   }
   if (sale && importe > 0) {
     const com = comisionBanco(sale.b, sale.v, importe);

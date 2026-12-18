@@ -2,7 +2,7 @@ import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "Las Flores · Gestión financiera",
+    name: "Las Flores Gestión financiera",
     short_name: "Las Flores",
     description: "Flujos de caja, estado de resultados e indicadores de Corporación Las Flores.",
     start_url: "/panel",

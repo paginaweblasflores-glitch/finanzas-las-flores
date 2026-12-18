@@ -59,7 +59,7 @@ export default async function PaginaLogin() {
         <FormularioLogin usuarios={usuarios} />
 
         <footer className="px-8 pb-5 pt-1">
-          <p className="text-center text-xs text-tinta-3">Corporación Las Flores · Las Flores · Umaru · Mamina</p>
+          <p className="text-center text-xs text-tinta-3">Corporación Las Flores: Las Flores, Umaru y Mamina</p>
         </footer>
       </section>
     </main>

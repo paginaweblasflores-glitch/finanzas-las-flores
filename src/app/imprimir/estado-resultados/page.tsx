@@ -11,7 +11,7 @@ import { exigirModulo } from "@/lib/sesion";
 import type { LineaPyg } from "@/lib/tipos";
 import { fechaLarga, hoyLima, MESES, MESES_CORTOS, monto, porcentaje, nombreFormal } from "@/lib/utils";
 
-export const metadata: Metadata = { title: "Estado de resultados · impresión" };
+export const metadata: Metadata = { title: "Estado de resultados para imprimir" };
 
 /** Logo de cada negocio para el impreso (versión a color, sobre fondo blanco). Consolidado: el de la corporación. */
 const LOGO_IMPRESO: Record<string, { src: string; ancho: number; alto: number }> = {
@@ -71,9 +71,9 @@ async function Reporte({ searchParams }: { searchParams: PageProps<"/imprimir/es
         })()}
         <div className="flex-1">
           <h1 className="text-lg font-bold">ESTADO DE PÉRDIDAS Y GANANCIAS {anio}</h1>
-          <p>{negocio ? nombreFormal(negocio) : "Todos los negocios · consolidado"} · Expresado en soles</p>
+          <p>{negocio ? nombreFormal(negocio) : "Todos los negocios, consolidado"}. Expresado en soles</p>
         </div>
-        <p className="text-right">Emitido: {fechaLarga(hoy)}<br />Confidencial · uso interno</p>
+        <p className="text-right">Emitido: {fechaLarga(hoy)}<br />Confidencial, uso interno</p>
       </header>
       <table className="w-full border-collapse">
         <thead>

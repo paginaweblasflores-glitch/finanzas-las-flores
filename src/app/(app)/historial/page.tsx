@@ -25,7 +25,7 @@ function datosDe(cat: Catalogos, m: Movimiento): Record<string, string> {
   return {
     Fecha: m.fecha.split("-").reverse().join("/"),
     Empresa: empresaDe(cat.negocios, m.negocio_id),
-    Concepto: [k?.nombre, detalle === SIN_DETALLE ? "" : detalle].filter(Boolean).join(" · ") || "Transferencias",
+    Concepto: [k?.nombre, detalle === SIN_DETALLE ? "" : detalle].filter(Boolean).join(", ") || "Transferencias",
     Descripción: m.descripcion ?? "",
     Responsable: m.responsable ?? "",
     Comprobante: m.comprobante ?? "",
@@ -104,7 +104,7 @@ async function Contenido({ searchParams }: { searchParams: PageProps<"/historial
                     <>
                       <td className="px-4 py-3 align-top font-semibold">{nombre(c.usuario_id)?.nombre ?? "Usuario"}</td>
                       <td className="cifra whitespace-nowrap px-4 py-3 align-top text-tinta-2">{fechaHora(c.fecha)}</td>
-                      <td className="px-4 py-3 align-top"><span className="font-medium">{antes.Concepto}</span><span className="cifra block text-xs text-tinta-3">{antes.Fecha} · {antes.Importe}</span></td>
+                      <td className="px-4 py-3 align-top"><span className="font-medium">{antes.Concepto}</span><span className="cifra block text-xs text-tinta-3">{antes.Fecha}, {antes.Importe}</span></td>
                     </>
                   }
                   detalle={
@@ -124,7 +124,7 @@ async function Contenido({ searchParams }: { searchParams: PageProps<"/historial
                         ) : (
                           <p>Cambió un monto de banco de la misma fila o la guardó sin cambios.</p>
                         )}
-                        <p className="mt-2 text-xs text-tinta-3">{[nombre(c.usuario_id)?.cargo, antes.Comprobante && `Comprobante ${antes.Comprobante}`].filter(Boolean).join(" · ")}</p>
+                        <p className="mt-2 text-xs text-tinta-3">{[nombre(c.usuario_id)?.cargo, antes.Comprobante && `Comprobante ${antes.Comprobante}`].filter(Boolean).join(", ")}</p>
                       </td>
                     </tr>
                   }
@@ -137,7 +137,7 @@ async function Contenido({ searchParams }: { searchParams: PageProps<"/historial
       )}
       {columnas.length > 0 && (
         <Tarjeta className="overflow-hidden">
-          <h2 className="border-b border-borde px-4 py-3 text-sm font-semibold text-tinta">Columnas de bancos · flujo mayor</h2>
+          <h2 className="border-b border-borde px-4 py-3 text-sm font-semibold text-tinta">Columnas de bancos del flujo mayor</h2>
           <TablaPaginada
             className="w-full min-w-[720px] text-sm"
             nombre="cambios de columnas"
@@ -155,7 +155,7 @@ async function Contenido({ searchParams }: { searchParams: PageProps<"/historial
       )}
       {(correcciones.length > 0 || deAdministracion) && (
         <Tarjeta className="overflow-hidden">
-          <h2 className="border-b border-borde px-4 py-3 text-sm font-semibold text-tinta">Ventas y planillas · correcciones de meses cerrados</h2>
+          <h2 className="border-b border-borde px-4 py-3 text-sm font-semibold text-tinta">Correcciones de ventas y planillas en meses cerrados</h2>
           {correcciones.length === 0 ? (
             <EstadoVacio icono={History} titulo="Sin correcciones" texto="" />
           ) : (

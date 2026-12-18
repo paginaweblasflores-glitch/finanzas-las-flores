@@ -75,7 +75,7 @@ export function EditorSupuestos({ negocio, anio, supuestos, actualizado }: { neg
   );
 
   return (
-    <SeccionPlegable titulo="Supuestos del pronóstico" descripcion={`Gerencia · ${anio}${actualizado ? ` · actualizado ${actualizado}` : ""}`}>
+    <SeccionPlegable titulo="Supuestos del pronóstico" descripcion={`Gerencia ${anio}${actualizado ? `, actualizado ${actualizado}` : ""}`}>
       <div className="space-y-6 px-5 pb-5">
         <Grupo titulo="Ventas con IGV por mes">
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 xl:grid-cols-6">

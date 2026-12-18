@@ -40,7 +40,7 @@ export function DialogoAnular({ fila, conClave, alCerrar, alAnular }: { fila: Fi
       >
         <h2 id="titulo-anular" className="text-lg font-semibold">Anular la fila</h2>
         <p className="mt-1 text-sm text-tinta-2">
-          <b className="uppercase">{[fila.concepto, fila.detalle1].filter(Boolean).join(" · ")}</b>, {fila.comprobante}{fila.importe ? `, ${fila.importe < 0 ? "-" : ""}${monto(Math.abs(fila.importe))}` : ""}.
+          <b className="uppercase">{[fila.concepto, fila.detalle1].filter(Boolean).join(", ")}</b>, {fila.comprobante}{fila.importe ? `, ${fila.importe < 0 ? "-" : ""}${monto(Math.abs(fila.importe))}` : ""}.
           Deja de sumar, pero queda tachada en la hoja y en el historial.
         </p>
         <label htmlFor="motivo" className="mb-1.5 mt-4 block text-sm font-medium">Motivo</label>

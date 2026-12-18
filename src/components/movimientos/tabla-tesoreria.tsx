@@ -39,7 +39,7 @@ export function TablaTesoreria({ filas }: { filas: FilaTesoreria[] }) {
         <tr key={m.id} className={cx("hover:bg-superficie-2", (m.anulado || m.rechazado) && "text-tinta-3")}>
           <td className={cx(td, "whitespace-nowrap")}>{m.fecha.split("-").reverse().join("/")}</td>
           <td className={td}>{m.cuenta}</td>
-          <td className={td}>{m.concepto}{m.detalle && <span className="text-tinta-3"> · {m.detalle}</span>} {m.anulado && <Insignia tono="peligro">Anulado</Insignia>}{m.pendiente && <Insignia tono="aviso">Por confirmar</Insignia>}</td>
+          <td className={td}>{m.concepto}{m.detalle && <span className="text-tinta-3">, {m.detalle}</span>} {m.anulado && <Insignia tono="peligro">Anulado</Insignia>}{m.pendiente && <Insignia tono="aviso">Por confirmar</Insignia>}</td>
           <td className={td}>{m.descripcion}</td><td className={td}>{m.responsable}</td><td className={cx(td, "whitespace-nowrap")}>{m.comprobante}</td>
           <td className={cx(td, "cifra whitespace-nowrap text-right font-semibold", m.anulado ? "line-through" : m.tipo === "egreso" ? "text-peligro" : m.tipo === "ingreso" ? "text-exito" : "")}>
             {m.tipo === "egreso" ? "−" : ""}{soles(m.importe, m.moneda)}

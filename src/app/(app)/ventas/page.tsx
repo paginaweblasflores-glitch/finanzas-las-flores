@@ -59,7 +59,7 @@ async function Contenido({ searchParams }: { searchParams: PageProps<"/ventas">[
       ) : (
         <div className="space-y-4">
           <HojaVentas datos={datos} periodo={ctx.periodo} hoy={ctx.hoy} anios={ctx.anios} empresa={ctx.empresa} nombreEmpresa={nombreEmpresa} registra={ctx.editable} cerrado={ctx.cerrado} />
-          {cuadre && <CuadreFlujo titulo={`Cuadre con flujo mayor · ${negocio.nombre}`} anio={ctx.anio} meses={cuadre} registrado="Ventas registradas" flujo="Ingresos por ventas (flujo mayor)" />}
+          {cuadre && <CuadreFlujo titulo={`Cuadre con flujo mayor de ${negocio.nombre}`} anio={ctx.anio} meses={cuadre} registrado="Ventas registradas" flujo="Ingresos por ventas (flujo mayor)" />}
         </div>
       )}
     </>

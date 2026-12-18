@@ -149,7 +149,7 @@ function VistaEntregas({ filas, mes, anio }: { filas: Entrega[] | null; mes: num
   return (
     <>
       <Tarjeta>
-        <TituloTarjeta titulo={`Por producto · ${mes ? MESES[mes - 1] : "todo el año"} ${anio}`} />
+        <TituloTarjeta titulo={`Por producto, ${mes ? MESES[mes - 1].toLowerCase() : "todo el año"} ${anio}`} />
         <Tabla cabeceras={[{ t: "GRUPO", izq: true }, { t: "PRODUCTO", izq: true }, { t: "ENTREGAS" }, { t: "CANTIDAD" }, { t: "PRECIO PROMEDIO" }, { t: "IMPORTE" }]}
           pie={<tr className={filaTotal}><td colSpan={5} className="text-left">TOTAL</td><td className="cifra text-right">{monto(total)}</td></tr>}>
           {lista.map((p) => (
@@ -210,7 +210,7 @@ function VistaCompras({ filas, mes, anio }: { filas: Factura[] | null; mes: numb
     return (
       <>
         <Tarjeta>
-          <TituloTarjeta titulo={`Compras por mes · ${anio}`} />
+          <TituloTarjeta titulo={`Compras por mes ${anio}`} />
           <Tabla cabeceras={[{ t: "MES", izq: true }, { t: "FACTURAS" }, { t: "TOTAL FACTURAS" }, { t: "IGV" }, { t: "PERCEPCIÓN" }, { t: "LIQUIDACIONES" }, { t: "TOTAL LIQUIDACIONES" }]}
             pie={
               <tr className={filaTotal}>
@@ -263,7 +263,7 @@ function VistaCompras({ filas, mes, anio }: { filas: Factura[] | null; mes: numb
         const factura = tipo === "factura";
         return (
           <Tarjeta key={tipo}>
-            <TituloTarjeta titulo={`${factura ? "Facturas de compra" : "Liquidaciones de compra"} · ${MESES[mes - 1]} ${anio}`} />
+            <TituloTarjeta titulo={`${factura ? "Facturas de compra" : "Liquidaciones de compra"} de ${MESES[mes - 1].toLowerCase()} ${anio}`} />
             <Tabla
               cabeceras={[{ t: "FECHA", izq: true }, { t: "PROVEEDOR", izq: true }, { t: factura ? "RUC" : "DNI", izq: true }, { t: "DOCUMENTO", izq: true },
                 ...(factura ? [{ t: "ARTÍCULO", izq: true }, { t: "SUB TOTAL" }, { t: "IGV" }, { t: "PERCEPCIÓN" }, { t: "EXONERADO" }, { t: "RETENCIÓN" }] : [{ t: "CANTIDAD" }]),
@@ -321,7 +321,7 @@ function VistaPlanilla({ filas, mes, anio }: { filas: FilaPlanillaSunat[] | null
     const meses = MESES.map((m, i) => ({ m, xs: filas.filter((f) => f.mes === i + 1) }));
     return (
       <Tarjeta>
-        <TituloTarjeta titulo={`Planilla declarada por mes · ${anio}`} />
+        <TituloTarjeta titulo={`Planilla declarada por mes ${anio}`} />
         <Tabla cabeceras={[{ t: "MES", izq: true }, { t: "TRABAJADORES" }, ...usados.map(([, t]) => ({ t }))]}
           pie={
             <tr className={filaTotal}>
@@ -345,7 +345,7 @@ function VistaPlanilla({ filas, mes, anio }: { filas: FilaPlanillaSunat[] | null
   if (!xs.length) return <SinDatos texto={`Sin planilla SUNAT en ${MESES[mes - 1].toLowerCase()} de ${anio}`} />;
   return (
     <Tarjeta>
-      <TituloTarjeta titulo={`Planilla declarada · ${MESES[mes - 1]} ${anio}`} />
+      <TituloTarjeta titulo={`Planilla declarada de ${MESES[mes - 1].toLowerCase()} ${anio}`} />
       <Tabla cabeceras={[{ t: "N°" }, { t: "TRABAJADOR", izq: true }, ...usados.map(([, t]) => ({ t })), { t: "INGRESO", izq: true }, { t: "BAJA", izq: true }]}
         pie={
           <tr className={filaTotal}>
