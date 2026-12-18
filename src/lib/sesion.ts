@@ -28,12 +28,13 @@ export type Modulo =
   | "flujo-mayor" | "flujo-menor" | "bancos" | "resumen" | "perfil"
   | "indicadores" | "estado-resultados" | "ratios" | "pronostico" | "pronostico-contable" | "caja-bancos" | "historial" | "seguridad" | "configuracion" | "ventas" | "planillas" | "historicos" | "score-card";
 
+// "historicos" (Detalle histórico) está oculto para todos: para reactivarlo, agregarlo aquí y en el menú de marco-app
 const PERMISOS: Record<Rol, Modulo[]> = {
   // Gerencia no usa los módulos de trabajo de las contadoras: ve todo consolidado en los suyos
-  gerente: ["indicadores", "estado-resultados", "resumen", "ratios", "pronostico", "pronostico-contable", "caja-bancos", "ventas", "score-card", "planillas", "historicos", "historial", "seguridad", "configuracion", "perfil"],
+  gerente: ["indicadores", "estado-resultados", "resumen", "ratios", "pronostico", "pronostico-contable", "caja-bancos", "ventas", "score-card", "planillas", "historial", "seguridad", "configuracion", "perfil"],
   flujo_mayor: ["flujo-mayor", "bancos", "resumen", "perfil"],
-  flujo_menor: ["flujo-menor", "resumen", "pronostico-contable", "historicos", "perfil"],
-  administracion: ["ventas", "score-card", "planillas", "historicos", "perfil"],
+  flujo_menor: ["flujo-menor", "resumen", "pronostico-contable", "perfil"],
+  administracion: ["ventas", "score-card", "planillas", "perfil"],
 };
 
 export { INICIO };
