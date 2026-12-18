@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import { TablaDinamica } from "@/components/tabla-dinamica";
-import { EncabezadoPagina } from "@/components/ui";
 import { leerCatalogos, leerCubo, leerRango, leerSaldosAl } from "@/lib/cache";
 import { empresaDe, esTraslado } from "@/lib/hojas";
 import { contextoHoja } from "@/lib/hojas-servidor";
@@ -50,9 +49,7 @@ async function Contenido({ searchParams }: { searchParams: PageProps<"/resumen">
 
   return (
     <div className="space-y-4">
-      <EncabezadoPagina titulo="Tabla dinámica" />
       <TablaDinamica
-        key={`${desde}${hasta}`}
         flujo={flujo}
         filas={filas}
         porMes={porMes}
