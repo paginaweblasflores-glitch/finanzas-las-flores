@@ -167,6 +167,21 @@ export function calcularPronostico(s: Supuestos, cuotas: Cuota[]) {
 
 export type Pronostico = ReturnType<typeof calcularPronostico>;
 
+/**
+ * Suma a la sección de planilla la fila de trabajadores por mes (planilla SUNAT).
+ * Si el conteo viene de otro año, el nombre lo dice. El total es el del último mes con trabajadores.
+ */
+export function conTrabajadores(secciones: SeccionPronostico[], t: { anio: number; valores: number[] } | null, anio: number): SeccionPronostico[] {
+  if (!t || !t.valores.some((x) => x > 0)) return secciones;
+  const f: FilaPronostico = {
+    nombre: t.anio === anio ? "Trabajadores en planilla" : `Trabajadores en planilla (${t.anio})`,
+    valores: t.valores, total: [...t.valores].reverse().find((x) => x > 0) ?? 0, fuerte: true, unidades: true,
+  };
+  const i = secciones.findIndex((s) => s.clave === "planilla" || s.clave === "planilla_pagada");
+  if (i < 0) return [...secciones, { clave: "planilla_pagada", titulo: "Planilla", filas: [f] }];
+  return secciones.map((s, k) => (k === i ? { ...s, filas: [f, ...s.filas] } : s));
+}
+
 /** Lo real de un año según los Excel SUNAT (database/40): concepto → 12 montos. */
 export type Reales = Record<string, number[]>;
 

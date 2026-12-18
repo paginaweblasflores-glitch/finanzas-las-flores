@@ -3,12 +3,13 @@ import { CalendarRange } from "lucide-react";
 import { BotonCrearPronostico, EditorSupuestos } from "@/components/pronostico/editor-supuestos";
 import { PestanasPronostico } from "@/components/pronostico/pestanas";
 import { TablaAnio } from "@/components/pronostico/tabla-anio";
-import { VistaMes } from "@/components/pronostico/vista-mes";
+import { DescargarPronostico } from "@/components/pronostico/descargar-pronostico";
+import { VistaMes, VistaMesReal } from "@/components/pronostico/vista-mes";
 import { SelectorRuta } from "@/components/selector-ruta";
 import { EncabezadoPagina, EstadoVacio, Tarjeta } from "@/components/ui";
 import { leerCatalogos } from "@/lib/cache";
-import { calcularPronostico, seccionesReales } from "@/lib/pronostico";
-import { leerPagadoMenor, leerPronostico, leerReales } from "@/lib/pronostico-servidor";
+import { calcularPronostico, conTrabajadores, seccionesReales } from "@/lib/pronostico";
+import { leerPagadoMenor, leerPronostico, leerReales, leerTrabajadores } from "@/lib/pronostico-servidor";
 import { exigirModulo } from "@/lib/sesion";
 import type { SeccionPronostico } from "@/lib/pronostico";
 import { fechaHora, hoyLima, MESES } from "@/lib/utils";
@@ -51,9 +52,12 @@ export default async function PaginaPronosticoContable({ searchParams }: PagePro
     const q = new URLSearchParams({ ...(gerente ? { empresa: negocio.codigo } : {}), anio: String(anio), mes: mes ? String(mes) : "todo", ...cambio });
     return `/pronostico-contable?${q}`;
   };
-  const { anios: aniosReales, reales, etiquetas } = await leerReales(negocio.id, anio);
+  const [{ anios: aniosReales, reales, etiquetas }, trabajadores] = await Promise.all([leerReales(negocio.id, anio), leerTrabajadores(negocio.id, anio)]);
   const anios = [...new Set([...datos.anios, ...aniosReales, anioHoy, anioHoy + 1])].sort();
-  const real = seccionesReales(reales, etiquetas);
+  const calculado = datos.supuestos ? calcularPronostico(datos.supuestos, datos.cuotas) : null;
+  // Los trabajadores van en el pronóstico si lo hay; si no, en lo real del año
+  const p = calculado && { ...calculado, secciones: conTrabajadores(calculado.secciones, trabajadores, anio) };
+  const real = p ? seccionesReales(reales, etiquetas) : conTrabajadores(seccionesReales(reales, etiquetas), trabajadores?.anio === anio ? trabajadores : null, anio);
 
   // Lo pagado de verdad en su flujo menor, por concepto (PROVEEDORES, PLANILLA, SUNAT…)
   const nombres = new Map<number, string>();
@@ -61,13 +65,12 @@ export default async function PaginaPronosticoContable({ searchParams }: PagePro
   const pagado = datos.supuestos ? await leerPagadoMenor(negocio.id, anio, nombres) : {};
   const hastaMes = anio < anioHoy ? 12 : anio === anioHoy ? mesHoy : 0;
 
-  const p = datos.supuestos ? calcularPronostico(datos.supuestos, datos.cuotas) : null;
 
   return (
     <>
       <EncabezadoPagina
         titulo="Pronóstico contable"
-        descripcion={`${negocio.nombre} · ${!p ? anio : mes ? `${MESES[mes - 1]} ${anio}` : `Todo el año ${anio}`}`}
+        descripcion={`${negocio.nombre} · ${!p && !real.length ? anio : mes ? `${MESES[mes - 1]} ${anio}` : `Todo el año ${anio}`}`}
         acciones={
           <div className="flex flex-wrap items-center gap-2">
             {gerente && conCaja.length > 1 && (
@@ -77,6 +80,10 @@ export default async function PaginaPronosticoContable({ searchParams }: PagePro
             )}
             <SelectorRuta etiqueta="Año" valor={ruta({})} opciones={anios.map((a) => ({ valor: a === anio ? ruta({}) : ruta({ anio: String(a), mes: a === anioHoy ? String(mesHoy) : "1" }), texto: String(a) }))}
               className="h-9 w-[96px] rounded-lg border border-borde-fuerte bg-white px-3 text-sm font-semibold text-tinta" />
+            {(p || real.length > 0) && (
+              <DescargarPronostico empresa={negocio.nombre} anio={anio}
+                bloques={[...(p ? [{ titulo: `Pronóstico ${anio}`, secciones: p.secciones }] : []), { titulo: `Lo real ${anio}`, secciones: real }]} />
+            )}
             {gerente && datos.listo && !p && real.length > 0 && <BotonCrearPronostico negocio={negocio.id} anio={anio} />}
           </div>
         }
@@ -85,7 +92,12 @@ export default async function PaginaPronosticoContable({ searchParams }: PagePro
       {!datos.listo ? (
         <Tarjeta><EstadoVacio icono={CalendarRange} titulo="Falta preparar la base de datos" texto="Ejecute database/29_pronostico_contable.sql en Supabase." /></Tarjeta>
       ) : !p && real.length ? (
-        <RealSunat secciones={real} anio={anio} />
+        <div className="space-y-4">
+          <div className="overflow-hidden rounded-2xl border border-borde bg-superficie shadow-tarjeta">
+            <PestanasPronostico mes={mes} anio={anio} mesHoy={anio === anioHoy ? mesHoy : null} enlace={(m) => ruta({ mes: m })} />
+          </div>
+          {mes ? <VistaMesReal secciones={real} mes={mes} /> : <RealSunat secciones={real} anio={anio} />}
+        </div>
       ) : !p ? (
         <Tarjeta>
           <EstadoVacio icono={CalendarRange} titulo={`Aún no hay pronóstico ${anio} de ${negocio.nombre}`}

@@ -99,3 +99,30 @@ async function realesCacheado(token: string, negocioId: number, anio: number) {
   }
   return { anios: [...new Set((a.data ?? []).map((x) => x.anio as number))], reales, etiquetas };
 }
+
+/**
+ * Trabajadores en la planilla SUNAT por mes. Si el año aún no tiene planilla (año pronosticado),
+ * se toma el último año que sí la tiene, mes por mes. null: no hay planilla cargada.
+ */
+export async function leerTrabajadores(negocioId: number, anio: number): Promise<{ anio: number; valores: number[] } | null> {
+  return trabajadoresCacheado(await tokenDeSesion(), negocioId, anio);
+}
+async function trabajadoresCacheado(token: string, negocioId: number, anio: number) {
+  "use cache";
+  cacheTag(ETIQUETA_PRONOSTICO);
+  cacheLife(VIDA);
+  const sb = clienteConToken(token);
+  const ultimo = await sb.from("rh_planilla_sunat").select("anio").eq("negocio_id", negocioId).lte("anio", anio).order("anio", { ascending: false }).limit(1);
+  if (faltaTabla(ultimo.error)) return null;
+  if (ultimo.error) throw new Error(`planilla SUNAT: ${ultimo.error.message}`);
+  if (!ultimo.data?.length) return null;
+  const fuente = ultimo.data[0].anio as number;
+  const porMes = Array.from({ length: 12 }, () => new Set<string>());
+  for (let desde = 0; ; desde += 1000) {
+    const { data, error } = await sb.from("rh_planilla_sunat").select("mes, trabajador").eq("negocio_id", negocioId).eq("anio", fuente).order("mes").order("orden").range(desde, desde + 999);
+    if (error) throw new Error(`planilla SUNAT: ${error.message}`);
+    for (const f of data ?? []) porMes[Number(f.mes) - 1]?.add(String(f.trabajador).trim().toUpperCase());
+    if ((data ?? []).length < 1000) break;
+  }
+  return { anio: fuente, valores: porMes.map((s) => s.size) };
+}

@@ -20,7 +20,7 @@ export function VistaMes({ p, mes, anio, cuotas, pagado, conPagado }: {
   const i = mes - 1;
   const r = p.resumen;
   const delMes = cuotas.filter((c) => Number(c.vencimiento.slice(5, 7)) === mes);
-  const principal = (s: SeccionPronostico) => s.filas.filter((f) => f.fuerte).reduce((t, f) => t + f.valores[i], 0);
+  const principal = (s: SeccionPronostico) => s.filas.filter((f) => f.fuerte && !f.unidades).reduce((t, f) => t + f.valores[i], 0);
   const secciones = p.secciones.filter((s) => s.clave !== "caja" && s.clave !== "prestamos");
 
   return (
@@ -41,7 +41,7 @@ export function VistaMes({ p, mes, anio, cuotas, pagado, conPagado }: {
             <Tarjeta key={s.clave} className="flex flex-col">
               <TituloTarjeta titulo={s.titulo} />
               <dl className="flex-1 px-5 py-3">
-                {s.filas.filter((f) => f.valores[i] !== 0 || f.fuerte).map((f) => <Linea key={f.nombre} f={f} i={i} />)}
+                {s.filas.filter((f) => visible(f, i)).map((f) => <Linea key={f.nombre} f={f} i={i} />)}
               </dl>
               {comp && conPagado && (
                 <div className="border-t border-borde px-5 py-3 text-sm">
@@ -93,11 +93,33 @@ export function VistaMes({ p, mes, anio, cuotas, pagado, conPagado }: {
   );
 }
 
+/** Una fila se ve en el mes si tiene monto, o si es el total de su sección. */
+const visible = (f: FilaPronostico, i: number) => f.valores[i] !== 0 || (!!f.fuerte && !f.unidades);
+
+/** Un mes de lo real (años con datos y sin pronóstico): cada sección con lo de ese mes. */
+export function VistaMesReal({ secciones, mes }: { secciones: SeccionPronostico[]; mes: number }) {
+  const i = mes - 1;
+  const conDato = secciones.map((s) => ({ ...s, filas: s.filas.filter((f) => f.valores[i] !== 0) })).filter((s) => s.filas.length);
+  if (!conDato.length) return <Tarjeta><p className="px-5 py-6 text-sm text-tinta-2">Sin datos en {MESES[i].toLowerCase()}.</p></Tarjeta>;
+  return (
+    <div className="grid gap-4 lg:grid-cols-2 2xl:grid-cols-3">
+      {conDato.map((s) => (
+        <Tarjeta key={s.clave} className="flex flex-col">
+          <TituloTarjeta titulo={s.titulo} />
+          <dl className="flex-1 px-5 py-3">
+            {s.filas.map((f) => <Linea key={f.nombre} f={f} i={i} />)}
+          </dl>
+        </Tarjeta>
+      ))}
+    </div>
+  );
+}
+
 function Linea({ f, i }: { f: FilaPronostico; i: number }) {
   return (
     <div className={cx("flex items-baseline justify-between gap-3", f.fuerte ? "py-1.5" : "py-0.5 pl-3 text-sm text-tinta-2")}>
       <dt className={cx(f.fuerte && "font-semibold text-tinta")}>{f.nombre}</dt>
-      <dd className={cx("cifra", f.fuerte ? "text-lg font-semibold text-tinta" : "")}>{monto(f.valores[i])}</dd>
+      <dd className={cx("cifra", f.fuerte ? "text-lg font-semibold text-tinta" : "")}>{f.unidades ? f.valores[i] : monto(f.valores[i])}</dd>
     </div>
   );
 }

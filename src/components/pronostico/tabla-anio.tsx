@@ -2,7 +2,7 @@ import { Tarjeta } from "@/components/ui";
 import type { FilaPronostico, SeccionPronostico } from "@/lib/pronostico";
 import { cx, MESES_CORTOS, monto } from "@/lib/utils";
 
-const cifra = (v: number) => (Math.abs(v) < 0.005 ? "—" : monto(v));
+const cifra = (v: number, unidades?: boolean) => (Math.abs(v) < 0.005 ? "—" : unidades ? String(v) : monto(v));
 const PAGADO = [["PROVEEDORES", "Proveedores"], ["PLANILLA", "Planilla"], ["SUNAT", "SUNAT"]] as const;
 
 /** Todo el año como el consolidado del Excel: cada sección con sus filas, los doce meses y el total. */
@@ -55,8 +55,8 @@ function Fila({ f, final }: { f: FilaPronostico; final?: boolean }) {
   return (
     <tr className={cx(f.fuerte ? "font-semibold text-tinta" : "text-tinta-2")}>
       <th scope="row" className={cx("sticky left-0 z-10 border-b border-borde/70 py-2 pr-3 text-left font-[inherit]", f.detalle ? "pl-8" : "pl-4", fondo)}>{f.nombre}</th>
-      {f.valores.map((v, i) => <td key={i} className={cx("cifra whitespace-nowrap border-b border-borde/70 px-3 py-2 text-right", fondo, v < 0 && !final && "text-peligro")}>{cifra(v)}</td>)}
-      <td className={cx("cifra whitespace-nowrap border-b border-borde/70 px-4 py-2 text-right font-semibold", final ? "bg-neta text-white" : "bg-superficie-2")}>{cifra(f.total)}</td>
+      {f.valores.map((v, i) => <td key={i} className={cx("cifra whitespace-nowrap border-b border-borde/70 px-3 py-2 text-right", fondo, v < 0 && !final && "text-peligro")}>{cifra(v, f.unidades)}</td>)}
+      <td className={cx("cifra whitespace-nowrap border-b border-borde/70 px-4 py-2 text-right font-semibold", final ? "bg-neta text-white" : "bg-superficie-2")}>{cifra(f.total, f.unidades)}</td>
     </tr>
   );
 }
