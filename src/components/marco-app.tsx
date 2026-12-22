@@ -88,6 +88,8 @@ function recordarMenu(oculto: boolean) {
 }
 
 interface Props {
+  /** Logo y nombre de la empresa del usuario. */
+  marca: { nombre: string; logo: string };
   /** El menú de escritorio se dejó oculto (solo iconos). */
   menuOculto: boolean;
   perfil: Perfil;
@@ -108,7 +110,7 @@ export function PantallaLista() {
 /** La pantalla del menú o una de sus páginas internas; «/pronostico» no es «/pronostico-contable». */
 const estaEn = (ruta: string, href: string) => ruta === href || ruta.startsWith(`${href}/`);
 
-export function MarcoApp({ menuOculto, perfil, notificaciones, children }: Props) {
+export function MarcoApp({ marca, menuOculto, perfil, notificaciones, children }: Props) {
   const ruta = usePathname();
   // La empresa que mira la gerencia se mantiene al pasar de un módulo a otro
   const empresa = useSearchParams().get("empresa");
@@ -146,10 +148,10 @@ export function MarcoApp({ menuOculto, perfil, notificaciones, children }: Props
       {/* Marca */}
       <div className={cx("flex items-center gap-3 pb-3 pt-4", mini ? "flex-col px-2" : "pl-5 pr-3")}>
         <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-white">
-          <Image src="/logos/corporacion-circle.png" alt="" width={34} height={34} />
+          <Image src={marca.logo} alt="" width={34} height={34} loading="eager" />
         </span>
         <div className={cx("min-w-0", mini && "hidden")}>
-          <p className="truncate text-[15px] font-semibold text-white">Las Flores</p>
+          <p className="truncate text-[15px] font-semibold text-white">{marca.nombre}</p>
           <p className="truncate text-xs text-lateral-tenue">Gestión financiera</p>
         </div>
         <button onClick={() => setAbierto(false)} className="ml-auto grid size-8 place-items-center rounded-lg text-lateral-texto hover:bg-lateral-3 lg:hidden" aria-label="Cerrar menú">
@@ -262,7 +264,7 @@ export function MarcoApp({ menuOculto, perfil, notificaciones, children }: Props
           <Menu className="size-5" />
           <Suspense><PuntoDeAvisos promesa={notificaciones} /></Suspense>
         </button>
-        <span className="truncate font-semibold text-tinta">{ruta === "/perfil" ? "Mi perfil" : actual?.etiqueta ?? "Las Flores"}</span>
+        <span className="truncate font-semibold text-tinta">{ruta === "/perfil" ? "Mi perfil" : actual?.etiqueta ?? marca.nombre}</span>
       </header>
 
       <main className={cx("mx-auto w-full", enHoja ? "px-3 py-4 lg:px-5 lg:py-5" : "max-w-[1480px] px-4 py-6 sm:px-6 lg:px-8 lg:py-8")}><AlEstarLista value={alEstarLista}>{children}</AlEstarLista></main>

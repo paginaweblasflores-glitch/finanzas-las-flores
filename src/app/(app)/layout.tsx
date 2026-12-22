@@ -19,11 +19,20 @@ export default function LayoutApp({ children }: LayoutProps<"/">) {
 
 async function Marco({ children }: { children: React.ReactNode }) {
   const perfil = await obtenerSesion();
+  const cat = await leerCatalogos();
+  // El jefe contable, por la caja a su cargo; administración, por su empresa. Los demás ven a la corporación
+  const propia = perfil.rol === "flujo_menor"
+    ? cat.cuentas.find((c) => c.tipo === "caja_menor" && c.activo && c.responsable_id === perfil.id)?.negocio_id
+    : perfil.rol === "administracion" ? perfil.negocio_id : null;
+  const empresa = cat.negocios.find((n) => n.id === propia);
+  const marca = empresa?.codigo === "umaru"
+    ? { nombre: empresa.nombre, logo: "/logos/umaru-icon.png" }
+    : { nombre: "Las Flores", logo: "/logos/corporacion-circle.png" };
   const menuOculto = (await cookies()).get("menu_oculto")?.value === "1";
 
   return (
     // Los avisos no detienen la pantalla: llegan a la campana cuando están listos
-    <MarcoApp menuOculto={menuOculto} perfil={perfil} notificaciones={reunirNotificaciones(perfil)}>
+    <MarcoApp marca={marca} menuOculto={menuOculto} perfil={perfil} notificaciones={reunirNotificaciones(perfil)}>
       {/* Primera carga (al iniciar sesión o recargar): silueta de la pantalla y barra arriba.
           Al navegar con el menú no aparece: la pantalla anterior se queda hasta que la nueva esté lista. */}
       <Suspense fallback={<SiluetaPantalla />}>
