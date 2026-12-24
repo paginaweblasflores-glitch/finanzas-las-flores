@@ -31,7 +31,7 @@ export function CuadreFlujo({ titulo, anio, meses, registrado, flujo }: {
         <div className="desplazable overflow-x-auto">
           <table className="w-full min-w-[600px] border-separate border-spacing-0 text-[12.5px] uppercase">
             <thead>
-              <tr className="bg-[#1f3864] text-white">
+              <tr className="bg-[#0d3b42] text-white">
                 {["Mes", registrado, flujo, "Diferencia"].map((t, i) => (
                   <th key={t} scope="col" className={cx(borde, "h-9 px-2 font-bold", i ? "text-right" : "text-left")}>{t}</th>
                 ))}

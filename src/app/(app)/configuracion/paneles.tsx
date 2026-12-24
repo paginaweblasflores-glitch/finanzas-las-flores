@@ -198,7 +198,7 @@ export function PanelCuentas({ cuentas, negocios, perfiles, saldos }: { cuentas:
       <div className="desplazable overflow-x-auto">
         <table className="w-full min-w-[820px] text-sm">
           <thead>
-            <tr className="border-b border-borde-cabecera bg-cabecera text-left text-xs font-semibold uppercase tracking-wide text-tinta-2">
+            <tr className="border-b border-borde-cabecera bg-cabecera text-left text-xs font-semibold uppercase tracking-wide text-cabecera-letra">
               <th className="px-5 py-3">Cuenta</th><th className="px-3 py-3">Tipo</th><th className="px-3 py-3">Negocio</th>
               <th className="px-3 py-3">Responsable</th><th className="px-3 py-3 text-right">Saldo inicial</th><th className="px-3 py-3 text-right">Saldo actual</th><th className="w-12" />
             </tr>
@@ -348,7 +348,7 @@ export function PanelCierres({ periodos, actual, ambitos, cierres, perfiles }: {
       <div className="desplazable overflow-x-auto">
         <table className="w-full text-sm" style={{ minWidth: 180 + ambitos.length * 170 }}>
           <thead>
-            <tr className="border-b border-borde-cabecera bg-cabecera text-left text-xs font-semibold uppercase tracking-wide text-tinta-2">
+            <tr className="border-b border-borde-cabecera bg-cabecera text-left text-xs font-semibold uppercase tracking-wide text-cabecera-letra">
               <th className="px-5 py-3">Mes</th>
               {ambitos.map((x) => (
                 <th key={`${x.ambito}-${x.ref}`} className="px-3 py-3">

@@ -101,7 +101,7 @@ async function Contenido({ searchParams }: { searchParams: PageProps<"/indicador
   const ventasB = ant ? total(ant.ingresos) : 0;
   const celdas = (a: number, b: number | null, clase: string, oscura = false, conPct = true) => {
     const d = b === null ? null : a - b;
-    const color = d === null || Math.abs(d) < 0.5 ? "" : oscura ? (d > 0 ? "text-[#8ce0a3]" : "text-neta-peligro") : tono(d);
+    const color = d === null || Math.abs(d) < 0.5 ? "" : oscura ? (d > 0 ? "text-neta-exito" : "text-neta-peligro") : tono(d);
     const tenue = oscura ? "text-neta-tenue" : "text-tinta-3";
     return (
       <>
@@ -156,7 +156,7 @@ async function Contenido({ searchParams }: { searchParams: PageProps<"/indicador
             series={[
               { nombre: "Utilidad bruta", color: "#0d8f7a", valores: serie("utilidadBruta") },
               { nombre: "Utilidad operativa", color: "#7c3aed", valores: serie("utilidadOperativa") },
-              { nombre: "Utilidad neta", color: "#12294a", valores: serie("utilidadNeta") },
+              { nombre: "Utilidad neta", color: "#0d3b42", valores: serie("utilidadNeta") },
             ]}
           />
         </div>

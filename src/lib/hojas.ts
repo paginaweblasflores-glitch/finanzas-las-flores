@@ -2,7 +2,7 @@
  * Las hojas de registro, con las mismas columnas y reglas que los Excel.
  *
  * Una fila del Excel del flujo mayor mueve a la vez el efectivo (Importe) y los bancos (CULQI, REAL,
- * YAPE, INGRES, EGRESO). Aquí se traduce en los dos sentidos:
+ * YAPE, INGRESO, EGRESO). Aquí se traduce en los dos sentidos:
  *   - interpretarMayor: lo escrito en la fila → movimientos que guarda el sistema.
  *   - filasMayor: movimientos guardados → la fila tal como se escribió, con todos los saldos.
  * Es la misma función en la pantalla (aviso al escribir) y en el servidor (al guardar).
@@ -110,13 +110,13 @@ export interface BloqueBanco {
 const DISENO: Record<string, Pick<BloqueBanco, "grupo" | "titulo" | "columnas" | "enGeneral">> = {
   bcp01: { grupo: "BANCOS - Las Flores", titulo: "BCP 01", columnas: ["culqi", "real", "yape", "egreso"], enGeneral: true },
   bbva: { grupo: "BANCOS - Las Flores", titulo: "BBVA", columnas: ["ingreso", "egreso"], enGeneral: true },
-  bcp03: { grupo: "CLUB LAS FLORES-BCP", titulo: "BCP 03", columnas: ["culqi", "real", "yape", "egreso"], enGeneral: true },
-  "bcp03-usd": { grupo: "CLUB LAS FLORES dolares-BCP", titulo: "BCP 03 US$", columnas: ["culqi", "real", "egreso"], enGeneral: false },
-  nacion: { grupo: "B-NACION-CLUB", titulo: "DETRACCION", columnas: ["ingreso"], enGeneral: false },
+  bcp03: { grupo: "CLUB LAS FLORES - BCP", titulo: "BCP 03", columnas: ["culqi", "real", "yape", "egreso"], enGeneral: true },
+  "bcp03-usd": { grupo: "CLUB LAS FLORES DÓLARES - BCP", titulo: "BCP 03 US$", columnas: ["culqi", "real", "egreso"], enGeneral: false },
+  nacion: { grupo: "BANCO DE LA NACIÓN - CLUB", titulo: "DETRACCIÓN", columnas: ["ingreso"], enGeneral: false },
   maminita: { grupo: "BBVA MAMINITA", titulo: "BBVA", columnas: ["ingreso", "egreso"], enGeneral: true },
 };
 
-export const TITULO_COLUMNA: Record<ColumnaBanco, string> = { culqi: "CULQI", real: "REAL", yape: "YAPE", ingreso: "INGRES", egreso: "EGRESO" };
+export const TITULO_COLUMNA: Record<ColumnaBanco, string> = { culqi: "CULQI", real: "REAL", yape: "YAPE", ingreso: "INGRESO", egreso: "EGRESO" };
 
 /** Todas las cuentas de banco, también las quitadas: así los saldos de los meses pasados no cambian. */
 export function bloquesDeBancos(cuentas: Cuenta[]): BloqueBanco[] {
@@ -124,7 +124,7 @@ export function bloquesDeBancos(cuentas: Cuenta[]): BloqueBanco[] {
     .filter((c) => c.flujo === "mayor" && c.tipo === "banco")
     .sort((a, b) => a.orden - b.orden || a.id - b.id)
     .map((c) => {
-      // Un banco agregado después (en la hoja o en Configuración) lleva INGRES y EGRESO, con su nombre arriba
+      // Un banco agregado después (en la hoja o en Configuración) lleva INGRESO y EGRESO, con su nombre arriba
       const diseno = DISENO[c.codigo ?? ""] ?? { grupo: c.nombre, titulo: c.nombre, columnas: ["ingreso", "egreso"] as ColumnaBanco[], enGeneral: c.moneda === "PEN" };
       return {
         cuentaId: c.id,

@@ -194,8 +194,8 @@ export function MarcoApp({ marca, menuOculto, perfil, notificaciones, children }
                           activo ? "bg-lateral-3 text-white" : "text-lateral-texto hover:bg-lateral-2 hover:text-white",
                         )}
                       >
-                        {activo && <span aria-hidden className="absolute -left-3 top-1/2 h-6 w-1 -translate-y-1/2 rounded-r-full bg-[#5b8ff5]" />}
-                        <i.icono className={cx("size-[17px] shrink-0", activo ? "text-[#8fb3ff]" : "text-lateral-tenue group-hover:text-lateral-texto")} aria-hidden />
+                        {activo && <span aria-hidden className="absolute -left-3 top-1/2 h-6 w-1 -translate-y-1/2 rounded-r-full bg-[#e3b84e]" />}
+                        <i.icono className={cx("size-[17px] shrink-0", activo ? "text-[#f2d184]" : "text-lateral-tenue group-hover:text-lateral-texto")} aria-hidden />
                         <span className={cx(mini && "sr-only")}>{i.etiqueta}</span>
                       </Link>
                     </li>
@@ -222,16 +222,16 @@ export function MarcoApp({ marca, menuOculto, perfil, notificaciones, children }
             title="Mi perfil"
             aria-current={ruta === "/perfil" ? "page" : undefined}
             className={cx(
-              "flex min-w-0 items-center gap-3 rounded-xl py-1.5 transition", mini ? "px-1" : "flex-1 px-2",
+              "group/perfil flex min-w-0 items-center gap-3 rounded-xl py-1.5 transition", mini ? "px-1" : "flex-1 px-2",
               ruta === "/perfil" ? "bg-lateral-3" : "hover:bg-lateral-2",
             )}
           >
-            <span className="grid size-9 shrink-0 place-items-center rounded-full bg-[#2b4a75] text-sm font-semibold text-white">
+            <span className="grid size-9 shrink-0 place-items-center rounded-full bg-[#2a737e] text-sm font-semibold text-white">
               {iniciales(perfil.nombre)}
             </span>
             <span className={cx("min-w-0 flex-1", mini && "sr-only")}>
               <span className="block truncate text-sm font-semibold text-white">{perfil.nombre}</span>
-              <span className="block truncate text-xs text-lateral-tenue">{perfil.cargo}</span>
+              <span className="block truncate text-xs text-lateral-tenue group-hover/perfil:text-lateral-texto group-aria-[current=page]/perfil:text-lateral-texto">{perfil.cargo}</span>
             </span>
           </Link>
           <form action={cerrarSesion}>

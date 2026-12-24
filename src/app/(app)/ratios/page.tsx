@@ -19,7 +19,7 @@ export default function PaginaRatios({ searchParams }: PageProps<"/ratios">) {
 
 const { th, td } = tabla;
 /** Los cuatro que se miran primero. Los demás se abren por grupo. */
-const CLAVE: Record<string, string> = { "Margen bruto": "var(--color-bruta)", "Margen operativo": "var(--color-operativa)", "Margen neto": "var(--color-neta)", "Costo primo (prime cost)": "var(--color-ingresos)" };
+const CLAVE: Record<string, string> = { "Margen bruto": "var(--color-bruta)", "Margen operativo": "var(--color-operativa)", "Margen neto": "var(--color-neta-linea)", "Costo primo (prime cost)": "var(--color-ingresos)" };
 const ESTADOS = { bien: { tono: "exito", texto: "En meta" }, atencion: { tono: "aviso", texto: "Cerca" }, mal: { tono: "peligro", texto: "Fuera de meta" } } as const;
 
 /** Ratios del estado de resultados: contra el año anterior, la meta y el sector, y su evolución mensual y anual. */

@@ -5,8 +5,8 @@
 
 /*
   Sistema visual · Gestión financiera Las Flores
-  - Barra lateral azul marino profundo, claramente separada del área de trabajo clara.
-  - Color principal: azul cobalto. Ingresos/egresos con ícono además del color.
+  - Barra lateral verde petróleo profundo, claramente separada del área de trabajo clara.
+  - Color principal: verde petróleo; el tono profundo va en menú, cabeceras y resultado final, este con línea dorada; el normal, en botones, opción activa y al pasar el mouse. Ingresos/egresos con ícono además del color.
   - Gráficos: paleta categórica validada para daltonismo (orden fijo).
 */
 @theme {
@@ -14,51 +14,59 @@
   --font-mono: ui-monospace, "SFMono-Regular", Menlo, monospace;
 
   /* Barra lateral */
-  --color-lateral: #0d1b2e;
-  --color-lateral-2: #13243b;
-  --color-lateral-3: #1b3150;
-  --color-lateral-borde: #1f3554;
-  --color-lateral-texto: #b8c6da;
-  --color-lateral-tenue: #7389a8;
+  --color-lateral: #0d3b42;
+  --color-lateral-2: #17616b;
+  --color-lateral-3: #1b5d67;
+  --color-lateral-borde: #1f5a63;
+  --color-lateral-texto: #bfd7da;
+  --color-lateral-tenue: #8bb1b6;
 
   /* Superficies */
   /* Fondo un tono más frío que las tarjetas, para que cada tarjeta se despegue */
-  --color-fondo: #e6ebf3;
+  --color-fondo: #e7eeef;
   --color-superficie: #ffffff;
-  --color-superficie-2: #f2f5fa;
-  --color-borde: #d5dde8;
+  --color-superficie-2: #f2f7f7;
+  --color-borde: #d2dfe1;
   /* Borde de campos y controles: 3:1 contra el blanco (WCAG 1.4.11), para que se note dónde se escribe */
-  --color-borde-fuerte: #8593a7;
-  /* Cabecera de tablas: banda clara pero inconfundible */
-  --color-cabecera: #dde6f2;
-  --color-borde-cabecera: #b4c2d6;
+  --color-borde-fuerte: #7c9498;
+  /* Cabecera de tablas: verde petróleo profundo con letra blanca, igual que en las hojas */
+  --color-cabecera: #0d3b42;
+  --color-cabecera-letra: #ffffff;
+  --color-cabecera-tenue: #a9cdd1;
+  --color-cabecera-total: #17616b;
+  --color-borde-cabecera: #0d3b42;
 
   /* Texto */
-  --color-tinta: #0f172a;
-  --color-tinta-2: #3d4a5e;
-  --color-tinta-3: #56657a;
+  --color-tinta: #0f1f24;
+  --color-tinta-2: #3a4c51;
+  --color-tinta-3: #52666b;
 
   /* Marca */
-  --color-primario: #2459d6;
-  --color-primario-oscuro: #1b46ad;
-  --color-primario-suave: #e8effd;
+  --color-primario: #14707c;
+  --color-primario-oscuro: #0d3b42;
+  --color-primario-suave: #e2f0f1;
   --color-acento: #f2a600;
 
   /* Cada cifra del estado de resultados tiene su color, el mismo en todas las pantallas y gráficos.
      Verde y rojo quedan libres: solo significan a favor y en contra. */
-  --color-ingresos: #2459d6;
-  --color-ingresos-suave: #e8effd;
-  --color-bruta: #0d8f7a;
+  --color-ingresos: #17616b;
+  --color-ingresos-suave: #e2f0f1;
+  --color-bruta: #1a9a86;
   --color-bruta-suave: #e0f4f0;
   --color-operativa: #7c3aed;
   --color-operativa-suave: #f0eafd;
   --color-antes: #64748b;
   --color-antes-suave: #eef1f5;
-  /* El resultado final: franja azul marino con texto blanco */
-  --color-neta: #12294a;
-  --color-neta-encima: #1b3a66;
-  --color-neta-tenue: #b9c9e0;
-  --color-neta-peligro: #ffb3b3;
+  /* El resultado final: franja petróleo profundo con letra blanca y línea dorada */
+  --color-dorado: #e3b84e;
+  --color-neta: #0d3b42;
+  --color-neta-encima: #17616b;
+  --color-neta-letra: #ffffff;
+  --color-neta-exito: #8ce0a3;
+  /* Su línea en los gráficos */
+  --color-neta-linea: #0d3b42;
+  --color-neta-tenue: #a9cdd1;
+  --color-neta-peligro: #ffc2bd;
 
   /* Letra: nada por debajo de 12 px; tablas a 14 px */
   --text-xs: 0.8125rem;
@@ -71,8 +79,8 @@
   --color-aviso-suave: #fff4dc;
   --color-peligro: #c42b2c;
   --color-peligro-suave: #fdecec;
-  --color-info: #1f63c6;
-  --color-info-suave: #e7f0fd;
+  --color-info: #1b6a80;
+  --color-info-suave: #e4f1f4;
 
   /* Series de gráficos (orden fijo, validado) */
   --color-serie-1: #257de0;
@@ -104,7 +112,7 @@ table {
 }
 
 /* Campos: hundidos un poco y con borde que se oscurece al pasar el mouse.
-   Sin capa (@layer) a propósito, pero nunca en foco: ahí manda el anillo azul. */
+   Sin capa (@layer) a propósito, pero nunca en foco: ahí manda el anillo del color principal. */
 input:not([type="checkbox"], [type="radio"], [type="range"], [type="hidden"]):not(:focus),
 select:not(:focus),
 .desplegable:not(:focus, [aria-expanded="true"]),
@@ -115,11 +123,11 @@ input:not([type="checkbox"], [type="radio"], [type="range"]):hover:not(:focus, :
 select:hover:not(:focus, :disabled),
 .desplegable:hover:not(:focus, :disabled, [aria-expanded="true"]),
 textarea:hover:not(:focus, :disabled) {
-  border-color: #94a3b8;
+  border-color: #8aa3a7;
 }
 
 ::selection {
-  background: #cfe0fb;
+  background: #c4e2e5;
 }
 
 :focus-visible {
@@ -141,14 +149,14 @@ textarea:hover:not(:focus, :disabled) {
   height: 8px;
 }
 .desplazable::-webkit-scrollbar-thumb {
-  background: #b4c0cf;
+  background: #aec3c6;
   border-radius: 8px;
 }
 .lateral-desplazable::-webkit-scrollbar {
   width: 6px;
 }
 .lateral-desplazable::-webkit-scrollbar-thumb {
-  background: #243c5f;
+  background: #2a6670;
   border-radius: 6px;
 }
 
@@ -217,8 +225,11 @@ textarea:hover:not(:focus, :disabled) {
   .barra-progreso { animation: none; opacity: 1; width: 100%; }
 }
 
+/* Línea dorada sobre la fila del resultado final */
+.fila-neta > * { background-image: linear-gradient(var(--color-dorado), var(--color-dorado)); background-size: 100% 2px; background-position: top; background-repeat: no-repeat; }
+
 /* Columnas fijas: al desplazarse a la derecha su cabecera cambia de tono y marcan su borde */
-[data-corrido] .fija-oscura { background-color: #2f5597 !important; color: #fff; }
-[data-corrido] .fija-clara { background-color: #b4c6e7 !important; }
+[data-corrido] .fija-oscura { background-color: #17616b !important; color: #fff; }
+[data-corrido] .fija-clara { background-color: #a9cfd4 !important; }
 .fija-fin { transition: box-shadow 120ms ease-out; }
 [data-corrido] .fija-fin { box-shadow: -1px 0 0 #d4d4d4, 6px 0 8px -4px rgb(15 23 42 / 0.28) !important; }

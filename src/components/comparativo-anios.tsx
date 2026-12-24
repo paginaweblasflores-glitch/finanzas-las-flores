@@ -40,7 +40,7 @@ export function ComparativoAnios({ anios, lineas }: { anios: AnioHistoria[]; lin
               {anios.map((x) => (
                 <th key={x.anio} className={cx(tabla.th, "text-right align-top")}>
                   <span className="inline-flex items-center gap-2">{x === mejor && <Insignia tono="exito">Mejor año</Insignia>}<span className="text-sm">{x.anio}</span></span>
-                  <span className="block font-normal text-tinta-3">{rango(x)}</span>
+                  <span className="block font-normal text-cabecera-tenue">{rango(x)}</span>
                 </th>
               ))}
             </tr>

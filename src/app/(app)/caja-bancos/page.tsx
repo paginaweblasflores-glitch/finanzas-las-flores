@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { PuntoMarca } from "@/components/punto-marca";
 import { FiltrosMovimientos } from "@/components/movimientos/controles";
 import { FilaPlegable, SeccionPlegable } from "@/components/plegable";
 import { TablaTesoreria } from "@/components/movimientos/tabla-tesoreria";
@@ -89,7 +90,7 @@ async function Contenido({ searchParams }: { searchParams: PageProps<"/caja-banc
   const principales: Indicador[] = [
     { nombre: "Dinero disponible hoy", valor: enSoles(disponible), color: "neta", icono: Wallet, pie: `Bancos, efectivo y cajas${dolares ? `, más US$ ${enSoles(dolares, false)}` : ""}` },
     { nombre: "Alcanza para", valor: dias === null ? "—" : `${dias} días`, color: "ingresos", icono: CalendarClock, pie: gastoMes ? `Con un gasto de ${enSoles(gastoMes)} al mes` : "Falta un mes completo para calcular" },
-    { nombre: "Culqi por depositar", valor: enSoles(porDepositar), color: "operativa", icono: CreditCard, pie: porDepositar < 0 ? "Culqi abonó más de lo registrado: revisar" : "Ventas con tarjeta aún no abonadas" },
+    { nombre: "Culqi por depositar", valor: enSoles(porDepositar), color: "culqi", icono: CreditCard, pie: porDepositar < 0 ? "Culqi abonó más de lo registrado: revisar" : "Ventas con tarjeta aún no abonadas" },
     { nombre: "En camino a las cajas", valor: enSoles(transito), color: "bruta", icono: Truck, pie: transito ? `${pendientes.length} por confirmar` : "Todo confirmado" },
   ];
   const celdas = (x: { inicio: number; entra: number; sale: number; fin: number }, moneda: string, clase: string, oscura = false) => (
@@ -129,7 +130,7 @@ async function Contenido({ searchParams }: { searchParams: PageProps<"/caja-banc
                   key={g.titulo}
                   titulo={g.titulo}
                   celdas={celdas(sumar(g.de), g.moneda, tabla.td)}
-                  detalle={g.de.map((f) => <tr key={f.c.id} className={tabla.filaDetalle}><th scope="row" className={tabla.thDetalle}>{f.c.nombre}</th>{celdas(f, g.moneda, tabla.tdDetalle)}</tr>)}
+                  detalle={g.de.map((f) => <tr key={f.c.id} className={tabla.filaDetalle}><th scope="row" className={tabla.thDetalle}><PuntoMarca nombre={f.c.nombre} />{f.c.nombre}</th>{celdas(f, g.moneda, tabla.tdDetalle)}</tr>)}
                 />
               ))}
             </tbody>

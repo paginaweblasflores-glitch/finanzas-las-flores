@@ -26,21 +26,21 @@ export default async function PaginaLogin() {
   const usuarios = await usuariosLogin();
 
   return (
-    <main className="relative grid h-dvh place-items-center overflow-y-auto overflow-x-hidden bg-[#060d18] px-4 py-6 bajo:py-3">
+    <main className="relative grid h-dvh place-items-center overflow-y-auto overflow-x-hidden bg-[#04161a] px-4 py-6 bajo:py-3">
       {/* Fondo: luces suaves con los colores de los 3 negocios que "abrazan" la tarjeta */}
       <div aria-hidden className="pointer-events-none fixed inset-0 overflow-hidden">
-        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,#10223b_0%,#081322_55%,#050b15_100%)]" />
+        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,#12434b_0%,#082a30_55%,#04161a_100%)]" />
         <div className="luz-a absolute -left-[12%] -top-[18%] h-[70vh] w-[70vh] rounded-full bg-[#D7263D] opacity-55 blur-[110px]" />
-        <div className="luz-b absolute left-1/2 top-1/2 h-[70vh] w-[70vh] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[#1D6FD8] opacity-45 blur-[130px]" />
+        <div className="luz-b absolute left-1/2 top-1/2 h-[70vh] w-[70vh] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[#1f8a96] opacity-45 blur-[130px]" />
         <div className="luz-a absolute -bottom-[20%] -right-[10%] h-[72vh] w-[72vh] rounded-full bg-[#F08A24] opacity-50 blur-[110px] [animation-delay:-11s]" />
         {/* Brillo justo detrás de la tarjeta para que "flote" */}
         <div className="absolute left-1/2 top-1/2 h-[520px] w-[460px] max-w-[90vw] -translate-x-1/2 -translate-y-1/2 rounded-[40px] bg-white/[0.06] blur-3xl" />
         {/* Viñeta para dar profundidad en los bordes */}
-        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,transparent_45%,rgba(3,7,14,0.45)_100%)]" />
+        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,transparent_45%,rgba(2,14,17,0.45)_100%)]" />
       </div>
 
       <section className="relative w-full max-w-[400px] overflow-hidden rounded-md border border-white/80 bg-superficie shadow-[0_30px_80px_-20px_rgba(0,0,0,0.65)] animar-aparecer">
-        <header className="relative bg-lateral-2 px-8 pb-8 pt-8 text-center bajo:pb-7 bajo:pt-7">
+        <header className="relative bg-lateral px-8 pb-8 pt-8 text-center bajo:pb-7 bajo:pt-7">
           <div className="mx-auto grid size-16 place-items-center rounded-md bg-white shadow-tarjeta">
             <Image src="/logos/corporacion-circle.png" alt="Corporación Las Flores" width={56} height={56} priority />
           </div>

@@ -14,14 +14,14 @@ export function FilaPlegable({
   titulo, nota, celdas, detalle, color, abierta: inicial = false, className, fuerte = true, oscura = false,
 }: {
   titulo: ReactNode; nota?: ReactNode; celdas: ReactNode; detalle?: ReactNode; color?: string; abierta?: boolean; className?: string; fuerte?: boolean;
-  /** Fila de resultado: fondo azul oscuro con letra blanca, que apenas se aclara al pasar el mouse. */
+  /** Fila de resultado: petróleo profundo con línea dorada, que se aclara al pasar el mouse. */
   oscura?: boolean;
 }) {
   const [abierta, setAbierta] = useState(inicial);
   const hay = !!detalle;
   return (
     <>
-      <tr onClick={() => hay && setAbierta(!abierta)} className={cx("group border-b border-borde transition-colors", hay && "cursor-pointer", oscura ? "bg-neta text-white hover:bg-neta-encima" : hay && "hover:bg-superficie-2", className)}>
+      <tr onClick={() => hay && setAbierta(!abierta)} className={cx("group border-b border-borde transition-colors", hay && "cursor-pointer", oscura ? "fila-neta bg-neta text-neta-letra hover:bg-neta-encima" : hay && "hover:bg-superficie-2", className)}>
         <th scope="row" className="relative py-3 pl-4 pr-3 text-left align-top font-normal">
           {color && <span aria-hidden className="absolute inset-y-2 left-0 w-1 rounded-r-full" style={{ background: color }} />}
           {hay ? (

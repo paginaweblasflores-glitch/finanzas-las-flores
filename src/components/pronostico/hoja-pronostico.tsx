@@ -9,7 +9,7 @@ import type { FilaPronostico } from "@/lib/pronostico";
 import { cx, MESES, MESES_CORTOS, monto } from "@/lib/utils";
 
 const borde = "border-b border-r border-[#b5b5b5]";
-const cabecera = "sticky top-0 z-20 h-9 bg-[#1f3864] px-3 font-bold text-white";
+const cabecera = "sticky top-0 z-20 h-9 bg-[#0d3b42] px-3 font-bold text-white";
 const cifra = (v: number, unidades?: boolean) => (Math.abs(v) < 0.005 ? "—" : unidades ? String(v) : monto(v));
 
 /**
@@ -69,7 +69,7 @@ export function HojaPronostico({ titulo, grupos, pie = [], mes, anio, comparado,
                   <tr className="font-semibold text-tinta">
                     <th scope="row" className={cx(borde, "sticky left-0 z-10 bg-white p-0 text-left")}>
                       <button type="button" disabled={!detalle.length} aria-expanded={detalle.length ? abierto : undefined} onClick={() => alternar(g.clave)}
-                        className="flex min-h-9 w-full items-center gap-2 px-2 py-1 text-left font-semibold enabled:hover:bg-[#eef4ff]">
+                        className="flex min-h-9 w-full items-center gap-2 px-2 py-1 text-left font-semibold enabled:hover:bg-[#eef6f7]">
                         <span className={cx("grid size-[18px] shrink-0 place-items-center rounded-sm border", detalle.length ? "border-[#8a8a8a] bg-white text-tinta" : "invisible")} aria-hidden>
                           {abierto ? <Minus className="size-3" /> : <Plus className="size-3" />}
                         </span>
@@ -91,9 +91,9 @@ export function HojaPronostico({ titulo, grupos, pie = [], mes, anio, comparado,
             })}
             {!elegido && pie.map((f, k) => {
               const final = k === pie.length - 1;
-              const fondo = final ? "bg-[#1f3864] text-white" : "bg-[#e9edf5] text-tinta";
+              const fondo = final ? "bg-[#0d3b42] text-white" : "bg-[#e4f0f1] text-tinta";
               return (
-                <tr key={f.nombre} className="font-bold">
+                <tr key={f.nombre} className={cx("font-bold", final && "fila-neta")}>
                   <th scope="row" className={cx(borde, "sticky left-0 z-10 h-9 pl-9 pr-3 text-left", fondo)}>{f.nombre}</th>
                   {celdas(f, fondo, final)}
                 </tr>
@@ -116,7 +116,7 @@ export function HojaPronostico({ titulo, grupos, pie = [], mes, anio, comparado,
         {mes && !elegido && comparado && (
           <table aria-label="Comparado con el flujo menor" className="mt-3 w-full max-w-[820px] border-separate border-spacing-0 border-t border-[#b5b5b5] bg-white text-[13px]">
             <thead>
-              <tr className="bg-[#1f3864] text-white">
+              <tr className="bg-[#0d3b42] text-white">
                 {["COMPARADO CON EL FLUJO MENOR", "PRONÓSTICO", "PAGADO", "DIFERENCIA"].map((t, k) => <th key={t} scope="col" className={cx(borde, "h-9 px-3 font-bold", k ? "text-right" : "pl-9 text-left")}>{t}</th>)}
               </tr>
             </thead>

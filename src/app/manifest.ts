@@ -7,8 +7,8 @@ export default function manifest(): MetadataRoute.Manifest {
     description: "Flujos de caja, estado de resultados e indicadores de Corporación Las Flores.",
     start_url: "/panel",
     display: "standalone",
-    background_color: "#0d1b2e",
-    theme_color: "#0d1b2e",
+    background_color: "#0d3b42",
+    theme_color: "#0d3b42",
     lang: "es",
     icons: [
       { src: "/app/icono-192.png", sizes: "192x192", type: "image/png" },

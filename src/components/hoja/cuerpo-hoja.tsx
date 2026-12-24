@@ -4,6 +4,7 @@ import { memo, useLayoutEffect, useState, type CSSProperties, type ReactNode, ty
 import { flushSync } from "react-dom";
 import { Clock, EllipsisVertical } from "lucide-react";
 import { FLUJO_MENOR, INGRESA_FLUJO_MAYOR, sinPuntos, type FilaHoja } from "@/lib/hojas";
+import { PuntoMarca } from "@/components/punto-marca";
 import { cx, monto } from "@/lib/utils";
 import type { Columna } from "./hoja";
 
@@ -78,7 +79,7 @@ export const CuerpoHoja = memo(function CuerpoHoja({ caja, filas, columnas, esti
         // La que se corrige tiene clave propia: no pierde el cursor aunque cambie el alto de la hoja
         <Fila key={f.id === correccion?.id ? "correccion" : (desde + i) % cuantas} f={f} n={n} columnas={columnas} estilos={estilos} mayor={mayor}
           marcada={f.id === seleccion} celda={f.id === correccion?.id ? correccion.celda : undefined} alCorregir={alCorregir} alMenu={alMenu}
-          fondo={f.id === correccion?.id ? "bg-[#fff4d6]" : f.id === seleccion ? "bg-[#dfeaff]" : f.id === nueva ? "bg-[#e3f6e8]" : "bg-white"} alElegir={alElegir} />
+          fondo={f.id === correccion?.id ? "bg-[#fff4d6]" : f.id === seleccion ? "bg-[#cfe8eb]" : f.id === nueva ? "bg-[#e3f6e8]" : "bg-white"} alElegir={alElegir} />
       ))}
     </tbody>
   );
@@ -118,7 +119,7 @@ const Fila = memo(function Fila({ f, n, columnas, estilos, mayor, marcada, fondo
         <td key={c.clave} style={estilos[i]} onDoubleClick={() => alCorregir(f, c.clave)} className={cx(td, estilos[i] && JUNTA, estilos[i] && !estilos[i + 1] && "fija-fin", fondo, fuera && "text-tinta-3 line-through", claseCelda(c, f, mayor, fuera))}
           // El texto completo se muestra al pasar el mouse solo si no entra en la celda
           onMouseMove={(e) => { const t = e.currentTarget; t.title = c.texto && t.scrollWidth > t.clientWidth ? f[c.texto].toUpperCase() : ""; }}>
-          {contenidoCelda(c, f)}
+          {c.clave === "concepto" && !fuera && <PuntoMarca nombre={f.concepto} />}{contenidoCelda(c, f)}
           {c.clave === "concepto" && f.estado === "pendiente" && !f.anulado && <span title="Por confirmar: todavía no suma al saldo" className="ml-1 inline-block align-[-2px]"><Clock className="size-3.5" aria-label="Por confirmar" /></span>}
           {c.clave === "detalle2" && f.anulado && <span className="ml-1 inline-block text-[10.5px] font-semibold text-peligro no-underline">ANULADO: {f.motivo}</span>}
           {c.clave === "detalle2" && f.estado === "rechazado" && !f.anulado && <span className="ml-1 text-[10.5px] font-semibold text-peligro">RECHAZADO{f.motivo ? `: ${f.motivo}` : ""}</span>}
@@ -143,7 +144,7 @@ function claseCelda(c: Columna, f: FilaHoja, mayor: boolean, fuera: boolean): st
   if (c.tipo === "saldo") return cx("cifra text-right font-semibold", f.saldo < 0 && "!bg-[#ffc7ce] text-[#9c0006]");
   if (c.tipo === "banco") return cx("cifra text-right", !fuera && (f.bancos[c.clave] ?? 0) < 0 && "text-[#c00000]");
   if (c.tipo === "saldo-banco") return cx("cifra !bg-[#f3f8d6] text-right font-semibold", f.saldos[c.indice!] < 0 && "text-[#9c0006]");
-  if (c.tipo === "general") return "cifra !bg-[#e8edf7] text-right font-bold";
+  if (c.tipo === "general") return "cifra !bg-[#e4f0f1] text-right font-bold";
   return "";
 }
 

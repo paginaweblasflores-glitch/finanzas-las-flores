@@ -62,7 +62,7 @@ export function FiltroColumna({ titulo, valores: calcular, marcados, alCambiar, 
           setBusca("");
           setPos({ top: r.bottom + 4, left: Math.max(8, Math.min(comoTitulo ? r.left : r.right - 250, window.innerWidth - 262)) });
         }}
-        className={comoTitulo ? "group/filtro flex h-full w-full items-center justify-center gap-1 px-1.5 font-bold uppercase" : cx("grid size-[18px] shrink-0 place-items-center rounded border", marcados ? "border-primario bg-primario text-white" : "border-black/25 bg-white text-[#333] hover:bg-[#eef3fd]")}
+        className={comoTitulo ? "group/filtro flex h-full w-full items-center justify-center gap-1 px-1.5 font-bold uppercase" : cx("grid size-[18px] shrink-0 place-items-center rounded border", marcados ? "border-primario bg-primario text-white" : "border-black/25 bg-white text-[#333] hover:bg-[#eaf4f5]")}
       >
         {comoTitulo ? (
           <>

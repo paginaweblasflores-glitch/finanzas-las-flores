@@ -30,14 +30,14 @@ type Columna =
  * después cálculo, días, bonos, pago, descuentos y sueldo a pagar, como en su Excel.
  */
 export const GRUPOS: { titulo: string; color: string; columnas: Columna[] }[] = [
-  { titulo: "COLABORADOR", color: "bg-[#1f3864] text-white", columnas: [
+  { titulo: "COLABORADOR", color: "bg-[#0d3b42] text-white", columnas: [
     { tipo: "texto", campo: "cargo", titulo: "CARGO", ancho: 130 },
     { tipo: "texto", campo: "colaborador", titulo: "COLABORADOR", ancho: 230 },
     { tipo: "pago", titulo: "QUÉ SE PAGA", ancho: 124 },
     { tipo: "texto", campo: "horario", titulo: "HORARIO", ancho: 120 },
     { tipo: "texto", campo: "dia_descanso", titulo: "DÍA DESCANSO", ancho: 96 },
   ] },
-  { titulo: "SUELDO", color: "bg-[#1a7f43] text-white", columnas: [
+  { titulo: "SUELDO", color: "bg-[#bfe0dc] text-black", columnas: [
     { tipo: "numero", campo: "sueldo_mensual", titulo: "SUELDO MENSUAL", ancho: 100 },
     { tipo: "numero", campo: "horas_dia", titulo: "HORAS X DÍA", ancho: 64 },
     { tipo: "calculo", titulo: "SUELDO X DÍA", ancho: 84, valor: (f) => calcular(f).porDia },
@@ -48,13 +48,13 @@ export const GRUPOS: { titulo: string; color: string; columnas: Columna[] }[] = 
     { tipo: "numero", campo: "dias_descanso", titulo: "DÍAS DESCANSO", ancho: 74 },
     { tipo: "numero", campo: "feriados", titulo: "FERIADOS", ancho: 70 },
   ] },
-  { titulo: "BONIFICACIONES", color: "bg-[#c3dbf0] text-black", columnas: [
+  { titulo: "BONIFICACIONES", color: "bg-[#dccff5] text-black", columnas: [
     { tipo: "numero", campo: "vacaciones", titulo: "VACACIONES", ancho: 86 },
     { tipo: "numero", campo: "cumpleanos", titulo: "CUMPLEAÑOS", ancho: 86 },
     { tipo: "numero", campo: "otros", titulo: "OTROS / COMISIÓN", ancho: 92 },
     { tipo: "numero", campo: "pago_fijo", titulo: "PAGO FIJO", ancho: 84 },
   ] },
-  { titulo: "PAGO", color: "bg-[#1f3864] text-white", columnas: [
+  { titulo: "PAGO", color: "bg-[#0d3b42] text-white", columnas: [
     { tipo: "calculo", titulo: "PAGO", ancho: 96, valor: (f) => calcular(f).pago, fuerte: true },
   ] },
   { titulo: "DESCUENTOS", color: "bg-[#f9d9c4] text-black", columnas: [
@@ -69,7 +69,7 @@ export const GRUPOS: { titulo: string; color: string; columnas: Columna[] }[] = 
     { tipo: "numero", campo: "otros_desc", titulo: "OTROS DESC.", ancho: 80 },
     { tipo: "calculo", titulo: "TOTAL DESC.", ancho: 88, valor: (f) => calcular(f).descuentos },
   ] },
-  { titulo: "NETO", color: "bg-[#1a7f43] text-white", columnas: [
+  { titulo: "NETO", color: "bg-[#17616b] text-white", columnas: [
     { tipo: "calculo", titulo: "SUELDO A PAGAR", ancho: 104, valor: (f) => calcular(f).neto, fuerte: true },
   ] },
 ];
@@ -81,7 +81,7 @@ const sumar = (filas: FilaPlanilla[]) =>
 
 /**
  * La planilla del mes, ordenada por área (administrativa, producción, ventas y apoyo) como pidió gerencia.
- * Cada fila es un colaborador; las columnas en verde, amarillo, celeste y salmón son las de su Excel,
+ * Cada fila es un colaborador; los días van en amarillo, las bonificaciones en lila y los descuentos en salmón, como en su Excel,
  * y las que no se escriben se calculan solas con sus mismas fórmulas.
  */
 export function HojaPlanilla({ filas, personal = [], periodo, anios, empresa, nombreEmpresa, registra, cerrado }: {
@@ -175,17 +175,17 @@ export function HojaPlanilla({ filas, personal = [], periodo, anios, empresa, no
             </colgroup>
             <thead className="sticky top-0 z-20">
               <tr>
-                <th colSpan={2} className={cx(borde, "fija-oscura fija-fin sticky left-0 z-30 h-7 bg-[#1f3864] text-white")} />
+                <th colSpan={2} className={cx(borde, "fija-oscura fija-fin sticky left-0 z-30 h-7 bg-[#0d3b42] text-white")} />
                 {GRUPOS.map((g) => <th key={g.titulo} colSpan={g.columnas.length} className={cx(borde, g.color, "text-center text-[11px] font-bold tracking-wide")}>{g.titulo}</th>)}
-                {editable && <th className={cx(borde, "bg-[#1f3864]")} />}
+                {editable && <th className={cx(borde, "bg-[#0d3b42]")} />}
               </tr>
               <tr>
-                <th scope="col" className={cx(borde, "fija-clara sticky left-0 z-30 h-11 bg-[#d9e1f2] px-1 text-center font-bold")}>N°</th>
-                <th scope="col" className={cx(borde, "fija-clara fija-fin sticky left-10 z-30 bg-[#d9e1f2] px-1.5 text-left font-bold")}>PLANILLA</th>
+                <th scope="col" className={cx(borde, "fija-clara sticky left-0 z-30 h-11 bg-[#d6e7ea] px-1 text-center font-bold")}>N°</th>
+                <th scope="col" className={cx(borde, "fija-clara fija-fin sticky left-10 z-30 bg-[#d6e7ea] px-1.5 text-left font-bold")}>PLANILLA</th>
                 {COLUMNAS.map((c) => (
-                  <th key={c.titulo} scope="col" className={cx(borde, "px-1.5 text-[10.5px] font-bold leading-tight", c.tipo === "calculo" ? "bg-[#e8edf7]" : "bg-[#d9e1f2]", (c.tipo === "numero" || c.tipo === "calculo") && "text-right")}>{c.titulo}</th>
+                  <th key={c.titulo} scope="col" className={cx(borde, "px-1.5 text-[10.5px] font-bold leading-tight", c.tipo === "calculo" ? "bg-[#eaf3f4]" : "bg-[#d6e7ea]", (c.tipo === "numero" || c.tipo === "calculo") && "text-right")}>{c.titulo}</th>
                 ))}
-                {editable && <th className={cx(borde, "bg-[#d9e1f2]")}><span className="sr-only">Quitar</span></th>}
+                {editable && <th className={cx(borde, "bg-[#d6e7ea]")}><span className="sr-only">Quitar</span></th>}
               </tr>
             </thead>
             {visibles.map((a) => {
@@ -223,14 +223,14 @@ export function HojaPlanilla({ filas, personal = [], periodo, anios, empresa, no
             {area === "TODAS" && filas.length > 0 && (
               <tfoot className="sticky bottom-0 z-20 font-bold">
                 <tr>
-                  <th colSpan={2} scope="row" className={cx(borde, "fija-fin sticky left-0 z-10 h-9 bg-[#1a7f43] px-2 text-white text-left")}>TOTAL PLANILLA</th>
+                  <th colSpan={2} scope="row" className={cx(borde, "fija-fin sticky left-0 z-10 h-9 bg-[#0d3b42] px-2 text-white text-left")}>TOTAL PLANILLA</th>
                   {COLUMNAS.map((c) => (
-                    <td key={c.titulo} className={cx(borde, "cifra bg-[#1a7f43] px-1.5 text-white text-right")}>
+                    <td key={c.titulo} className={cx(borde, "cifra bg-[#0d3b42] px-1.5 text-white text-right")}>
                       {c.titulo === "PAGO" ? cifra(total.pago) : c.titulo === "TOTAL DESC." ? cifra(total.descuentos) : c.titulo === "SUELDO A PAGAR" ? cifra(total.neto)
                         : c.tipo === "numero" && c.campo === "sueldo_mensual" ? cifra(filas.reduce((s, f) => s + f.sueldo_mensual, 0)) : ""}
                     </td>
                   ))}
-                  {editable && <td className={cx(borde, "bg-[#1a7f43]")} />}
+                  {editable && <td className={cx(borde, "bg-[#0d3b42]")} />}
                 </tr>
               </tfoot>
             )}
@@ -260,17 +260,17 @@ export function HojaPlanilla({ filas, personal = [], periodo, anios, empresa, no
             </colgroup>
             <thead className="sticky top-0 z-20">
               <tr>
-                <th colSpan={2} className={cx(borde, "fija-oscura fija-fin sticky left-0 z-30 h-7 bg-[#1f3864] text-white")} />
+                <th colSpan={2} className={cx(borde, "fija-oscura fija-fin sticky left-0 z-30 h-7 bg-[#0d3b42] text-white")} />
                 {GRUPOS.map((g) => <th key={g.titulo} colSpan={g.columnas.length} className={cx(borde, g.color, "text-center text-[11px] font-bold tracking-wide")}>{g.titulo}</th>)}
-                {editable && <th className={cx(borde, "bg-[#1f3864]")} />}
+                {editable && <th className={cx(borde, "bg-[#0d3b42]")} />}
               </tr>
               <tr>
-                <th scope="col" className={cx(borde, "fija-clara sticky left-0 z-30 h-11 bg-[#d9e1f2] px-1 text-center font-bold")}>N°</th>
-                <th scope="col" className={cx(borde, "fija-clara fija-fin sticky left-10 z-30 bg-[#d9e1f2] px-1.5 text-left font-bold")}>PLANILLA</th>
+                <th scope="col" className={cx(borde, "fija-clara sticky left-0 z-30 h-11 bg-[#d6e7ea] px-1 text-center font-bold")}>N°</th>
+                <th scope="col" className={cx(borde, "fija-clara fija-fin sticky left-10 z-30 bg-[#d6e7ea] px-1.5 text-left font-bold")}>PLANILLA</th>
                 {COLUMNAS.map((c) => (
-                  <th key={c.titulo} scope="col" className={cx(borde, "px-1.5 text-[10.5px] font-bold leading-tight", c.tipo === "calculo" ? "bg-[#e8edf7]" : "bg-[#d9e1f2]", (c.tipo === "numero" || c.tipo === "calculo") && "text-right")}>{c.titulo}</th>
+                  <th key={c.titulo} scope="col" className={cx(borde, "px-1.5 text-[10.5px] font-bold leading-tight", c.tipo === "calculo" ? "bg-[#eaf3f4]" : "bg-[#d6e7ea]", (c.tipo === "numero" || c.tipo === "calculo") && "text-right")}>{c.titulo}</th>
                 ))}
-                {editable && <th className={cx(borde, "bg-[#d9e1f2]")}><span className="sr-only">Quitar</span></th>}
+                {editable && <th className={cx(borde, "bg-[#d6e7ea]")}><span className="sr-only">Quitar</span></th>}
               </tr>
             </thead>
             {visibles.map((a) => {
@@ -308,14 +308,14 @@ export function HojaPlanilla({ filas, personal = [], periodo, anios, empresa, no
             {area === "TODAS" && filas.length > 0 && (
               <tfoot className="sticky bottom-0 z-20 font-bold">
                 <tr>
-                  <th colSpan={2} scope="row" className={cx(borde, "fija-fin sticky left-0 z-10 h-9 bg-[#1a7f43] px-2 text-white text-left")}>TOTAL PLANILLA</th>
+                  <th colSpan={2} scope="row" className={cx(borde, "fija-fin sticky left-0 z-10 h-9 bg-[#0d3b42] px-2 text-white text-left")}>TOTAL PLANILLA</th>
                   {COLUMNAS.map((c) => (
-                    <td key={c.titulo} className={cx(borde, "cifra bg-[#1a7f43] px-1.5 text-white text-right")}>
+                    <td key={c.titulo} className={cx(borde, "cifra bg-[#0d3b42] px-1.5 text-white text-right")}>
                       {c.titulo === "PAGO" ? cifra(total.pago) : c.titulo === "TOTAL DESC." ? cifra(total.descuentos) : c.titulo === "SUELDO A PAGAR" ? cifra(total.neto)
                         : c.tipo === "numero" && c.campo === "sueldo_mensual" ? cifra(filas.reduce((s, f) => s + f.sueldo_mensual, 0)) : ""}
                     </td>
                   ))}
-                  {editable && <td className={cx(borde, "bg-[#1a7f43]")} />}
+                  {editable && <td className={cx(borde, "bg-[#0d3b42]")} />}
                 </tr>
               </tfoot>
             )}
@@ -372,7 +372,7 @@ function Fila({ f, n, editable, conClave, gestiona, ocupado, idCelda, abajo, qui
           : <span className="block px-1.5 text-[11.5px] font-semibold">{NOMBRE_AREA[f.area]}</span>}
       </td>
       {COLUMNAS.map((c) => (
-        <td key={c.titulo} className={cx(borde, "h-[30px] p-0", c.tipo === "calculo" && "bg-[#f5f7fb]", c.tipo === "calculo" && c.fuerte && "bg-[#e8edf7]")}>{celda(c)}</td>
+        <td key={c.titulo} className={cx(borde, "h-[30px] p-0", c.tipo === "calculo" && "bg-[#f3f8f9]", c.tipo === "calculo" && c.fuerte && "bg-[#eaf3f4]")}>{celda(c)}</td>
       ))}
       {editable && (
         <td className={cx(borde, "p-0 text-center")}>

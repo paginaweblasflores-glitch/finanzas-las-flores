@@ -1,5 +1,6 @@
 "use client";
 
+import { PuntoMarca } from "@/components/punto-marca";
 import { useMemo, useState } from "react";
 import { ChevronsDownUp, ChevronsUpDown, FileSpreadsheet, Minus, Plus, SlidersHorizontal } from "lucide-react";
 import { Desplegable } from "@/components/desplegable";
@@ -221,11 +222,11 @@ export function TablaDinamica({ flujo, filas, porMes, desde, hasta, hoy, desdeAn
     const ancho = 1 + columnas.length + 1 + (pesos ? 1 : 0);
     const titulos = Array<string>(ancho).fill("");
     titulos[0] = `TABLA DINÁMICA · ${titulo.toUpperCase()}${moneda === "US$" ? " · DÓLARES" : ""}`;
-    const azul = (t: string, w: number) => ({ titulo: t, ancho: w, fondo: "1F3864", letraBlanca: true });
+    const encabezado = (t: string, w: number) => ({ titulo: t, ancho: w, fondo: "0D3B42", letraBlanca: true });
     descargar(libroExcel({
       hoja: periodo.toUpperCase().replace(/[\\/]/g, "-"),
       titulos,
-      columnas: [azul(grupos.slice(1).map((g) => NOMBRES[g].toUpperCase()).join(" / "), 46), ...columnas.map((c) => azul(etiqueta(columna, c).toUpperCase(), 16)), azul("TOTAL", 18), ...(pesos ? [azul("% DEL TOTAL", 14)] : [])],
+      columnas: [encabezado(grupos.slice(1).map((g) => NOMBRES[g].toUpperCase()).join(" / "), 46), ...columnas.map((c) => encabezado(etiqueta(columna, c).toUpperCase(), 16)), encabezado("TOTAL", 18), ...(pesos ? [encabezado("% DEL TOTAL", 14)] : [])],
       filas: [
         ...(conSaldos ? [{ celdas: ["SALDO ANTERIOR", ...columnas.map((_, k) => (columna === "mes" ? celdaExcel(inicioDe(k)) : "")), celdaExcel(inicio), ...(pesos ? [""] : [])] as CeldaExcel[], negrita: true }] : []),
         ...plano.map((n) => ({
@@ -290,11 +291,11 @@ export function TablaDinamica({ flujo, filas, porMes, desde, hasta, hoy, desdeAn
         <button type="button" disabled={!abribles.length} onClick={() => setAbiertos(new Set(todoAbierto ? [] : abribles))} className={boton}>
           {todoAbierto ? <ChevronsDownUp className="size-4" aria-hidden /> : <ChevronsUpDown className="size-4" aria-hidden />}{todoAbierto ? "Cerrar detalle" : "Abrir detalle"}
         </button>
-        <button type="button" aria-expanded={verCampos} onClick={() => setVerCampos((v) => !v)} className={cx(boton, verCampos && "bg-[#e9edf5]")}><SlidersHorizontal className="size-4" aria-hidden />Campos</button>
+        <button type="button" aria-expanded={verCampos} onClick={() => setVerCampos((v) => !v)} className={cx(boton, verCampos && "bg-[#e4f0f1]")}><SlidersHorizontal className="size-4" aria-hidden />Campos</button>
       </div>
 
       {verCampos && (
-        <div className="flex flex-wrap items-end gap-x-5 gap-y-3 border-b border-[#b5b5b5] bg-[#f7f9fc] px-3 py-2.5">
+        <div className="flex flex-wrap items-end gap-x-5 gap-y-3 border-b border-[#b5b5b5] bg-[#f5f9fa] px-3 py-2.5">
           <div><p className={rotulo}>Filas</p><div className="flex flex-wrap gap-1.5">{[0, 1, 2].slice(0, campos.length + 1).map(campoFila)}</div></div>
           <div>
             <p className={rotulo}>Columnas</p>
@@ -322,9 +323,9 @@ export function TablaDinamica({ flujo, filas, porMes, desde, hasta, hoy, desdeAn
         <table aria-label={titulo} className={cx("w-full border-separate border-spacing-0 bg-white text-[13px]", "uppercase [&_button]:uppercase", pesos && "max-w-[900px]")}>
           <thead>
             <tr>
-              <th scope="col" className={cx(borde, "sticky left-0 top-0 z-30 h-9 bg-[#1f3864] px-3 text-left font-bold uppercase text-white", columnas.length > 0 && "min-w-[170px] sm:min-w-[250px]")}>{NOMBRES[grupos[1]] ?? "Concepto"}</th>
+              <th scope="col" className={cx(borde, "sticky left-0 top-0 z-30 h-9 bg-[#0d3b42] px-3 text-left font-bold uppercase text-white", columnas.length > 0 && "min-w-[170px] sm:min-w-[250px]")}>{NOMBRES[grupos[1]] ?? "Concepto"}</th>
               {[...columnas.map((c) => etiqueta(columna, c)), pesos ? `${valor === "cantidad" ? "Cantidad" : `Importe ${moneda}`}` : `Total ${valor === "cantidad" ? "" : moneda}`, ...(pesos ? ["% del total"] : [])].map((t) => (
-                <th key={t} scope="col" className={cx(borde, "sticky top-0 z-20 h-9 whitespace-nowrap bg-[#1f3864] px-3 text-right font-bold uppercase text-white", pesos && "w-[110px] sm:w-[170px]")}>{t}</th>
+                <th key={t} scope="col" className={cx(borde, "sticky top-0 z-20 h-9 whitespace-nowrap bg-[#0d3b42] px-3 text-right font-bold uppercase text-white", pesos && "w-[110px] sm:w-[170px]")}>{t}</th>
               ))}
             </tr>
           </thead>
@@ -342,7 +343,7 @@ export function TablaDinamica({ flujo, filas, porMes, desde, hasta, hoy, desdeAn
               const abre = n.nivel > 0 && seAbre(n);
               const abierto = abre && abiertos.has(n.clave);
               const seccion = n.nivel === 0;
-              const fondo = seccion ? "bg-[#dfe6f3]" : n.nivel === 1 ? "bg-white" : "bg-[#fafafa]";
+              const fondo = seccion ? "bg-[#d6e7ea]" : n.nivel === 1 ? "bg-white" : "bg-[#fafafa]";
               const letra = seccion ? "font-bold text-tinta" : n.nivel === 1 ? "font-semibold text-tinta" : "font-normal text-tinta-2";
               const numero = cx(num, fondo, seccion && n.texto === TIPOS[1] && valor === "importe" && "text-peligro");
               return (
@@ -350,12 +351,12 @@ export function TablaDinamica({ flujo, filas, porMes, desde, hasta, hoy, desdeAn
                   <th scope="row" className={cx(borde, "sticky left-0 z-10 p-0 text-left", fondo, letra)}>
                     {abre ? (
                       <button type="button" aria-expanded={abierto} onClick={() => alternar(n.clave)} style={{ paddingLeft: 8 + (n.nivel - 1) * 24 }}
-                        className="flex min-h-9 w-full items-center gap-2 py-1 pr-3 text-left hover:bg-[#eef4ff]">
+                        className="flex min-h-9 w-full items-center gap-2 py-1 pr-3 text-left hover:bg-[#eef6f7]">
                         <span className="grid size-[18px] shrink-0 place-items-center rounded-sm border border-[#8a8a8a] bg-white text-tinta" aria-hidden>{abierto ? <Minus className="size-3" /> : <Plus className="size-3" />}</span>
-                        {nombre}
+                        <span><PuntoMarca nombre={nombre} />{nombre}</span>
                       </button>
                     ) : (
-                      <span className={cx("flex items-center py-1 pr-3", n.nivel < 2 ? "min-h-9" : "min-h-[30px]")} style={{ paddingLeft: seccion ? 12 : 34 + (n.nivel - 1) * 24 - (n.nivel > 1 ? 10 : 0) }}>{nombre}</span>
+                      <span className={cx("flex items-center py-1 pr-3", n.nivel < 2 ? "min-h-9" : "min-h-[30px]")} style={{ paddingLeft: seccion ? 12 : 34 + (n.nivel - 1) * 24 - (n.nivel > 1 ? 10 : 0) }}><PuntoMarca nombre={nombre} />{nombre}</span>
                     )}
                   </th>
                   {columnas.map((c) => <td key={c} className={numero}>{texto(n.valores.get(c) ?? 0)}</td>)}
@@ -368,7 +369,7 @@ export function TablaDinamica({ flujo, filas, porMes, desde, hasta, hoy, desdeAn
           </tbody>
           {pie && (plano.length > 0 || conSaldos) && (
             <tfoot>
-              <tr className="font-bold text-white [&>*]:sticky [&>*]:bottom-0 [&>*]:bg-[#1f3864]">
+              <tr className="font-bold text-white [&>*]:sticky [&>*]:bottom-0 [&>*]:bg-[#0d3b42]">
                 <th scope="row" className={cx(borde, "left-0 z-30 h-9 px-3 text-left")}>{pie}</th>
                 {columnas.map((c, k) => <td key={c} className={cx(num, "z-20")}>{verPieColumna ? texto(pieColumna(c, k)) : ""}</td>)}
                 <td className={cx(num, "z-20")}>{texto(raiz.total + base)}</td>

@@ -30,9 +30,9 @@ export function DescargarPronostico({ bloques, empresa, anio }: {
       hoja: String(anio),
       titulos,
       columnas: [
-        { titulo: "CONCEPTO", ancho: 42, fondo: "1F3864", letraBlanca: true },
-        ...MESES_CORTOS.map((m) => ({ titulo: m.toUpperCase(), ancho: 13, fondo: "1F3864", letraBlanca: true })),
-        { titulo: "TOTAL", ancho: 15, fondo: "1F3864", letraBlanca: true },
+        { titulo: "CONCEPTO", ancho: 42, fondo: "0D3B42", letraBlanca: true },
+        ...MESES_CORTOS.map((m) => ({ titulo: m.toUpperCase(), ancho: 13, fondo: "0D3B42", letraBlanca: true })),
+        { titulo: "TOTAL", ancho: 15, fondo: "0D3B42", letraBlanca: true },
       ],
       filas,
       fijas: 1,

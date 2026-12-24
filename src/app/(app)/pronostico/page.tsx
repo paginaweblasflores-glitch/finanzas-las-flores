@@ -44,7 +44,7 @@ export default async function PaginaPronostico({ searchParams }: PageProps<"/pro
     return v.length ? total(v) / v.length : null;
   });
   const conIndice = indice.map((v, i) => ({ v, i })).filter((x): x is { v: number; i: number } => x.v !== null).sort((a, b) => b.v - a.v);
-  const COLORES = ["#a3b0c2", "#b45309", "#0d8f7a", "#2459d6"].slice(-porAnio.length);
+  const COLORES = ["#a3b0c2", "#b45309", "#7c3aed", "#17616b"].slice(-porAnio.length);
 
   const etiquetas = p ? [...p.real.map((x) => `${MESES_CORTOS[x.mes - 1]} ${String(x.anio).slice(2)}`), ...p.futuro.map((x) => `${MESES_CORTOS[x.mes - 1]} ${String(x.anio).slice(2)}`)] : [];
   const n = p?.real.length ?? 0;
@@ -77,10 +77,10 @@ export default async function PaginaPronostico({ searchParams }: PageProps<"/pro
                       const base = e.nombre === "Base";
                       const cambio = (a: number, b: number | undefined) => {
                         const d = b === undefined ? null : variacion(a, b);
-                        return <td className={cx(td, d !== null && (base ? (d >= 0 ? "text-[#8ce0a3]" : "text-neta-peligro") : d >= 0 ? "text-exito" : "text-peligro"))}>{d === null ? "—" : `${d > 0 ? "+" : ""}${pct(d)}`}</td>;
+                        return <td className={cx(td, d !== null && (base ? (d >= 0 ? "text-neta-exito" : "text-neta-peligro") : d >= 0 ? "text-exito" : "text-peligro"))}>{d === null ? "—" : `${d > 0 ? "+" : ""}${pct(d)}`}</td>;
                       };
                       return (
-                        <tr key={e.nombre} className={cx("border-b border-borde/70", base && "bg-neta font-bold text-white")}>
+                        <tr key={e.nombre} className={cx("border-b border-borde/70", base && "fila-neta bg-neta font-bold text-neta-letra")}>
                           <th scope="row" className="px-5 py-3 text-left font-semibold">{base ? "Base (lo más probable)" : e.nombre}</th>
                           <td className={td}>{enSoles(e.ingresos)}</td>{cambio(e.ingresos, cierre.previo?.ingresos)}
                           <td className={cx(td, "font-bold", e.neta < 0 && (base ? "text-neta-peligro" : "text-peligro"))}>{enSoles(e.neta)}</td>{cambio(e.neta, cierre.previo?.neta)}
@@ -102,7 +102,7 @@ export default async function PaginaPronostico({ searchParams }: PageProps<"/pro
                 etiquetas={etiquetas}
                 banda={{ min: proyeccion(0), max: proyeccion(2), nombre: "Rango de escenarios" }}
                 series={[
-                  { nombre: "Real", color: "#12294a", valores: etiquetas.map((_, i) => (i < n ? p.real[i].ingresos : null)) },
+                  { nombre: "Real", color: "#17616b", valores: etiquetas.map((_, i) => (i < n ? p.real[i].ingresos : null)) },
                   { nombre: "Año anterior", color: "#a3b0c2", valores: etiquetas.map((_, i) => (i < n ? (p.previo[i]?.ingresos ?? null) : null)) },
                   { nombre: "Pronóstico base", color: "#2459d6", punteada: true, valores: proyeccion(1) },
                 ]}
@@ -118,9 +118,9 @@ export default async function PaginaPronostico({ searchParams }: PageProps<"/pro
                   {p.escenarios.map((e) => {
                     const d = e.neta - netaReal;
                     return (
-                      <tr key={e.nombre} className={cx("border-b border-borde/70", e.nombre === "Base" && "bg-neta font-bold text-white")}>
+                      <tr key={e.nombre} className={cx("border-b border-borde/70", e.nombre === "Base" && "fila-neta bg-neta font-bold text-neta-letra")}>
                         <th scope="row" className="px-5 py-3 text-left font-semibold">{e.nombre === "Base" ? "Base (lo más probable)" : e.nombre}</th><td className={td}>{enSoles(e.ingresos)}</td><td className={td}>{pct(e.crecimiento)}</td><td className={td}>{pct(e.margen)}</td>
-                        <td className={cx(td, "font-bold", e.neta < 0 && (e.nombre === "Base" ? "text-neta-peligro" : "text-peligro"))}>{enSoles(e.neta)}</td><td className={cx(td, e.nombre === "Base" ? (d >= 0 ? "text-[#8ce0a3]" : "text-neta-peligro") : d >= 0 ? "text-exito" : "text-peligro")}>{d > 0 ? "+" : ""}{enSoles(d)}</td>
+                        <td className={cx(td, "font-bold", e.neta < 0 && (e.nombre === "Base" ? "text-neta-peligro" : "text-peligro"))}>{enSoles(e.neta)}</td><td className={cx(td, e.nombre === "Base" ? (d >= 0 ? "text-neta-exito" : "text-neta-peligro") : d >= 0 ? "text-exito" : "text-peligro")}>{d > 0 ? "+" : ""}{enSoles(d)}</td>
                       </tr>
                     );
                   })}

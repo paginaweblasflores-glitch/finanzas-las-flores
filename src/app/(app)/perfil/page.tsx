@@ -29,7 +29,7 @@ export default async function PaginaPerfil() {
         <div className="space-y-5 lg:col-span-2">
           <Tarjeta>
             <div className="flex items-center gap-4 border-b border-borde p-5">
-              <span className="grid size-14 shrink-0 place-items-center rounded-full bg-[#2b4a75] text-lg font-semibold text-white">
+              <span className="grid size-14 shrink-0 place-items-center rounded-full bg-[#2a737e] text-lg font-semibold text-white">
                 {iniciales(perfil.nombre)}
               </span>
               <div className="min-w-0">

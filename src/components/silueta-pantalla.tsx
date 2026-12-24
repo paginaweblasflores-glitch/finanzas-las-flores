@@ -16,7 +16,7 @@ export function SiluetaPantalla({ conMarco = false }: { conMarco?: boolean }) {
           <div className="mb-2.5 flex h-9 items-center justify-between"><Esqueleto className="h-6 w-56" /><Esqueleto className="h-9 w-64" /></div>
           <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg border border-borde-fuerte bg-white shadow-tarjeta">
             <div className="h-8 shrink-0 border-b border-[#b5b5b5]" />
-            <div className={ruta === "/flujo-mayor" ? "h-9 shrink-0 bg-[#1f3864]" : "h-9 shrink-0 bg-[#17616b]"} />
+            <div className="h-9 shrink-0 bg-[#0d3b42]" />
             {/* Renglones de la hoja, sin datos todavía */}
             <div className="min-h-0 flex-1 bg-[repeating-linear-gradient(to_bottom,transparent_0_29px,#d4d4d4_29px_30px)]" />
             <div className="h-9 shrink-0 border-t-2 border-[#1a7f43] bg-[#eaf5ee]" />

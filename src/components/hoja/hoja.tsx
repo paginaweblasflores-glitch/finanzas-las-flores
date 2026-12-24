@@ -12,6 +12,7 @@ import {
   bloquesDeBancos, claveCelda, conceptosDeHoja, empresaDe, filaParaCorregir, interpretarMayor, interpretarMenor, leerMonto, TITULO_COLUMNA,
   type BloqueBanco, type ColumnaBanco, type ContextoHoja, type FilaEscrita, type FilaHoja, type Inicio,
 } from "@/lib/hojas";
+import { marcaDe } from "@/lib/marcas";
 import { cx, MESES } from "@/lib/utils";
 import { descargar, libroExcel, type CeldaExcel } from "@/lib/xlsx";
 import { ALTO, cifra, CuerpoHoja, fechaCorta, seEscribe } from "./cuerpo-hoja";
@@ -59,10 +60,11 @@ interface Props {
   todoAnio?: boolean;
 }
 
+/** Cada medio de pago con su color de marca; el ingreso en verde y el egreso en rojo. */
 const COLOR_MAYOR: Record<ColumnaBanco, string> = {
-  culqi: "bg-[#1a7f43] text-white", real: "bg-[#1a7f43] text-white", yape: "bg-[#b4530f] text-white", ingreso: "bg-[#2259aa] text-white", egreso: "bg-[#1f3864] text-white",
+  culqi: "bg-[#c25500] text-white", real: "bg-[#287f36] text-white", yape: "bg-[#742384] text-white", ingreso: "bg-[#287f36] text-white", egreso: "bg-[#a83232] text-white",
 };
-/** Un color por grupo de bancos, para saber de qué cuenta es cada columna. */
+/** Grupos sin una marca conocida: un color distinto para cada uno. */
 const COLOR_GRUPO = [
   "bg-[#c5dbf7] text-[#143763]", "bg-[#dccff5] text-[#42247a]", "bg-[#fbdf9f] text-[#5f3c00]",
   "bg-[#b9e6e0] text-[#0a4a44]", "bg-[#f8ccd7] text-[#761c36]", "bg-[#dbe8a9] text-[#414f0c]",
@@ -83,7 +85,7 @@ export function Hoja({ variante, titulo, filas, inicio, ctx, hoy, periodo, anios
   const bloques = useMemo(() => (mayor && !esDolares ? bloquesDeBancos(ctx.cuentas) : []), [mayor, esDolares, ctx.cuentas]);
   /** El color va con el banco, no con el lugar: no cambia al elegir una empresa. */
   const nombresGrupos = useMemo(() => [...new Set(bloques.map((b) => b.grupo))], [bloques]);
-  const colorGrupo = (grupo: string) => COLOR_GRUPO[Math.max(0, nombresGrupos.indexOf(grupo)) % COLOR_GRUPO.length];
+  const colorGrupo = (grupo: string) => marcaDe(grupo)?.cabecera ?? COLOR_GRUPO[Math.max(0, nombresGrupos.indexOf(grupo)) % COLOR_GRUPO.length];
   const conceptos = useMemo(() => conceptosDeHoja(ctx.categorias, variante), [ctx.categorias, variante]);
   const empresas = useMemo(() => ctx.negocios.filter((n) => n.activo), [ctx.negocios]);
   /** Gerencia financiera: agrega, renombra y quita columnas de bancos desde la hoja de soles. */
@@ -101,7 +103,7 @@ export function Hoja({ variante, titulo, filas, inicio, ctx, hoy, periodo, anios
 
   const columnas = useMemo<Columna[]>(() => {
     if (!mayor) {
-      const c = "bg-[#17616b] text-white";
+      const c = "bg-[#0d3b42] text-white";
       return [
         { clave: "fecha", titulo: "FECHA", ancho: 108, texto: "fecha", tipo: "texto", cabecera: c },
         { clave: "concepto", titulo: "CONCEPTO", ancho: 182, texto: "concepto", tipo: "texto", cabecera: c },
@@ -113,7 +115,7 @@ export function Hoja({ variante, titulo, filas, inicio, ctx, hoy, periodo, anios
         { clave: "saldo", titulo: "SALDO", ancho: 104, tipo: "saldo", cabecera: c },
       ];
     }
-    const c = "bg-[#1f3864] text-white";
+    const c = "bg-[#0d3b42] text-white";
     return [
       { clave: "fecha", titulo: "FECHA", ancho: 108, texto: "fecha", tipo: "texto", cabecera: c },
       { clave: "empresa", titulo: "EMPRESA", ancho: 132, texto: "empresa", tipo: "texto", cabecera: c },
@@ -125,7 +127,7 @@ export function Hoja({ variante, titulo, filas, inicio, ctx, hoy, periodo, anios
       { clave: "saldo", titulo: "SALDO", ancho: 112, tipo: "saldo", cabecera: c },
       ...bloquesVista.flatMap(({ b, i }): Columna[] => [
         ...b.columnas.map((col): Columna => ({ clave: claveCelda(b.cuentaId, col), titulo: TITULO_COLUMNA[col], ancho: 94, tipo: "banco", bloque: b, columna: col, cabecera: COLOR_MAYOR[col] })),
-        { clave: `saldo-${b.cuentaId}`, titulo: b.titulo, ancho: 114, tipo: "saldo-banco", bloque: b, indice: i, cabecera: c },
+        { clave: `saldo-${b.cuentaId}`, titulo: b.titulo, ancho: 114, tipo: "saldo-banco", bloque: b, indice: i, cabecera: (marcaDe(b.titulo) ?? marcaDe(b.grupo))?.cabecera ?? c },
       ]),
       ...(bloques.length && !empresa ? [{ clave: "general", titulo: "GENERAL", ancho: 118, tipo: "general" as const, cabecera: c }] : []),
     ];
@@ -764,7 +766,7 @@ export function Hoja({ variante, titulo, filas, inicio, ctx, hoy, periodo, anios
             )}
             {elegida && !corrigiendo && !tocada && !todoAnio ? (
               <span className="flex flex-wrap items-center gap-1">
-                <button type="button" onClick={irAElegida} title="Ir a la fila" className="mr-1 flex h-8 items-center gap-1.5 rounded-md bg-[#dfeaff] px-2.5 text-tinta hover:bg-[#cfdffb]">
+                <button type="button" onClick={irAElegida} title="Ir a la fila" className="mr-1 flex h-8 items-center gap-1.5 rounded-md bg-[#cfe8eb] px-2.5 text-tinta hover:bg-[#b9dce0]">
                   <span className="font-semibold">Fila {numeroElegida} elegida</span>
                   <span className="hidden max-w-[210px] truncate text-tinta-2 xl:inline">{elegida.concepto.toUpperCase()} {cifra(elegida.importe)}</span>
                 </button>

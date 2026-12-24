@@ -69,10 +69,10 @@ export function TablaPyg({ datos, meses, suman, enCurso, parciales }: { datos: D
       <div ref={marcarCorrido} className="desplazable overflow-x-auto">
         <table className={cx("w-full", meses.length > 6 ? "min-w-[1240px] text-xs" : cx("text-sm", meses.length > 1 && "min-w-[560px]"))}>
           <thead>
-            <tr className="border-b border-borde-cabecera bg-cabecera text-xs font-semibold text-tinta">
-              <th className={cx(primera, "fija-clara min-w-[176px] bg-cabecera px-4 py-3")}>En soles</th>
-              {meses.map((m) => <th key={m} className="px-1.5 py-3 text-right align-top">{MESES_CORTOS[m - 1]}{(m === enCurso || parciales.includes(m)) && <span className="block text-[11px] font-normal text-tinta-3">{m === enCurso ? "en curso" : "parcial"}</span>}</th>)}
-              <th className="px-1.5 py-3 text-right align-top">Total{aparte && !parciales.length && suman.length > 0 && <span className="block whitespace-nowrap text-[11px] font-normal text-tinta-3">a {MESES[suman[suman.length - 1] - 1].toLowerCase()}</span>}</th>
+            <tr className="border-b border-borde-cabecera bg-cabecera text-xs font-semibold text-cabecera-letra">
+              <th className={cx(primera, "fija-oscura min-w-[176px] bg-cabecera px-4 py-3")}>En soles</th>
+              {meses.map((m) => <th key={m} className="px-1.5 py-3 text-right align-top">{MESES_CORTOS[m - 1]}{(m === enCurso || parciales.includes(m)) && <span className="block text-[11px] font-normal text-cabecera-tenue">{m === enCurso ? "en curso" : "parcial"}</span>}</th>)}
+              <th className="bg-cabecera-total px-1.5 py-3 text-right align-top shadow-[inset_0_3px_0_var(--color-dorado)]">Total{aparte && !parciales.length && suman.length > 0 && <span className="block whitespace-nowrap text-[11px] font-normal text-cabecera-tenue">a {MESES[suman[suman.length - 1] - 1].toLowerCase()}</span>}</th>
               <th className="whitespace-nowrap py-3 pl-1.5 pr-3 text-right align-top">% ingr.</th>
             </tr>
           </thead>
@@ -84,14 +84,14 @@ export function TablaPyg({ datos, meses, suman, enCurso, parciales }: { datos: D
               const lineas = datos.lineas.filter((l) => l.grupo === sec.grupo && col(datos.matriz[l.codigo] ?? []).some((v) => Math.abs(v) >= 0.005));
               const grupo = meses.map((_, i) => lineas.reduce((s, l) => s + col(datos.matriz[l.codigo])[i], 0));
               const neta = sec.subtotal === "utilidadNeta";
-              const fondo = neta ? "bg-neta text-white" : "bg-superficie text-tinta";
-              const encima = neta ? "group-hover:bg-neta-encima" : "group-hover:bg-superficie-2";
+              const fondo = neta ? "bg-neta text-neta-letra" : sec.resta ? "bg-superficie-2 text-tinta" : "bg-superficie text-tinta";
+              const encima = neta ? "group-hover:bg-neta-encima" : "group-hover:bg-primario-suave";
               const tenue = neta ? "text-neta-tenue" : "text-tinta-3";
               return (
                 <Fragment key={sec.grupo}>
-                  <tr onClick={() => alternar(sec.grupo)} className={cx("group cursor-pointer border-b border-borde", fondo)}>
+                  <tr onClick={() => alternar(sec.grupo)} className={cx("group cursor-pointer border-b border-borde", neta && "fila-neta", fondo)}>
                     <th scope="row" className={cx(primera, fondo, "py-3 pl-4 pr-2 align-top transition-colors", encima)}>
-                      <span aria-hidden className={cx("absolute inset-y-2 left-0 w-1 rounded-r-full", neta ? "bg-neta-tenue" : sec.color)} />
+                      <span aria-hidden className={cx("absolute inset-y-2 left-0 w-1 rounded-r-full", neta ? "bg-dorado" : sec.color)} />
                       <button type="button" aria-expanded={abierta} onClick={(e) => { e.stopPropagation(); alternar(sec.grupo); }} className="flex items-center gap-1.5 text-left text-sm font-bold">
                         <ChevronRight className={cx("size-4 shrink-0 transition-transform", tenue, abierta && "rotate-90")} aria-hidden />
                         {sec.nombre}

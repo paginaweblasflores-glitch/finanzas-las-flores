@@ -9,7 +9,7 @@ import { CeldaNumero } from "./celda-numero";
 import { EncabezadoPunto, NuevoPunto } from "./columnas-ventas";
 import { PestanasMeses } from "./pestanas-meses";
 
-const VERDE = "bg-[#1a7f43] text-white";
+const CABECERA = "bg-[#0d3b42] text-white";
 const AYUDA: [string, string][] = [
   ["Registrar o cambiar", "Clic en la celda, escriba y presione Enter o Guardar. También se guarda al pasar a otra celda."],
   ["Se equivocó", "Esc antes de guardar. Después de guardar, presione Deshacer en la barra de abajo."],
@@ -68,12 +68,12 @@ export function HojaVentas({ datos, periodo, hoy, anios, empresa, nombreEmpresa,
             </colgroup>
             <thead className="sticky top-0 z-10">
               <tr>
-                <th colSpan={puntos.length + 2} className={cx(borde, VERDE, "h-8 text-center text-[13px] font-bold tracking-wide")}>VENTAS POR DIA {nombreEmpresa}</th>
+                <th colSpan={puntos.length + 2} className={cx(borde, CABECERA, "h-8 text-center text-[13px] font-bold tracking-wide")}>VENTAS POR DIA {nombreEmpresa}</th>
               </tr>
               <tr>
-                <th scope="col" className={cx(borde, VERDE, "h-9 px-1.5 font-bold")}>{MESES[mes - 1].toUpperCase()}</th>
-                {puntos.map((p) => <th key={p.id} scope="col" className={cx(borde, VERDE, "h-9 p-0 text-center font-bold")}><EncabezadoPunto punto={p} gestiona={gestiona} /></th>)}
-                <th scope="col" className={cx(borde, "group/col relative bg-[#1f3864] px-1.5 text-center font-bold text-white")}>
+                <th scope="col" className={cx(borde, CABECERA, "h-9 px-1.5 font-bold")}>{MESES[mes - 1].toUpperCase()}</th>
+                {puntos.map((p) => <th key={p.id} scope="col" className={cx(borde, CABECERA, "h-9 p-0 text-center font-bold")}><EncabezadoPunto punto={p} gestiona={gestiona} /></th>)}
+                <th scope="col" className={cx(borde, "group/col relative bg-[#17616b] px-1.5 text-center font-bold text-white")}>
                   TOTAL DEL DÍA
                   {gestiona && <NuevoPunto />}
                 </th>
@@ -94,16 +94,16 @@ export function HojaVentas({ datos, periodo, hoy, anios, empresa, nombreEmpresa,
                         ) : <span className="cifra block px-1.5 text-right">{ventas[f]?.[p.id] ? monto(ventas[f][p.id]) : ""}</span>}
                       </td>
                     ))}
-                    <td className={cx(borde, "cifra bg-[#e8edf7] px-1.5 text-right font-semibold", registro && "border-t-2 border-t-[#1a7f43]")}>{deDia(f) ? monto(deDia(f)) : ""}</td>
+                    <td className={cx(borde, "cifra bg-[#e4f0f1] px-1.5 text-right font-semibold", registro && "border-t-2 border-t-[#1a7f43]")}>{deDia(f) ? monto(deDia(f)) : ""}</td>
                   </tr>
                 );
               })}
             </tbody>
             <tfoot className="sticky bottom-0 z-10 font-bold">
               <tr>
-                <th scope="row" className={cx(borde, VERDE, "h-8 px-1.5 text-left")}>TOTAL</th>
-                {puntos.map((p) => <td key={p.id} className={cx(borde, VERDE, "cifra px-1.5 text-right")}>{cifra(total(p.id))}</td>)}
-                <td className={cx(borde, "cifra bg-[#1f3864] px-1.5 text-right text-white")}>{cifra(totalMes)}</td>
+                <th scope="row" className={cx(borde, CABECERA, "h-8 px-1.5 text-left")}>TOTAL</th>
+                {puntos.map((p) => <td key={p.id} className={cx(borde, CABECERA, "cifra px-1.5 text-right")}>{cifra(total(p.id))}</td>)}
+                <td className={cx(borde, "cifra bg-[#17616b] px-1.5 text-right text-white")}>{cifra(totalMes)}</td>
               </tr>
               <tr className="font-medium">
                 <th scope="row" className={cx(borde, "h-7 bg-[#f3f3f3] px-1.5 text-left")}>DÍAS</th>
@@ -125,7 +125,7 @@ export function HojaVentas({ datos, periodo, hoy, anios, empresa, nombreEmpresa,
         <div className="desplazable overflow-x-auto">
           <table className="w-full min-w-[720px] border-separate border-spacing-0 text-[12.5px] uppercase">
             <thead>
-              <tr className={VERDE}>
+              <tr className={CABECERA}>
                 {["Punto de venta", "Venta al día", "Meta a la fecha", "Meta mensual", "Cumplimiento", "Falta para la meta"].map((t, i) => (
                   <th key={t} scope="col" className={cx(borde, "h-9 px-2 font-bold", i ? "text-right" : "text-left")}>{t}</th>
                 ))}

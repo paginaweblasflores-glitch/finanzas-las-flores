@@ -29,9 +29,9 @@ function excelVentas(datos: MesVentas, periodo: string, hoy: string, empresa: st
     hoja: mesTexto(periodo),
     titulos,
     columnas: [
-      { titulo: MESES[mes - 1].toUpperCase(), ancho: 13, fondo: "1A7F43", letraBlanca: true },
-      ...puntos.map((p): ColumnaExcel => ({ titulo: p.nombre, ancho: Math.max(14, p.nombre.length + 2), fondo: "1A7F43", letraBlanca: true })),
-      { titulo: "TOTAL DEL DÍA", ancho: 16, fondo: "1F3864", letraBlanca: true },
+      { titulo: MESES[mes - 1].toUpperCase(), ancho: 13, fondo: "0D3B42", letraBlanca: true },
+      ...puntos.map((p): ColumnaExcel => ({ titulo: p.nombre, ancho: Math.max(14, p.nombre.length + 2), fondo: "0D3B42", letraBlanca: true })),
+      { titulo: "TOTAL DEL DÍA", ancho: 16, fondo: "17616B", letraBlanca: true },
     ],
     filas: [
       ...dias.map((f) => ({ celdas: [{ fecha: f }, ...puntos.map((p) => vacio(ventas[f]?.[p.id] ?? 0)), vacio(deDia(f))] as CeldaExcel[] })),
@@ -62,7 +62,7 @@ function excelPlanilla(filas: FilaPlanilla[], periodo: string, empresa: string) 
     titulos,
     columnas: [
       { titulo: "N.º", ancho: 6, fondo: "F0F0F0", letraBlanca: false },
-      { titulo: "PLANILLA", ancho: 16, fondo: "1F3864", letraBlanca: true },
+      { titulo: "PLANILLA", ancho: 16, fondo: "0D3B42", letraBlanca: true },
       ...columnas.map(({ c, fondo, letraBlanca }) => ({ titulo: c.titulo, ancho: Math.max(9, Math.round(c.ancho / 7)), fondo, letraBlanca })),
     ],
     filas: [

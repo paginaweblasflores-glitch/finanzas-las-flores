@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { PuntoMarca } from "@/components/punto-marca";
 import { SelectorPeriodo } from "@/components/selector-periodo";
 import { SelectorRuta } from "@/components/selector-ruta";
 import { EncabezadoPagina, Tarjeta, TituloTarjeta } from "@/components/ui";
@@ -66,7 +67,7 @@ async function Contenido({ searchParams }: { searchParams: PageProps<"/bancos">[
   const soles = resumen.filter((r) => r.c.moneda === "PEN" && r.c.tipo === "banco");
   const suma = (k: "inicio" | "entra" | "sale" | "fin") => soles.reduce((s, r) => s + r[k], 0);
 
-  const th = "border-b border-borde-cabecera bg-cabecera px-4 py-2.5 text-xs font-semibold text-tinta";
+  const th = "border-b border-borde-cabecera bg-cabecera px-4 py-2.5 text-xs font-semibold text-cabecera-letra";
   const td = "border-b border-borde/70 px-4 py-2.5";
 
   return (
@@ -104,7 +105,7 @@ async function Contenido({ searchParams }: { searchParams: PageProps<"/bancos">[
               {resumen.map((r) => (
                 <tr key={r.c.id} className={cx(elegida?.id === r.c.id ? "bg-primario-suave" : "hover:bg-superficie-2")}>
                   <td className={cx(td, "font-semibold")}>
-                    <Link href={url(String(r.c.id))} scroll={false} className="hover:text-primario hover:underline">{r.c.nombre}</Link>
+                    <Link href={url(String(r.c.id))} scroll={false} className="hover:text-primario hover:underline"><PuntoMarca nombre={r.c.nombre} />{r.c.nombre}</Link>
                   </td>
                   <td className={cx(td, "text-tinta-2")}>{r.c.negocio_id ? empresaDe(cat.negocios, r.c.negocio_id) : "CONSORCIO"}</td>
                   <td className={cx(td, "cifra text-right text-tinta-2")}>{cifra(r.inicio)}</td>
@@ -115,7 +116,7 @@ async function Contenido({ searchParams }: { searchParams: PageProps<"/bancos">[
               ))}
             </tbody>
             <tfoot>
-              <tr className="bg-neta font-bold text-white">
+              <tr className="fila-neta bg-neta font-bold text-neta-letra">
                 <td className="px-4 py-3" colSpan={2}>Total bancos en soles</td>
                 <td className="cifra px-4 py-3 text-right">{cifra(suma("inicio"))}</td>
                 <td className="cifra px-4 py-3 text-right">{cifra(suma("entra"))}</td>
@@ -150,7 +151,7 @@ async function Contenido({ searchParams }: { searchParams: PageProps<"/bancos">[
                     <tr key={m.id} className={cx("hover:bg-superficie-2", (m.anulado || m.estado === "rechazado") && "text-tinta-3 line-through")}>
                       <td className={cx(td, "whitespace-nowrap")}>{m.fecha.split("-").reverse().join("/")}</td>
                       <td className={td}>{empresaDe(cat.negocios, m.negocio_id)}</td>
-                      <td className={td}>{k?.concepto ?? "Transferencias"}</td>
+                      <td className={td}><PuntoMarca nombre={k?.concepto ?? ""} />{k?.concepto ?? "Transferencias"}</td>
                       <td className={td}>{k?.detalle}</td>
                       <td className={td}>{m.responsable ?? m.descripcion}</td>
                       <td className={cx(td, "whitespace-nowrap")}>{m.comprobante}</td>

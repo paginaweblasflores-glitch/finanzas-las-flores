@@ -62,7 +62,7 @@ export function EncabezadoPunto({ punto, gestiona }: { punto: PuntoVenta; gestio
         <>
           <NuevoPunto antesDe={punto.id} />
           <button type="button" onClick={() => setMenu(!menu)} aria-label={`Opciones de la columna ${punto.nombre}`} aria-expanded={menu}
-            className={cx("absolute right-0.5 grid size-6 place-items-center rounded bg-[#1a7f43] text-white/80 shadow-[-6px_0_6px_#1a7f43] transition hover:bg-[#14663a] hover:text-white focus-visible:opacity-100",
+            className={cx("absolute right-0.5 grid size-6 place-items-center rounded bg-[#0d3b42] text-white/80 shadow-[-6px_0_6px_#0d3b42] transition hover:bg-[#17616b] hover:text-white focus-visible:opacity-100",
               menu ? "opacity-100" : "opacity-0 group-hover/col:opacity-100")}>
             <EllipsisVertical className="size-3.5" aria-hidden />
           </button>
@@ -104,7 +104,7 @@ export function NuevoPunto({ antesDe }: { antesDe?: number }) {
         <Plus className="size-3" strokeWidth={2.5} aria-hidden />
       </button>
       {abierto && (
-        <div className={cx("absolute top-full mt-1.5 w-64 rounded-lg border border-borde-fuerte bg-[#1a7f43] p-1 shadow-flotante animar-aparecer", antesDe ? "left-0" : "right-0")}>
+        <div className={cx("absolute top-full mt-1.5 w-64 rounded-lg border border-borde-fuerte bg-[#0d3b42] p-1 shadow-flotante animar-aparecer", antesDe ? "left-0" : "right-0")}>
           <EditorNombre inicial="" guardar={async (n) => resultado(await crearPunto(n, antesDe))} cancelar={() => setAbierto(false)} />
         </div>
       )}

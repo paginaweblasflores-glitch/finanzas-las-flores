@@ -13,7 +13,9 @@ import { CeldaNumero } from "./celda-numero";
 
 const borde = "border-b border-r border-[#b5b5b5]";
 const tarjeta = "overflow-hidden rounded-lg border border-borde-fuerte bg-white shadow-tarjeta";
-const AZUL = "#2459d6";
+const PETROLEO = "#17616b";
+/** Ventas en verde, como la columna INGRESO de las hojas. */
+const VENTAS = "#287f36";
 const ANTES = "#94a3b8";
 const META = "#b45309";
 const cifra = (v: number | null) => (v === null || Math.abs(v) < 0.005 ? "—" : monto(v));
@@ -163,7 +165,7 @@ export function ScoreCard({ datos, empresa, hoy, registra, cerrados }: {
     descargar(libroExcel({
       hoja: hojas.find((h) => h.clave === hoja)!.nombre,
       titulos: completar([`${primero.titulo.toUpperCase()} · ${empresa}`]) as string[],
-      columnas: completar(primero.columnas).map((t, i) => ({ titulo: String(t), ancho: hoja === "objetivos" ? (i ? 90 : 6) : i ? 18 : 20, fondo: "1F3864", letraBlanca: true })),
+      columnas: completar(primero.columnas).map((t, i) => ({ titulo: String(t), ancho: hoja === "objetivos" ? (i ? 90 : 6) : i ? 18 : 20, fondo: "0D3B42", letraBlanca: true })),
       filas: [
         ...filasDe(primero),
         ...resto.flatMap((c) => [{ celdas: completar([]) }, { celdas: completar([c.titulo.toUpperCase()]), negrita: true }, { celdas: completar(c.columnas), negrita: true }, ...filasDe(c)]),
@@ -219,19 +221,19 @@ export function ScoreCard({ datos, empresa, hoy, registra, cerrados }: {
       {hoja === "mes" && (
         <Grafico titulo={hayMetas ? `Ventas y meta de cada mes ${anio}` : `Ventas de cada mes ${anio}`}>
           <GraficoBarras titulo={`Ventas de cada mes ${anio}`} etiquetas={MESES_CORTOS} formato={soles}
-            series={[{ nombre: "Ventas", color: AZUL, valores: totales }]} marca={hayMetas ? { nombre: "Meta", color: META, valores: metas } : undefined} />
+            series={[{ nombre: "Ventas", color: VENTAS, valores: totales }]} marca={hayMetas ? { nombre: "Meta", color: META, valores: metas } : undefined} />
         </Grafico>
       )}
       {hoja === "anios" && (
         <Grafico titulo={`${anterior ? `${anio} contra ${anio - 1}` : `Ventas ${anio}`}${nombres(elegidos)}`}>
           <GraficoBarras titulo={`Ventas de ${anio} por mes`} etiquetas={MESES_CORTOS} formato={soles}
-            series={[...(anterior ? [{ nombre: String(anio - 1), color: ANTES, valores: anterior }] : []), { nombre: String(anio), color: AZUL, valores: actual }]} />
+            series={[...(anterior ? [{ nombre: String(anio - 1), color: ANTES, valores: anterior }] : []), { nombre: String(anio), color: VENTAS, valores: actual }]} />
         </Grafico>
       )}
       {hoja === "clientes" && conClientes.length > 0 && (
         <Grafico titulo="Clientes de cada año">
           <GraficoBarras titulo="Clientes de cada año" etiquetas={conClientes.map((f) => String(f.anio))} formato={entero}
-            series={[{ nombre: "Clientes", color: AZUL, valores: conClientes.map((f) => f.clientes ?? 0) }]} />
+            series={[{ nombre: "Clientes", color: PETROLEO, valores: conClientes.map((f) => f.clientes ?? 0) }]} />
         </Grafico>
       )}
       {registra && hoja === "clientes" && !totalAnual && <BarraGuardar temas={AYUDA} />}
@@ -256,7 +258,7 @@ function Tabla({ cuadro, texto = false }: { cuadro: Cuadro; texto?: boolean }) {
           <tr>
             {cuadro.columnas.map((c, i) => (
               <th key={c} scope="col" className={cx(borde, "h-9 whitespace-nowrap px-3 font-bold text-white",
-                i > 0 && i === cuadro.resaltada ? "bg-primario" : "bg-[#1f3864]", i > 0 && !texto ? "text-right" : "text-left", i === 0 && "sticky left-0 z-10", i === 0 && texto && "w-12")}>
+                i > 0 && i === cuadro.resaltada ? "bg-[#17616b]" : "bg-[#0d3b42]", i > 0 && !texto ? "text-right" : "text-left", i === 0 && "sticky left-0 z-10", i === 0 && texto && "w-12")}>
                 {c}
               </th>
             ))}
@@ -265,9 +267,9 @@ function Tabla({ cuadro, texto = false }: { cuadro: Cuadro; texto?: boolean }) {
         <tbody>
           {cuadro.filas.map((f) => (
             <tr key={f.nombre} className={cx(f.fuerte && "font-bold")}>
-              <th scope="row" className={cx(borde, "sticky left-0 z-10 h-[30px] whitespace-nowrap px-3 text-left", f.fuerte ? "bg-[#e9edf5] font-bold" : "bg-white font-semibold")}>{f.nombre}</th>
+              <th scope="row" className={cx(borde, "sticky left-0 z-10 h-[30px] whitespace-nowrap px-3 text-left", f.fuerte ? "bg-[#e4f0f1] font-bold" : "bg-white font-semibold")}>{f.nombre}</th>
               {f.celdas.map((c, i) => (
-                <td key={i} className={cx(borde, c.editable ? "bg-[#fffbe6]" : "px-3", texto ? "py-1.5 text-left" : "cifra whitespace-nowrap text-right", f.fuerte && "bg-[#e9edf5]",
+                <td key={i} className={cx(borde, c.editable ? "bg-[#fffbe6]" : "px-3", texto ? "py-1.5 text-left" : "cifra whitespace-nowrap text-right", f.fuerte && "bg-[#e4f0f1]",
                   c.tono === "baja" && "text-peligro", c.tono === "sube" && "text-exito")}>
                   {c.texto}
                 </td>
