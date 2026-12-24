@@ -85,7 +85,7 @@ export function TablaPyg({ datos, meses, suman, enCurso, parciales }: { datos: D
               const grupo = meses.map((_, i) => lineas.reduce((s, l) => s + col(datos.matriz[l.codigo])[i], 0));
               const neta = sec.subtotal === "utilidadNeta";
               const fondo = neta ? "bg-neta text-white" : "bg-superficie text-tinta";
-              const encima = neta ? "group-hover:bg-[#1b3a66]" : "group-hover:bg-superficie-2";
+              const encima = neta ? "group-hover:bg-neta-encima" : "group-hover:bg-superficie-2";
               const tenue = neta ? "text-neta-tenue" : "text-tinta-3";
               return (
                 <Fragment key={sec.grupo}>

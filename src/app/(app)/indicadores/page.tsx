@@ -193,7 +193,7 @@ async function Contenido({ searchParams }: { searchParams: PageProps<"/indicador
                     key={f.nombre}
                     titulo={f.nombre}
                     color={f.color}
-                    className={f.neta ? "bg-neta text-white hover:bg-[#1b3a66]" : undefined}
+                    oscura={f.neta}
                     celdas={celdas(f.a, f.b, cx(td, "font-bold"), f.neta)}
                     detalle={f.lineas.length > 0 && f.lineas.map((l) => (
                       <tr key={l.nombre} className={tabla.filaDetalle}><th scope="row" className={tabla.thDetalle}>{l.nombre}</th>{celdas(l.a, l.b, tabla.tdDetalle, false, false)}</tr>
@@ -221,7 +221,7 @@ async function Contenido({ searchParams }: { searchParams: PageProps<"/indicador
                       key={u.nombre}
                       titulo={u.nombre}
                       color={u.color || undefined}
-                      className={suma ? "bg-neta text-white hover:bg-[#1b3a66]" : undefined}
+                      oscura={suma}
                       celdas={<><td className={cx(td, "font-semibold")}>{v ? enSoles(v, false) : "—"}</td><td className={cx(td, "font-bold", n < 0 && (suma ? "text-neta-peligro" : "text-peligro"))}>{n ? enSoles(n, false) : "—"}</td><td className={td}>{v ? pct(deVentas(u.act, "utilidadNeta")) : "—"}</td></>}
                       detalle={v > 0 && [
                         ["Parte de los ingresos de la corporación", pct(ratio(v, total(juntas.ingresos))), ""],

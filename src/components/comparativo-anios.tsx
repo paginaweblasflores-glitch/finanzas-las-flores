@@ -54,7 +54,7 @@ export function ComparativoAnios({ anios, lineas }: { anios: AnioHistoria[]; lin
                   key={k}
                   titulo={nombre}
                   color={color}
-                  className={neta ? "bg-neta text-white hover:bg-[#1b3a66]" : undefined}
+                  oscura={neta}
                   celdas={anios.map((x) => {
                     const v = total(x.r[k]);
                     return (
