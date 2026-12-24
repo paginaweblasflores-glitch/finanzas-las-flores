@@ -9,7 +9,14 @@ import { CeldaNumero } from "./celda-numero";
 import { EncabezadoPunto, NuevoPunto } from "./columnas-ventas";
 import { PestanasMeses } from "./pestanas-meses";
 
-const VERDE = "bg-[#00b050] text-black";
+const VERDE = "bg-[#1a7f43] text-white";
+const AYUDA: [string, string][] = [
+  ["Registrar o cambiar", "Clic en la celda, escriba y presione Enter o Guardar. También se guarda al pasar a otra celda."],
+  ["Se equivocó", "Esc antes de guardar. Después de guardar, presione Deshacer en la barra de abajo."],
+  ["Borrar una venta", "Clic en la celda, borre el número y presione Enter."],
+  ["Columnas", "Pase el mouse por el título: los tres puntos cambian el nombre o la quitan, y el + agrega otra."],
+  ["Mes cerrado", "Doble clic en la celda y la contraseña que entrega gerencia."],
+];
 const borde = "border-b border-r border-[#b5b5b5]";
 const cifra = (v: number) => (Math.abs(v) < 0.005 ? "—" : monto(v));
 
@@ -185,7 +192,7 @@ export function HojaVentas({ datos, periodo, hoy, anios, empresa, nombreEmpresa,
       </div>
       {/* Control de metas: el cuadro que va debajo de cada mes en el Excel */}
       <div className={tarjeta}>{control}</div>
-      <BarraGuardar />
+      <BarraGuardar temas={AYUDA} />
     </div>
   );
 }

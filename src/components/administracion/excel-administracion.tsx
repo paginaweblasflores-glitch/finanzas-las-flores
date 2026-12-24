@@ -29,8 +29,8 @@ function excelVentas(datos: MesVentas, periodo: string, hoy: string, empresa: st
     hoja: mesTexto(periodo),
     titulos,
     columnas: [
-      { titulo: MESES[mes - 1].toUpperCase(), ancho: 13, fondo: "00B050", letraBlanca: false },
-      ...puntos.map((p): ColumnaExcel => ({ titulo: p.nombre, ancho: Math.max(14, p.nombre.length + 2), fondo: "00B050", letraBlanca: false })),
+      { titulo: MESES[mes - 1].toUpperCase(), ancho: 13, fondo: "1A7F43", letraBlanca: true },
+      ...puntos.map((p): ColumnaExcel => ({ titulo: p.nombre, ancho: Math.max(14, p.nombre.length + 2), fondo: "1A7F43", letraBlanca: true })),
       { titulo: "TOTAL DEL DÍA", ancho: 16, fondo: "1F3864", letraBlanca: true },
     ],
     filas: [

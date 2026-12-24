@@ -83,7 +83,7 @@ async function catalogosCacheado(token: string): Promise<Catalogos> {
 
   return {
     negocios: (neg.data ?? []) as Negocio[],
-    cuentas: ((ctas.data ?? []) as Cuenta[]).map((c) => ({ ...c, saldo_inicial: numero(c.saldo_inicial) })),
+    cuentas: ((ctas.data ?? []) as Cuenta[]).map((c) => ({ ...c, nombre: c.nombre.replace(/\s*·\s*/g, " "), saldo_inicial: numero(c.saldo_inicial) })),
     categorias,
     lineas: (lineas.data ?? []) as LineaPyg[],
     parametros: Object.fromEntries(listaParametros.map((p) => [p.clave, p.valor])),

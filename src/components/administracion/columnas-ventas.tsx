@@ -3,7 +3,9 @@
 import { Check, EllipsisVertical, Pencil, Plus, Trash2, X } from "lucide-react";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { crearPunto, quitarPunto, renombrarPunto } from "@/app/(app)/administracion/actions";
+import { createPortal } from "react-dom";
 import { avisar } from "@/components/avisos";
+import { DialogoConfirmar } from "@/components/dialogo-confirmar";
 import type { PuntoVenta } from "@/lib/administracion";
 import { cx } from "@/lib/utils";
 
@@ -36,8 +38,8 @@ function EditorNombre({ inicial, guardar, cancelar }: { inicial: string; guardar
         onChange={(e) => setTexto(e.target.value.toUpperCase())}
         onKeyDown={(e) => { if (e.key === "Escape") cancelar(); }}
         className="h-7 min-w-0 flex-1 rounded border border-white/70 bg-white px-1.5 text-center text-[12.5px] font-bold uppercase text-[#1b1b1b] outline-none focus:ring-2 focus:ring-[#1a7f43]" />
-      <button type="submit" disabled={ocupado} aria-label="Guardar nombre" className="grid size-6 shrink-0 place-items-center rounded text-black/70 hover:bg-black/10"><Check className="size-3.5" /></button>
-      <button type="button" onClick={cancelar} aria-label="Cancelar" className="grid size-6 shrink-0 place-items-center rounded text-black/60 hover:bg-black/10"><X className="size-3.5" /></button>
+      <button type="submit" disabled={ocupado} aria-label="Guardar nombre" className="grid size-6 shrink-0 place-items-center rounded text-white hover:bg-white/20"><Check className="size-3.5" /></button>
+      <button type="button" onClick={cancelar} aria-label="Cancelar" className="grid size-6 shrink-0 place-items-center rounded text-white/80 hover:bg-white/20"><X className="size-3.5" /></button>
     </form>
   );
 }
@@ -48,6 +50,7 @@ const resultado = (r: { ok: true } | { ok: false; error: string }) => { if (!r.o
 export function EncabezadoPunto({ punto, gestiona }: { punto: PuntoVenta; gestiona: boolean }) {
   const [menu, setMenu] = useState(false);
   const [editando, setEditando] = useState(false);
+  const [quitar, setQuitar] = useState(false);
   const [, iniciar] = useTransition();
   const ref = useCerrarAfuera(menu, () => setMenu(false));
 
@@ -59,7 +62,7 @@ export function EncabezadoPunto({ punto, gestiona }: { punto: PuntoVenta; gestio
         <>
           <NuevoPunto antesDe={punto.id} />
           <button type="button" onClick={() => setMenu(!menu)} aria-label={`Opciones de la columna ${punto.nombre}`} aria-expanded={menu}
-            className={cx("absolute right-0.5 grid size-6 place-items-center rounded bg-[#00b050] text-black/60 shadow-[-6px_0_6px_#00b050] transition hover:bg-[#00a04a] hover:text-black focus-visible:opacity-100",
+            className={cx("absolute right-0.5 grid size-6 place-items-center rounded bg-[#1a7f43] text-white/80 shadow-[-6px_0_6px_#1a7f43] transition hover:bg-[#14663a] hover:text-white focus-visible:opacity-100",
               menu ? "opacity-100" : "opacity-0 group-hover/col:opacity-100")}>
             <EllipsisVertical className="size-3.5" aria-hidden />
           </button>
@@ -71,12 +74,15 @@ export function EncabezadoPunto({ punto, gestiona }: { punto: PuntoVenta; gestio
               <button type="button" role="menuitem" className="flex w-full items-center gap-2 px-3 py-2 text-peligro hover:bg-peligro-suave"
                 onClick={() => {
                   setMenu(false);
-                  if (confirm(`¿Quitar la columna ${punto.nombre}? Sus ventas pasadas se conservan.`)) iniciar(async () => { resultado(await quitarPunto(punto.id)); });
+                  setQuitar(true);
                 }}>
                 <Trash2 className="size-3.5" aria-hidden /> Quitar columna
               </button>
             </div>
           )}
+          {quitar && createPortal(
+            <DialogoConfirmar titulo={`Quitar la columna ${punto.nombre}`} detalle="Sus ventas pasadas se conservan." accion="Quitar" alCerrar={() => setQuitar(false)}
+              alAceptar={() => { setQuitar(false); iniciar(async () => { resultado(await quitarPunto(punto.id)); }); }} />, document.body)}
         </>
       )}
     </div>
@@ -98,7 +104,7 @@ export function NuevoPunto({ antesDe }: { antesDe?: number }) {
         <Plus className="size-3" strokeWidth={2.5} aria-hidden />
       </button>
       {abierto && (
-        <div className={cx("absolute top-full mt-1.5 w-64 rounded-lg border border-borde-fuerte bg-[#00b050] p-1 shadow-flotante animar-aparecer", antesDe ? "left-0" : "right-0")}>
+        <div className={cx("absolute top-full mt-1.5 w-64 rounded-lg border border-borde-fuerte bg-[#1a7f43] p-1 shadow-flotante animar-aparecer", antesDe ? "left-0" : "right-0")}>
           <EditorNombre inicial="" guardar={async (n) => resultado(await crearPunto(n, antesDe))} cancelar={() => setAbierto(false)} />
         </div>
       )}

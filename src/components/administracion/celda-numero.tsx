@@ -72,7 +72,7 @@ export function CeldaNumero({ id, abajo, valor, decimales = 2, guardar, deshabil
     if (texto.trim() === antes) { setTexto(null); return c.soltar(); }
     const clave = c.clave;
     iniciar(async () => {
-      const r = await conBarra(guardar(texto.trim(), clave));
+      const r = await conBarra(guardar(texto.trim(), clave), () => guardar(antes, clave));
       if (!r.ok) avisar(r.error, "error");
       setTexto(null);
       c.soltar();

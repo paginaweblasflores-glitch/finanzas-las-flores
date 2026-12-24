@@ -21,6 +21,12 @@ const entero = (v: number) => v.toLocaleString("es-PE");
 const signo = (v: number) => `${v > 0 ? "+" : ""}${porcentaje(v)}`;
 
 type Hoja = "mes" | "anios" | "clientes" | "objetivos";
+const AYUDA: [string, string][] = [
+  ["Registrar clientes", "Clic en la celda amarilla del mes, escriba y presione Enter o Guardar."],
+  ["Se equivocó", "Esc antes de guardar. Después de guardar, presione Deshacer en la barra de abajo."],
+  ["Mes cerrado", "Doble clic en la celda y la contraseña que entrega gerencia."],
+];
+
 interface Celda { texto: ReactNode; excel: CeldaExcel; tono?: "baja" | "sube"; editable?: boolean }
 interface Cuadro { titulo: string; columnas: string[]; filas: { nombre: string; celdas: Celda[]; fuerte?: boolean }[]; resaltada?: number }
 
@@ -228,7 +234,7 @@ export function ScoreCard({ datos, empresa, hoy, registra, cerrados }: {
             series={[{ nombre: "Clientes", color: AZUL, valores: conClientes.map((f) => f.clientes ?? 0) }]} />
         </Grafico>
       )}
-      {registra && hoja === "clientes" && !totalAnual && <BarraGuardar />}
+      {registra && hoja === "clientes" && !totalAnual && <BarraGuardar temas={AYUDA} />}
     </div>
   );
 }

@@ -13,9 +13,11 @@ interface Props {
 export function FormularioLogin({ usuarios }: Props) {
   const [estado, accion, enviando] = useActionState<EstadoLogin, FormData>(iniciarSesion, {});
   const [ver, setVer] = useState(false);
+  // Al fallar el ingreso, el formulario vuelve a su valor inicial: ese valor es lo que se escribió, para corregirlo sin empezar de nuevo
+  const [escrita, setEscrita] = useState("");
 
   return (
-    <form action={accion} className="space-y-4 px-8 pb-5 pt-7 bajo:pt-6">
+    <form action={accion} onSubmit={(e) => setEscrita(String(new FormData(e.currentTarget).get("clave") ?? ""))} className="space-y-4 px-8 pb-5 pt-7 bajo:pt-6">
       <div>
         <label htmlFor="usuario" className="mb-1.5 flex items-center gap-1.5 text-sm font-medium text-tinta">
           <UserRound className="size-4 text-tinta-3" aria-hidden /> Usuario
@@ -39,6 +41,7 @@ export function FormularioLogin({ usuarios }: Props) {
             id="clave"
             name="clave"
             type={ver ? "text" : "password"}
+            defaultValue={escrita}
             required
             autoComplete="current-password"
             placeholder="Ingresa tu contraseña"

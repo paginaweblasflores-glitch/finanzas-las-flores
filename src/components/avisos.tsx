@@ -8,13 +8,15 @@ interface Aviso {
   id: number;
   texto: string;
   tono: "exito" | "error";
+  /** Botón del aviso, por ejemplo «Deshacer». */
+  accion?: { texto: string; hacer: () => void };
 }
 
 const EVENTO = "lf-aviso";
 
 /** Muestra un aviso breve en la esquina (confirmaciones y errores). */
-export function avisar(texto: string, tono: Aviso["tono"] = "exito") {
-  window.dispatchEvent(new CustomEvent(EVENTO, { detail: { texto, tono } }));
+export function avisar(texto: string, tono: Aviso["tono"] = "exito", accion?: Aviso["accion"]) {
+  window.dispatchEvent(new CustomEvent(EVENTO, { detail: { texto, tono, accion } }));
 }
 
 export function Avisos() {
@@ -22,10 +24,10 @@ export function Avisos() {
 
   useEffect(() => {
     const alRecibir = (e: Event) => {
-      const { texto, tono } = (e as CustomEvent<Omit<Aviso, "id">>).detail;
+      const { texto, tono, accion } = (e as CustomEvent<Omit<Aviso, "id">>).detail;
       const id = Date.now() + Math.random();
-      setLista((l) => [...l, { id, texto, tono }]);
-      setTimeout(() => setLista((l) => l.filter((a) => a.id !== id)), 4500);
+      setLista((l) => [...l, { id, texto, tono, accion }]);
+      setTimeout(() => setLista((l) => l.filter((a) => a.id !== id)), accion ? 9000 : 4500);
     };
     window.addEventListener(EVENTO, alRecibir);
     return () => window.removeEventListener(EVENTO, alRecibir);
@@ -48,6 +50,9 @@ export function Avisos() {
             <CircleAlert className="mt-0.5 size-[18px] shrink-0 text-peligro" aria-hidden />
           )}
           <p className="flex-1 text-tinta">{a.texto}</p>
+          {a.accion && (
+            <button type="button" onClick={() => { setLista((l) => l.filter((x) => x.id !== a.id)); a.accion!.hacer(); }} className="shrink-0 font-semibold text-primario hover:underline">{a.accion.texto}</button>
+          )}
           <button onClick={() => setLista((l) => l.filter((x) => x.id !== a.id))} aria-label="Cerrar aviso" className="text-tinta-3 hover:text-tinta">
             <X className="size-4" />
           </button>

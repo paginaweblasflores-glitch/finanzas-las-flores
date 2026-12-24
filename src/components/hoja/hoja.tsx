@@ -2,10 +2,11 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useTransition, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
-import { Ban, Check, CircleAlert, FileSpreadsheet, FilterX, LoaderCircle, Plus, X } from "lucide-react";
+import { startTransition, useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState, useTransition, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
+import { Ban, CalendarDays, Check, CircleAlert, Copy, CopyPlus, Eraser, FileSpreadsheet, FilterX, ListFilter, LoaderCircle, Pencil, Plus, Search, TriangleAlert, X } from "lucide-react";
 import { guardarFila } from "@/app/(app)/movimientos/actions";
 import { avisar } from "@/components/avisos";
+import { Ayuda } from "@/components/ayuda";
 import { Desplegable } from "@/components/desplegable";
 import {
   bloquesDeBancos, claveCelda, conceptosDeHoja, empresaDe, filaParaCorregir, interpretarMayor, interpretarMenor, leerMonto, TITULO_COLUMNA,
@@ -20,6 +21,7 @@ import { EncabezadoBanco } from "./columnas-bancos";
 import { DialogoAnular } from "./dialogo-anular";
 import { DialogoClave } from "./dialogo-clave";
 import { FiltroColumna } from "./filtro-columna";
+import { MenuFila, type OpcionMenu } from "./menu-fila";
 
 type ClaveTexto = "fecha" | "empresa" | "concepto" | "detalle1" | "detalle2" | "responsable" | "comprobante";
 export interface Columna {
@@ -58,7 +60,7 @@ interface Props {
 }
 
 const COLOR_MAYOR: Record<ColumnaBanco, string> = {
-  culqi: "bg-[#00b050] text-black", real: "bg-[#00b050] text-black", yape: "bg-[#f68d36] text-black", ingreso: "bg-[#2259aa] text-white", egreso: "bg-[#1f3864] text-white",
+  culqi: "bg-[#1a7f43] text-white", real: "bg-[#1a7f43] text-white", yape: "bg-[#b4530f] text-white", ingreso: "bg-[#2259aa] text-white", egreso: "bg-[#1f3864] text-white",
 };
 const POR_DEFECTO: Record<string, { detalle1?: string; detalle2?: string }> = {
   Culqi: { detalle1: "Transferencias", detalle2: "TARJETA" },
@@ -91,7 +93,7 @@ export function Hoja({ variante, titulo, filas, inicio, ctx, hoy, periodo, anios
 
   const columnas = useMemo<Columna[]>(() => {
     if (!mayor) {
-      const c = "bg-[#ff6699] text-black";
+      const c = "bg-[#17616b] text-white";
       return [
         { clave: "fecha", titulo: "FECHA", ancho: 108, texto: "fecha", tipo: "texto", cabecera: c },
         { clave: "concepto", titulo: "CONCEPTO", ancho: 182, texto: "concepto", tipo: "texto", cabecera: c },
@@ -123,7 +125,7 @@ export function Hoja({ variante, titulo, filas, inicio, ctx, hoy, periodo, anios
 
   // Fecha, empresa y concepto quedan fijos al desplazarse hacia los bancos
   const fijas = mayor && !esDolares ? 3 : 0;
-  const ANCHO_NUM = 46;
+  const ANCHO_NUM = 54;
   const anchoTotal = ANCHO_NUM + columnas.reduce((s, c) => s + c.ancho, 0);
   const estilosFijos = useMemo(
     () => columnas.map((_, i): CSSProperties | undefined =>
@@ -136,16 +138,24 @@ export function Hoja({ variante, titulo, filas, inicio, ctx, hoy, periodo, anios
 
   /* ---------------- Autofiltro ---------------- */
   const [filtros, setFiltros] = useState<Partial<Record<ClaveTexto, Set<string>>>>({});
+  const [busqueda, setBusqueda] = useState("");
+  const buscado = useDeferredValue(busqueda);
   const numeradas = useMemo(() => filas.map((f, i) => ({ f, n: i + 1 })), [filas]);
   const visibles = useMemo(
-    () => numeradas.filter(({ f }) => (!empresa || f.negocioId === empresa) && (Object.entries(filtros) as [ClaveTexto, Set<string>][]).every(([k, s]) => s.has(f[k]))),
-    [numeradas, filtros, empresa],
+    () => {
+      const palabras = llano(buscado).split(/\s+/).filter(Boolean);
+      return numeradas.filter(({ f }) => (!empresa || f.negocioId === empresa)
+        && (Object.entries(filtros) as [ClaveTexto, Set<string>][]).every(([k, s]) => s.has(f[k]))
+        && (!palabras.length || contiene(f, palabras)));
+    },
+    [numeradas, filtros, empresa, buscado],
   );
   const valoresDe = useCallback(
     (k: ClaveTexto) => [...new Set(filas.map((f) => f[k]))].sort((a, b) => a.localeCompare(b, "es", { numeric: true })),
     [filas],
   );
-  const filtrando = Object.keys(filtros).length > 0 || Boolean(empresa);
+  const filtrando = Object.keys(filtros).length > 0 || Boolean(empresa) || Boolean(buscado.trim());
+  const quitarFiltros = () => { setFiltros({}); setEmpresa(null); setBusqueda(""); };
 
   /* ---------------- Desplazamiento ----------------
      La tabla queda anclada a la ventana y no se mueve: al desplazarse solo cambian las filas que muestra.
@@ -193,7 +203,17 @@ export function Hoja({ variante, titulo, filas, inicio, ctx, hoy, periodo, anios
 
   const escrita: FilaEscrita = { ...fila, negocioId: fila.negocioId ?? empresa };
   const interpretacion = mayor ? interpretarMayor(escrita, ctx) : interpretarMenor(escrita, ctx);
-  const tocada = Boolean(fila.concepto || fila.detalle2 || fila.comprobante || fila.importe || Object.values(fila.bancos).some(Boolean));
+  const tocada = Boolean(fila.concepto || fila.detalle2 || fila.responsable || fila.comprobante || fila.importe || Object.values(fila.bancos).some(Boolean));
+  /** Otra fila del mes con el mismo comprobante, concepto, detalle e importe: puede ser un registro repetido. */
+  const parecida = useMemo(() => {
+    if (corrigiendo || !interpretacion.ok) return null;
+    const monto = leerMonto(registro.importe);
+    const recibo = llano(registro.comprobante);
+    if (!recibo || Number.isNaN(monto) || !monto) return null;
+    const i = filas.findIndex((f) => !f.anulado && f.estado !== "rechazado" && f.concepto === registro.concepto && f.detalle1 === registro.detalle1
+      && Math.abs(Math.abs(f.importe) - Math.abs(monto)) < 0.005 && llano(f.comprobante) === recibo);
+    return i < 0 ? null : i + 1;
+  }, [corrigiendo, interpretacion.ok, registro, filas]);
   const conError = (k: string) => intento && !interpretacion.ok && interpretacion.celda === k;
 
   const concepto = conceptos.find((c) => c.nombre === fila.concepto);
@@ -311,7 +331,16 @@ export function Hoja({ variante, titulo, filas, inicio, ctx, hoy, periodo, anios
         else setErrorServidor(r.error);
         return;
       }
-      avisar(r.mensaje ?? "Guardado.");
+      // Una corrección se puede deshacer: vuelve a guardar la fila como estaba (queda en el historial)
+      const previa = correccion ? filaParaCorregir(correccion.f) : null;
+      const deshacer = previa && (mayor ? interpretarMayor(previa, ctx) : interpretarMenor(previa, ctx)).ok ? {
+        texto: "Deshacer",
+        hacer: () => startTransition(async () => {
+          const d = await guardarFila({ id: idCorregida, variante, hoja, fila: previa, clave });
+          avisar(d.ok ? "La fila volvió a como estaba." : d.error, d.ok ? "exito" : "error");
+        }),
+      } : undefined;
+      avisar(r.mensaje ?? "Guardado.", "exito", deshacer);
       setNueva(r.id ?? null);
       setIntento(false);
       setErrorServidor(null);
@@ -372,6 +401,85 @@ export function Hoja({ variante, titulo, filas, inicio, ctx, hoy, periodo, anios
     avanzarDesde(clave);
   };
 
+  /* ---------------- Borrador: lo escrito no se pierde al cambiar de módulo o recargar ---------------- */
+  const llaveBorrador = `fila-${variante}-${hoja}-${ctx.cajaId}-${periodo}`;
+  useEffect(() => {
+    if (cerrado) return;
+    let guardado: FilaEscrita | null = null;
+    try { guardado = JSON.parse(sessionStorage.getItem(llaveBorrador) ?? "null"); } catch { /* sin borrador */ }
+    if (guardado) queueMicrotask(() => setRegistro(guardado));
+  }, [cerrado, llaveBorrador]);
+  const registroTocado = Boolean(registro.concepto || registro.detalle2 || registro.responsable || registro.comprobante || registro.importe || Object.values(registro.bancos).some(Boolean));
+  const estrenado = useRef(false);
+  useEffect(() => {
+    if (cerrado) return;
+    // El primer pase todavía no trae el borrador: no se borra
+    if (!registroTocado && !estrenado.current) return;
+    estrenado.current = true;
+    try {
+      if (registroTocado) sessionStorage.setItem(llaveBorrador, JSON.stringify(registro));
+      else sessionStorage.removeItem(llaveBorrador);
+    } catch { /* sin espacio o en privado: se sigue sin borrador */ }
+  }, [cerrado, llaveBorrador, registro, registroTocado]);
+
+  // Recargar o cerrar la pestaña con una corrección a medias: el navegador pregunta antes
+  useEffect(() => {
+    if (!cambiada) return;
+    const aviso = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener("beforeunload", aviso);
+    return () => window.removeEventListener("beforeunload", aviso);
+  }, [cambiada]);
+
+  function limpiar() {
+    const antes = registro;
+    setIntento(false);
+    setErrorServidor(null);
+    setRegistro(vacia());
+    avisar("Fila limpia.", "exito", { texto: "Deshacer", hacer: () => setRegistro(antes) });
+    enfocar(mayor ? "empresa" : "concepto");
+  }
+
+  /** Copia una fila en la de registro. El comprobante no se repite, salvo al volver a registrar una anulada. */
+  function duplicar(f: FilaHoja) {
+    if (correccion || registroTocado) return avisar("Primero guarde o limpie la fila que está escribiendo.", "error");
+    const fuera = f.anulado || f.estado === "rechazado";
+    const copia = filaParaCorregir(f);
+    setRegistro(fuera ? copia : { ...copia, fecha: vacia().fecha, comprobante: "" });
+    setSeleccion(null);
+    setIntento(false);
+    enfocar(fuera ? "importe" : "comprobante");
+  }
+
+  /* ---------------- Opciones de la fila ---------------- */
+  const [menu, setMenu] = useState<{ f: FilaHoja; n: number; celda: string; x: number; y: number } | null>(null);
+  const abrirMenu = useCallback((f: FilaHoja, n: number, celda: string, x: number, y: number) => {
+    setSeleccion(f.id);
+    setMenu({ f, n, celda, x, y });
+  }, []);
+  const cerrarMenu = useCallback(() => setMenu(null), []);
+
+  /** Por qué no se puede corregir ni anular una fila; null si se puede. */
+  const impedimento = (f: FilaHoja) =>
+    f.anulado ? "Ya está anulada" : f.estado === "rechazado" ? "Fue rechazada" : !f.propia ? "La registró otro usuario" : null;
+
+  function opcionesDe({ f, celda }: { f: FilaHoja; celda: string }): OpcionMenu[] {
+    const fuera = f.anulado || f.estado === "rechazado";
+    const c = columnas.find((x) => x.clave === celda) ?? columnas[0];
+    const valor = c.clave === "fecha" ? fechaCorta(f.fecha) : c.texto ? f[c.texto].toUpperCase() : c.tipo === "importe" ? cifra(f.importe) : c.tipo === "saldo" ? cifra(f.saldo)
+      : c.tipo === "banco" ? cifra(f.bancos[c.clave] ?? 0) : c.tipo === "saldo-banco" ? cifra(f.saldos[c.indice!]) : cifra(f.general);
+    const comunes: OpcionMenu[] = [
+      ...(c.texto && valor ? [{ texto: `Ver solo ${valor}`, icono: ListFilter, hacer: () => setFiltros((x) => ({ ...x, [c.texto!]: new Set([f[c.texto!]]) })) }] : []),
+      ...(valor ? [{ texto: `Copiar ${valor}`, icono: Copy, hacer: () => { navigator.clipboard.writeText(valor).then(() => avisar("Copiado."), () => avisar("No se pudo copiar.", "error")); } }] : []),
+    ];
+    if (todoAnio) return [{ texto: "Ir a su mes", icono: CalendarDays, hacer: () => corregir(f, celda) }, ...comunes];
+    return [
+      { texto: "Corregir", icono: Pencil, tecla: "F2", impide: impedimento(f), hacer: () => corregir(f, seEscribe(c) && celda !== "concepto" ? celda : "importe") },
+      { texto: fuera ? "Volver a registrar" : "Duplicar", icono: CopyPlus, impide: cerrado ? "El mes está cerrado" : null, hacer: () => duplicar(f) },
+      ...comunes,
+      { texto: "Anular", icono: Ban, tecla: "Supr", peligro: true, impide: impedimento(f), hacer: () => setAnular(f) },
+    ];
+  }
+
   /* ---------------- Sugerencias de lo ya escrito en el mes ---------------- */
   const sugerencias = useMemo(() => {
     const de = (k: "detalle2" | "responsable") => {
@@ -388,7 +496,56 @@ export function Hoja({ variante, titulo, filas, inicio, ctx, hoy, periodo, anios
   const ultimo = filas[filas.length - 1];
   const saldoActual = ultimo?.saldo ?? inicio.caja;
   const elegida = filas.find((f) => f.id === seleccion) ?? null;
-  const anulable = !todoAnio && Boolean(elegida?.propia && !elegida.anulado && elegida.estado !== "rechazado");
+  const numeroElegida = elegida ? filas.indexOf(elegida) + 1 : 0;
+
+  /** Lleva a la fila elegida cuando quedó fuera de la vista; si un filtro la oculta, lo quita. */
+  function irAElegida() {
+    const i = visibles.findIndex(({ f }) => f.id === elegida?.id);
+    const oculta = i < 0;
+    if (oculta) quitarFiltros();
+    const y = (oculta ? numeroElegida - 1 : i) * ALTO;
+    const mover = () => caja.current?.scrollTo({ top: Math.max(0, y - (altoCuerpo ?? 0) / 2 + ALTO) });
+    if (oculta) setTimeout(mover, 100);
+    else mover();
+  }
+
+  /* ---------------- Teclado: Ctrl+F busca en toda la hoja; con una fila elegida, flechas, F2, Supr y Esc ---------------- */
+  const buscador = useRef<HTMLInputElement>(null);
+  const alTeclear = useRef<(e: globalThis.KeyboardEvent) => void>(() => {});
+  useEffect(() => {
+    alTeclear.current = (e) => {
+      if (document.querySelector('[role="dialog"], [role="menu"]')) return;
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "f") {
+        // El buscador del navegador solo vería las filas dibujadas
+        e.preventDefault();
+        buscador.current?.focus();
+        return buscador.current?.select();
+      }
+      const t = e.target as HTMLElement;
+      if (!elegida || corrigiendo || e.defaultPrevented || t.matches("input, textarea, select, [role=combobox]")) return;
+      if (e.key === "Escape") return setSeleccion(null);
+      if (e.key === "F2") { e.preventDefault(); return corregir(elegida, "importe"); }
+      if (e.key === "Delete" && !todoAnio) {
+        const no = impedimento(elegida);
+        return no ? avisar(`No se puede anular. ${no}.`, "error") : setAnular(elegida);
+      }
+      if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return;
+      e.preventDefault();
+      const i = visibles.findIndex(({ f }) => f.id === elegida.id);
+      const j = Math.max(0, Math.min(visibles.length - 1, i + (e.key === "ArrowUp" ? -1 : 1)));
+      if (i < 0 || !visibles[j]) return;
+      setSeleccion(visibles[j].f.id);
+      const el = caja.current;
+      if (!el || altoCuerpo === null) return;
+      if (j * ALTO < el.scrollTop) el.scrollTop = j * ALTO;
+      else if ((j + 1) * ALTO > el.scrollTop + altoCuerpo) el.scrollTop = (j + 1) * ALTO - altoCuerpo;
+    };
+  });
+  useEffect(() => {
+    const tecla = (e: globalThis.KeyboardEvent) => alTeclear.current(e);
+    window.addEventListener("keydown", tecla);
+    return () => window.removeEventListener("keydown", tecla);
+  }, []);
 
   const anio = periodo.slice(0, 4);
   const enlace = (p: string, h: string = hoja, todo = false) => `${ruta}?periodo=${p}${h === "dolares" ? "&hoja=dolares" : ""}${todo ? "&todo=1" : ""}`;
@@ -424,7 +581,7 @@ export function Hoja({ variante, titulo, filas, inicio, ctx, hoy, periodo, anios
     const elegidaEmpresa = empresa ? empresaDe(ctx.negocios, empresa) : "";
     const mes = nombreMes.toUpperCase();
     const titulos = Array<string>(columnas.length + 1).fill("");
-    titulos[0] = [titulo, mes, elegidaEmpresa, Object.keys(filtros).length ? "CON FILTROS" : ""].filter(Boolean).join(" · ");
+    titulos[0] = [titulo, mes, elegidaEmpresa, Object.keys(filtros).length || buscado.trim() ? "CON FILTROS" : ""].filter(Boolean).join(" · ");
     let lugar = 9;
     for (const g of gruposDeBancos(bloquesVista.map((x) => x.b))) { titulos[lugar] = g.titulo; lugar += g.columnas; }
 
@@ -467,13 +624,20 @@ export function Hoja({ variante, titulo, filas, inicio, ctx, hoy, periodo, anios
               valor={empresa ? String(empresa) : ""}
               alCambiar={(v) => setEmpresa(Number(v) || null)}
               opciones={[{ valor: "", texto: "TODAS LAS EMPRESAS" }, ...empresas.map((n) => ({ valor: String(n.id), texto: empresaDe(ctx.negocios, n.id) }))]}
-              className="h-9 w-[220px] rounded-lg border border-borde-fuerte bg-white px-3 text-sm"
+              className="h-9 w-[200px] rounded-lg border border-borde-fuerte bg-white px-3 text-sm"
             />
           </label>
         )}
         {extra}
-        {filtrando && (
-          <button type="button" onClick={() => { setFiltros({}); setEmpresa(null); }} className="flex h-9 items-center gap-1.5 rounded-lg px-3 text-sm font-medium text-tinta-2 hover:bg-superficie">
+        <div className="relative">
+          <Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-tinta-3" aria-hidden />
+          <input ref={buscador} type="text" value={busqueda} onChange={(e) => setBusqueda(e.target.value)} onKeyDown={(e) => { if (e.key === "Escape") { setBusqueda(""); e.currentTarget.blur(); } }}
+            placeholder="Buscar" aria-label="Buscar en la hoja" title="Ctrl + F" autoComplete="off"
+            className="h-9 w-[190px] rounded-lg border border-borde-fuerte bg-white pl-8 pr-8 text-sm outline-none focus:border-primario focus:ring-4 focus:ring-primario/15" />
+          {busqueda && <button type="button" onClick={() => { setBusqueda(""); buscador.current?.focus(); }} aria-label="Borrar la búsqueda" className="absolute right-1 top-1/2 grid size-7 -translate-y-1/2 place-items-center rounded text-tinta-3 hover:text-tinta"><X className="size-4" aria-hidden /></button>}
+        </div>
+        {(Object.keys(filtros).length > 0 || empresa !== null) && (
+          <button type="button" onClick={quitarFiltros} className="flex h-9 items-center gap-1.5 rounded-lg px-3 text-sm font-medium text-tinta-2 hover:bg-superficie">
             <FilterX className="size-4" aria-hidden /> Quitar filtros
           </button>
         )}
@@ -481,11 +645,7 @@ export function Hoja({ variante, titulo, filas, inicio, ctx, hoy, periodo, anios
           className="flex h-9 items-center gap-1.5 rounded-lg border border-borde-fuerte bg-superficie px-3 text-sm font-semibold text-tinta hover:bg-fondo disabled:cursor-not-allowed disabled:opacity-45">
           <FileSpreadsheet className="size-4 text-exito" aria-hidden /> Descargar Excel
         </button>
-        <button type="button" disabled={!anulable || guardando} onClick={() => setAnular(elegida)}
-          title={anulable ? undefined : "Primero haga clic en la fila que quiere anular"}
-          className="flex h-9 items-center gap-1.5 rounded-lg border border-borde-fuerte bg-superficie px-3 text-sm font-semibold text-peligro hover:bg-peligro-suave disabled:cursor-not-allowed disabled:opacity-45">
-          <Ban className="size-4" aria-hidden /> Anular
-        </button>
+        <Ayuda temas={temasAyuda(mayor)} />
       </div>
 
       {/* La hoja */}
@@ -543,8 +703,8 @@ export function Hoja({ variante, titulo, filas, inicio, ctx, hoy, periodo, anios
 
             <CuerpoHoja
               caja={caja} filas={visibles} columnas={columnas} estilos={estilosFijos} mayor={mayor} alto={altoCuerpo}
-              seleccion={seleccion} correccion={corrigiendo && { id: corrigiendo.id, celda: celdaEntrada }} nueva={nueva} alElegir={elegir} alCorregir={corregir}
-              vacio={filas.length ? "Ninguna fila coincide con los filtros." : ""}
+              seleccion={seleccion} correccion={corrigiendo && { id: corrigiendo.id, celda: celdaEntrada }} nueva={nueva} alElegir={elegir} alCorregir={corregir} alMenu={abrirMenu}
+              vacio={filas.length ? "Ninguna fila coincide con lo que busca." : ""}
             />
 
             {/* Fila de registro: siempre a la vista */}
@@ -582,25 +742,40 @@ export function Hoja({ variante, titulo, filas, inicio, ctx, hoy, periodo, anios
                   className="flex h-8 items-center gap-1.5 rounded-md bg-[#1a7f43] px-4 font-semibold text-white hover:bg-[#14663a] disabled:cursor-not-allowed disabled:bg-[#d5d9de] disabled:text-tinta-3">
                   {guardando && <LoaderCircle className="size-4 animate-spin" aria-hidden />}Guardar
                 </button>
-                {corrigiendo && <button type="button" onClick={cancelar} className="flex h-8 items-center gap-1 rounded-md px-2 font-medium text-tinta-2 hover:bg-borde/60"><X className="size-4" aria-hidden />Cancelar</button>}
+                {corrigiendo ? <button type="button" onClick={cancelar} className={botonPie}><X className="size-4" aria-hidden />Cancelar</button>
+                  : tocada && <button type="button" onClick={limpiar} disabled={guardando} className={botonPie}><Eraser className="size-4" aria-hidden />Limpiar</button>}
               </span>
             )}
-            {todoAnio ? (
+            {elegida && !corrigiendo && !tocada && !todoAnio ? (
+              <span className="flex flex-wrap items-center gap-1">
+                <button type="button" onClick={irAElegida} title="Ir a la fila" className="mr-1 flex h-8 items-center gap-1.5 rounded-md bg-[#dfeaff] px-2.5 text-tinta hover:bg-[#cfdffb]">
+                  <span className="font-semibold">Fila {numeroElegida} elegida</span>
+                  <span className="hidden max-w-[210px] truncate text-tinta-2 xl:inline">{elegida.concepto.toUpperCase()} {cifra(elegida.importe)}</span>
+                </button>
+                {impedimento(elegida) ? <span className="mr-1 text-tinta-2">{impedimento(elegida)}</span>
+                  : <button type="button" onClick={() => corregir(elegida, "importe")} className={botonPie}><Pencil className="size-4" aria-hidden />Corregir</button>}
+                {!cerrado && <button type="button" onClick={() => duplicar(elegida)} className={botonPie}><CopyPlus className="size-4" aria-hidden />{elegida.anulado || elegida.estado === "rechazado" ? "Volver a registrar" : "Duplicar"}</button>}
+                {!impedimento(elegida) && <button type="button" onClick={() => setAnular(elegida)} className={cx(botonPie, "!text-peligro hover:!bg-peligro-suave")}><Ban className="size-4" aria-hidden />Anular</button>}
+                <button type="button" onClick={() => setSeleccion(null)} title="Esc" className={botonPie}><X className="size-4" aria-hidden />Cancelar</button>
+              </span>
+            ) : todoAnio ? (
               <span className="text-tinta-2">Solo consulta. Doble clic en una fila para ir a su mes.</span>
             ) : cerrado && !corrigiendo ? (
-              <span className="text-tinta-2">Mes cerrado. Para corregir, doble clic en la celda.</span>
+              <span className="text-tinta-2">Mes cerrado. Elija una fila para corregirla o anularla.</span>
             ) : errorServidor ? (
               <span role="alert" className="flex items-center gap-1.5 font-medium text-peligro"><CircleAlert className="size-4 shrink-0" aria-hidden />{errorServidor}</span>
             ) : !interpretacion.ok ? (
               tocada || intento
                 ? <span role={intento ? "alert" : undefined} className={cx("flex items-center gap-1.5", intento ? "font-medium text-peligro" : "text-tinta-2")}><CircleAlert className="size-4 shrink-0" aria-hidden />{interpretacion.error}</span>
-                : <span className="text-tinta-2">Para corregir, doble clic en la celda.</span>
+                : <span className="text-tinta-2">{filas.length > 0 && "Elija una fila para corregirla o anularla."}</span>
+            ) : parecida ? (
+              <span role="status" className="flex items-center gap-1.5 font-medium text-aviso"><TriangleAlert className="size-4 shrink-0" aria-hidden />Puede estar repetida: la fila {parecida} tiene el mismo comprobante e importe.</span>
             ) : (
               <span className="flex items-center gap-1.5 font-medium text-exito"><Check className="size-4 shrink-0" aria-hidden />{interpretacion.resumen}</span>
             )}
           </div>
           <dl className="flex items-center gap-4 text-tinta-2">
-            <div className="flex gap-1.5"><dt>{filtrando ? "Filas filtradas" : "Filas"}</dt><dd className="cifra font-semibold text-tinta">{visibles.length}</dd></div>
+            <div className="flex gap-1.5"><dt>{filtrando ? "Filas filtradas" : "Total de filas"}</dt><dd className="cifra font-semibold text-tinta">{visibles.length}</dd></div>
             <div className="flex gap-1.5"><dt>Suma de importe</dt><dd className="cifra font-semibold text-tinta">{moneda} {cifra(suma)}</dd></div>
             <div className="flex gap-1.5"><dt>Saldo</dt><dd className={cx("cifra font-bold", saldoActual < 0 ? "text-peligro" : "text-tinta")}>{moneda} {cifra(saldoActual)}</dd></div>
           </dl>
@@ -619,8 +794,10 @@ export function Hoja({ variante, titulo, filas, inicio, ctx, hoy, periodo, anios
         </nav>
       </div>
 
+      {menu && <MenuFila x={menu.x} y={menu.y} titulo={`Fila ${menu.n}`} opciones={opcionesDe(menu)} alCerrar={cerrarMenu} />}
       {pedirClave && (
         <DialogoClave
+          titulo={`Corregir la fila ${filas.findIndex((x) => x.id === pedirClave.f.id) + 1}`}
           alCerrar={() => setPedirClave(null)}
           alAceptar={(clave) => {
             if (!pedirClave.alGuardar) return abrir(pedirClave.f, pedirClave.celda, clave);
@@ -680,6 +857,33 @@ export function Hoja({ variante, titulo, filas, inicio, ctx, hoy, periodo, anios
   }
 
 }
+
+const botonPie = "flex h-8 items-center gap-1.5 rounded-md px-2 font-medium text-tinta-2 hover:bg-borde/60 disabled:opacity-50";
+
+/** Texto sin tildes ni mayúsculas, para buscar y comparar. */
+const llano = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+
+/** La fila tiene todas las palabras buscadas, en cualquier columna. Los montos se buscan con o sin comas. */
+function contiene(f: FilaHoja, palabras: string[]) {
+  const montos = [f.importe, ...Object.values(f.bancos)].filter(Boolean).flatMap((v) => [cifra(v), v.toFixed(2)]);
+  const todo = llano([fechaCorta(f.fecha), f.empresa, f.concepto, f.detalle1, f.detalle2, f.responsable, f.comprobante, f.motivo ?? "", ...montos].join(" "));
+  return palabras.every((p) => todo.includes(p));
+}
+
+const temasAyuda = (mayor: boolean): [string, string][] => [
+  ["Registrar", "Llene la fila verde del final. Con Enter pasa a la celda siguiente; con la fila completa, Enter o Guardar la registra."],
+  ["Corregir una fila", "Elija la fila y presione Corregir (F2), o doble clic en la celda. Se abre la fila entera: cambie lo que necesite y guarde una sola vez."],
+  ["Deshacer una corrección", "Presione Deshacer en el aviso que sale al guardar."],
+  ["Eligió una fila sin querer", "Presione Cancelar abajo, o Esc. No cambia nada."],
+  ["Anular una fila", "Elija la fila y presione Anular (Supr). Deja de sumar, queda tachada y pide el motivo."],
+  ["Anuló por error", "Elija la fila anulada y presione Volver a registrar. Se copia a la fila verde para guardarla otra vez."],
+  ["Repetir una fila parecida", "Elija la fila y presione Duplicar. Cambie lo necesario y guarde."],
+  ["Buscar", "Ctrl + F, por nombre, comprobante o monto."],
+  ["Filtrar", "Clic en el título de la columna, o clic derecho en una celda y Ver solo."],
+  ["Más opciones", "Clic derecho en la fila, o los tres puntos junto a su número."],
+  ["Mes cerrado", "No se registra. Para corregir o anular pide la contraseña que entrega gerencia."],
+  ...(mayor ? [["Ver una empresa", "Elíjala arriba, en Empresa: quedan sus filas y sus bancos."] as [string, string]] : []),
+];
 
 const idCampo = (k: string) => `hoja-${k}`;
 const enfocar = (k: string) => document.getElementById(idCampo(k))?.focus();

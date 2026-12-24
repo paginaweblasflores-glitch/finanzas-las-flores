@@ -2,7 +2,7 @@
 
 import { memo, useLayoutEffect, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
 import { flushSync } from "react-dom";
-import { Clock } from "lucide-react";
+import { Clock, EllipsisVertical } from "lucide-react";
 import { FLUJO_MENOR, INGRESA_FLUJO_MAYOR, sinPuntos, type FilaHoja } from "@/lib/hojas";
 import { cx, monto } from "@/lib/utils";
 import type { Columna } from "./hoja";
@@ -29,6 +29,8 @@ interface Props {
   alElegir: (id: number) => void;
   /** Doble clic en una celda. */
   alCorregir: (f: FilaHoja, celda: string) => void;
+  /** Tres puntos o clic derecho: opciones de la fila. */
+  alMenu: (f: FilaHoja, n: number, celda: string, x: number, y: number) => void;
   vacio: string;
 }
 
@@ -36,7 +38,7 @@ interface Props {
  * Filas de la hoja. Lleva su propia posición: al desplazarse se actualizan solo estas filas,
  * no los encabezados, los filtros ni la fila de registro.
  */
-export const CuerpoHoja = memo(function CuerpoHoja({ caja, filas, columnas, estilos, mayor, alto, seleccion, correccion, nueva, alElegir, alCorregir, vacio }: Props) {
+export const CuerpoHoja = memo(function CuerpoHoja({ caja, filas, columnas, estilos, mayor, alto, seleccion, correccion, nueva, alElegir, alCorregir, alMenu, vacio }: Props) {
   const [arriba, setArriba] = useState<number | null>(null);
 
   // Abre al final, donde está la fila de registro, como cuando se deja el Excel
@@ -75,7 +77,7 @@ export const CuerpoHoja = memo(function CuerpoHoja({ caja, filas, columnas, esti
         // La clave gira con la posición: las filas que salen por un lado se reutilizan por el otro.
         // La que se corrige tiene clave propia: no pierde el cursor aunque cambie el alto de la hoja
         <Fila key={f.id === correccion?.id ? "correccion" : (desde + i) % cuantas} f={f} n={n} columnas={columnas} estilos={estilos} mayor={mayor}
-          marcada={f.id === seleccion} celda={f.id === correccion?.id ? correccion.celda : undefined} alCorregir={alCorregir}
+          marcada={f.id === seleccion} celda={f.id === correccion?.id ? correccion.celda : undefined} alCorregir={alCorregir} alMenu={alMenu}
           fondo={f.id === correccion?.id ? "bg-[#fff4d6]" : f.id === seleccion ? "bg-[#dfeaff]" : f.id === nueva ? "bg-[#e3f6e8]" : "bg-white"} alElegir={alElegir} />
       ))}
     </tbody>
@@ -86,16 +88,29 @@ export const CuerpoHoja = memo(function CuerpoHoja({ caja, filas, columnas, esti
 const JUNTA = "shadow-[-1px_0_0_#d4d4d4]";
 const td = "h-[30px] overflow-hidden text-ellipsis whitespace-nowrap border-b border-r border-[#d4d4d4] px-1.5";
 
-const Fila = memo(function Fila({ f, n, columnas, estilos, mayor, marcada, fondo, celda, alElegir, alCorregir }: {
+const Fila = memo(function Fila({ f, n, columnas, estilos, mayor, marcada, fondo, celda, alElegir, alCorregir, alMenu }: {
   f: FilaHoja; n: number; columnas: Columna[]; estilos: (CSSProperties | undefined)[]; mayor: boolean; marcada: boolean; fondo: string;
-  celda?: (c: Columna) => ReactNode; alElegir: (id: number) => void; alCorregir: (f: FilaHoja, celda: string) => void;
+  celda?: (c: Columna) => ReactNode; alElegir: (id: number) => void; alCorregir: (f: FilaHoja, celda: string) => void; alMenu: Props["alMenu"];
 }) {
   const fuera = f.anulado || f.estado === "rechazado";
   return (
-    <tr data-fila={f.id} aria-rowindex={n} aria-selected={marcada} onClick={() => alElegir(f.id)} className="cursor-default">
+    <tr data-fila={f.id} aria-rowindex={n} aria-selected={marcada} onClick={() => alElegir(f.id)} className="group/fila cursor-default"
+      onContextMenu={(e) => {
+        if (celda) return; // en corrección, el menú normal del navegador (pegar, copiar)
+        e.preventDefault();
+        const i = (e.target as HTMLElement).closest("td")?.cellIndex ?? 0;
+        alMenu(f, n, columnas[i - 1]?.clave ?? "concepto", e.clientX, e.clientY);
+      }}>
       <td className={cx("sticky left-0 z-[3] h-[30px] border-b border-r border-[#d4d4d4] bg-[#f0f0f0] p-0 text-center text-[11px] text-[#555]", JUNTA)}>
+        <span className={cx("flex size-full", marcada && "bg-primario font-semibold text-white")}>
         <button type="button" aria-label={`Elegir fila ${n}`} aria-pressed={marcada} onClick={(e) => { e.stopPropagation(); alElegir(f.id); }}
-          onKeyDown={(e) => { if (e.key === "F2") alCorregir(f, "concepto"); }} className={cx("size-full", marcada && "bg-primario font-semibold text-white")}>{n}</button>
+          onKeyDown={(e) => { if (e.key === "F2") { e.stopPropagation(); alCorregir(f, "importe"); } }} className="min-w-0 flex-1 pl-1">{n}</button>
+        <button type="button" aria-label={`Opciones de la fila ${n}`} title="Opciones" aria-haspopup="menu"
+          onClick={(e) => { e.stopPropagation(); const r = e.currentTarget.getBoundingClientRect(); alMenu(f, n, "concepto", r.right + 4, r.top); }}
+          className={cx("grid w-5 shrink-0 place-items-center rounded-sm", marcada ? "hover:bg-white/25" : "opacity-0 hover:bg-black/10 focus-visible:opacity-100 group-hover/fila:opacity-100")}>
+          <EllipsisVertical className="size-3.5" aria-hidden />
+        </button>
+        </span>
       </td>
       {columnas.map((c, i) => celda && seEscribe(c) ? (
         <td key={c.clave} style={estilos[i]} className={cx("h-[30px] border-b border-r border-[#d4d4d4] p-0", estilos[i] && JUNTA, estilos[i] && !estilos[i + 1] && "fija-fin", fondo)}>{celda(c)}</td>
@@ -120,9 +135,9 @@ export const seEscribe = (c: Columna) => c.tipo === "texto" || c.tipo === "impor
 function claseCelda(c: Columna, f: FilaHoja, mayor: boolean, fuera: boolean): string {
   if (c.clave === "concepto") {
     if (fuera) return "";
-    if (!mayor) return sinPuntos(f.concepto) === INGRESA_FLUJO_MAYOR ? "!bg-[#00b050] font-semibold text-black" : "";
-    if (f.concepto === "Ventas") return "!bg-[#00b050] text-black";
-    return sinPuntos(f.concepto) === FLUJO_MENOR ? "!bg-[#ffc000] text-black" : "";
+    if (!mayor) return sinPuntos(f.concepto) === INGRESA_FLUJO_MAYOR ? "!bg-[#d3f0dc] font-semibold text-[#0b5a2c]" : "";
+    if (f.concepto === "Ventas") return "!bg-[#d3f0dc] font-semibold text-[#0b5a2c]";
+    return sinPuntos(f.concepto) === FLUJO_MENOR ? "!bg-[#ffe9a8] font-semibold text-[#5c4300]" : "";
   }
   if (c.tipo === "importe") return cx("cifra text-right", !fuera && f.importe < 0 && (mayor ? "!bg-[#ffc7ce] text-[#9c0006]" : "font-medium text-[#c00000]"));
   if (c.tipo === "saldo") return cx("cifra text-right font-semibold", f.saldo < 0 && "!bg-[#ffc7ce] text-[#9c0006]");

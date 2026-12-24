@@ -4,6 +4,7 @@ import { Copy, Plus, Trash2 } from "lucide-react";
 import { useRef, useState, useTransition, type ReactNode } from "react";
 import { agregarColaborador, cambiarPlanilla, copiarMesAnterior, quitarColaborador } from "@/app/(app)/administracion/actions";
 import { avisar } from "@/components/avisos";
+import { DialogoConfirmar } from "@/components/dialogo-confirmar";
 import { claseBoton } from "@/components/ui";
 import type { Personal } from "@/lib/administracion";
 import { AREAS, calcular, NOMBRE_AREA, NOMBRE_TIPO, TIPOS_PAGO, type Area, type CampoNumero, type FilaPlanilla } from "@/lib/planilla";
@@ -36,18 +37,18 @@ export const GRUPOS: { titulo: string; color: string; columnas: Columna[] }[] = 
     { tipo: "texto", campo: "horario", titulo: "HORARIO", ancho: 120 },
     { tipo: "texto", campo: "dia_descanso", titulo: "DÍA DESCANSO", ancho: 96 },
   ] },
-  { titulo: "SUELDO", color: "bg-[#00b050] text-black", columnas: [
+  { titulo: "SUELDO", color: "bg-[#1a7f43] text-white", columnas: [
     { tipo: "numero", campo: "sueldo_mensual", titulo: "SUELDO MENSUAL", ancho: 100 },
     { tipo: "numero", campo: "horas_dia", titulo: "HORAS X DÍA", ancho: 64 },
     { tipo: "calculo", titulo: "SUELDO X DÍA", ancho: 84, valor: (f) => calcular(f).porDia },
     { tipo: "calculo", titulo: "PAGO HORA", ancho: 74, valor: (f) => calcular(f).porHora },
   ] },
-  { titulo: "DÍAS", color: "bg-[#ffc000] text-black", columnas: [
+  { titulo: "DÍAS", color: "bg-[#f7dc8d] text-black", columnas: [
     { tipo: "numero", campo: "dias_trabajados", titulo: "DÍAS TRABAJ.", ancho: 74, decimales: 4 },
     { tipo: "numero", campo: "dias_descanso", titulo: "DÍAS DESCANSO", ancho: 74 },
     { tipo: "numero", campo: "feriados", titulo: "FERIADOS", ancho: 70 },
   ] },
-  { titulo: "BONIFICACIONES", color: "bg-[#9bc2e6] text-black", columnas: [
+  { titulo: "BONIFICACIONES", color: "bg-[#c3dbf0] text-black", columnas: [
     { tipo: "numero", campo: "vacaciones", titulo: "VACACIONES", ancho: 86 },
     { tipo: "numero", campo: "cumpleanos", titulo: "CUMPLEAÑOS", ancho: 86 },
     { tipo: "numero", campo: "otros", titulo: "OTROS / COMISIÓN", ancho: 92 },
@@ -56,7 +57,7 @@ export const GRUPOS: { titulo: string; color: string; columnas: Columna[] }[] = 
   { titulo: "PAGO", color: "bg-[#1f3864] text-white", columnas: [
     { tipo: "calculo", titulo: "PAGO", ancho: 96, valor: (f) => calcular(f).pago, fuerte: true },
   ] },
-  { titulo: "DESCUENTOS", color: "bg-[#f8cbad] text-black", columnas: [
+  { titulo: "DESCUENTOS", color: "bg-[#f9d9c4] text-black", columnas: [
     { tipo: "numero", campo: "adelanto", titulo: "ADELANTO", ancho: 84 },
     { tipo: "numero", campo: "buena_salud", titulo: "BUENA SALUD", ancho: 74 },
     { tipo: "numero", campo: "inventario", titulo: "INVENTARIO", ancho: 80 },
@@ -68,7 +69,7 @@ export const GRUPOS: { titulo: string; color: string; columnas: Columna[] }[] = 
     { tipo: "numero", campo: "otros_desc", titulo: "OTROS DESC.", ancho: 80 },
     { tipo: "calculo", titulo: "TOTAL DESC.", ancho: 88, valor: (f) => calcular(f).descuentos },
   ] },
-  { titulo: "NETO", color: "bg-[#00b050] text-black", columnas: [
+  { titulo: "NETO", color: "bg-[#1a7f43] text-white", columnas: [
     { tipo: "calculo", titulo: "SUELDO A PAGAR", ancho: 104, valor: (f) => calcular(f).neto, fuerte: true },
   ] },
 ];
@@ -104,6 +105,7 @@ export function HojaPlanilla({ filas, personal = [], periodo, anios, empresa, no
   const mes = Number(periodo.slice(5, 7));
   const [area, setArea] = useState<Area | "TODAS">("TODAS");
   const [ocupado, iniciar] = useTransition();
+  const [porQuitar, setPorQuitar] = useState<FilaPlanilla | null>(null);
   const visibles = AREAS.filter((a) => area === "TODAS" || a === area);
   const total = sumar(filas);
 
@@ -199,7 +201,7 @@ export function HojaPlanilla({ filas, personal = [], periodo, anios, empresa, no
                   </tr>
                   {deArea.map((f, i) => (
                     <Fila key={f.id} f={f} n={i + 1} editable={editable} conClave={conClave} gestiona={gestiona} ocupado={ocupado} idCelda={idCelda} abajo={deArea[i + 1]?.id}
-                      quitar={() => { if (confirm(`¿Quitar a ${f.colaborador || "esta fila"} de la planilla de ${MESES[mes - 1].toLowerCase()}?`)) accion(() => quitarColaborador(f.id), "Fila quitada."); }} />
+                      quitar={() => setPorQuitar(f)} />
                   ))}
                   {!deArea.length && (
                     <tr><td colSpan={COLUMNAS.length + 2 + (editable ? 1 : 0)} className={cx(borde, "h-10 px-3 normal-case text-tinta-3")}>Sin colaboradores en esta área.</td></tr>
@@ -221,14 +223,14 @@ export function HojaPlanilla({ filas, personal = [], periodo, anios, empresa, no
             {area === "TODAS" && filas.length > 0 && (
               <tfoot className="sticky bottom-0 z-20 font-bold">
                 <tr>
-                  <th colSpan={2} scope="row" className={cx(borde, "fija-fin sticky left-0 z-10 h-9 bg-[#00b050] px-2 text-left")}>TOTAL PLANILLA</th>
+                  <th colSpan={2} scope="row" className={cx(borde, "fija-fin sticky left-0 z-10 h-9 bg-[#1a7f43] px-2 text-white text-left")}>TOTAL PLANILLA</th>
                   {COLUMNAS.map((c) => (
-                    <td key={c.titulo} className={cx(borde, "cifra bg-[#00b050] px-1.5 text-right")}>
+                    <td key={c.titulo} className={cx(borde, "cifra bg-[#1a7f43] px-1.5 text-white text-right")}>
                       {c.titulo === "PAGO" ? cifra(total.pago) : c.titulo === "TOTAL DESC." ? cifra(total.descuentos) : c.titulo === "SUELDO A PAGAR" ? cifra(total.neto)
                         : c.tipo === "numero" && c.campo === "sueldo_mensual" ? cifra(filas.reduce((s, f) => s + f.sueldo_mensual, 0)) : ""}
                     </td>
                   ))}
-                  {editable && <td className={cx(borde, "bg-[#00b050]")} />}
+                  {editable && <td className={cx(borde, "bg-[#1a7f43]")} />}
                 </tr>
               </tfoot>
             )}
@@ -284,7 +286,7 @@ export function HojaPlanilla({ filas, personal = [], periodo, anios, empresa, no
                   </tr>
                   {deArea.map((f, i) => (
                     <Fila key={f.id} f={f} n={i + 1} editable={editable} conClave={conClave} gestiona={gestiona} ocupado={ocupado} idCelda={idCelda} abajo={deArea[i + 1]?.id}
-                      quitar={() => { if (confirm(`¿Quitar a ${f.colaborador || "esta fila"} de la planilla de ${MESES[mes - 1].toLowerCase()}?`)) accion(() => quitarColaborador(f.id), "Fila quitada."); }} />
+                      quitar={() => setPorQuitar(f)} />
                   ))}
                   {!deArea.length && (
                     <tr><td colSpan={COLUMNAS.length + 2 + (editable ? 1 : 0)} className={cx(borde, "h-10 px-3 normal-case text-tinta-3")}>Sin colaboradores en esta área.</td></tr>
@@ -306,14 +308,14 @@ export function HojaPlanilla({ filas, personal = [], periodo, anios, empresa, no
             {area === "TODAS" && filas.length > 0 && (
               <tfoot className="sticky bottom-0 z-20 font-bold">
                 <tr>
-                  <th colSpan={2} scope="row" className={cx(borde, "fija-fin sticky left-0 z-10 h-9 bg-[#00b050] px-2 text-left")}>TOTAL PLANILLA</th>
+                  <th colSpan={2} scope="row" className={cx(borde, "fija-fin sticky left-0 z-10 h-9 bg-[#1a7f43] px-2 text-white text-left")}>TOTAL PLANILLA</th>
                   {COLUMNAS.map((c) => (
-                    <td key={c.titulo} className={cx(borde, "cifra bg-[#00b050] px-1.5 text-right")}>
+                    <td key={c.titulo} className={cx(borde, "cifra bg-[#1a7f43] px-1.5 text-white text-right")}>
                       {c.titulo === "PAGO" ? cifra(total.pago) : c.titulo === "TOTAL DESC." ? cifra(total.descuentos) : c.titulo === "SUELDO A PAGAR" ? cifra(total.neto)
                         : c.tipo === "numero" && c.campo === "sueldo_mensual" ? cifra(filas.reduce((s, f) => s + f.sueldo_mensual, 0)) : ""}
                     </td>
                   ))}
-                  {editable && <td className={cx(borde, "bg-[#00b050]")} />}
+                  {editable && <td className={cx(borde, "bg-[#1a7f43]")} />}
                 </tr>
               </tfoot>
             )}
@@ -327,7 +329,12 @@ export function HojaPlanilla({ filas, personal = [], periodo, anios, empresa, no
         </SeccionPlegable>
       </>
       )}
-      {registra && filas.length > 0 && <BarraGuardar />}
+      {registra && filas.length > 0 && <BarraGuardar temas={AYUDA} />}
+      {porQuitar && (
+        <DialogoConfirmar titulo={porQuitar.colaborador ? `Quitar a ${porQuitar.colaborador}` : "Quitar esta fila"} detalle={`Se borran sus datos de la planilla de ${MESES[mes - 1].toLowerCase()} ${anio} y no se pueden recuperar. Los otros meses no cambian.`}
+          accion="Quitar" alCerrar={() => setPorQuitar(null)}
+          alAceptar={() => { const { id } = porQuitar; setPorQuitar(null); accion(() => quitarColaborador(id), "Fila quitada."); }} />
+      )}
     </div>
   );
 }
@@ -381,6 +388,15 @@ function Fila({ f, n, editable, conClave, gestiona, ocupado, idCelda, abajo, qui
   );
 }
 
+const AYUDA: [string, string][] = [
+  ["Registrar o cambiar", "Clic en la celda, escriba y presione Enter o Guardar. También se guarda al pasar a otra celda."],
+  ["Se equivocó", "Esc antes de guardar. Después de guardar, presione Deshacer en la barra de abajo."],
+  ["Agregar personal", "Botón Agregar colaborador. Con el mes vacío, Copiar personal del mes anterior."],
+  ["Quitar a alguien", "El tacho al final de su fila. Se quita solo de este mes."],
+  ["Ver una sola planilla", "Clic en su cuadro de arriba. Total muestra todas."],
+  ["Mes cerrado", "Doble clic en la celda y la contraseña que entrega gerencia."],
+];
+
 type Guardar = (valor: string, clave?: string) => Promise<ResultadoAccion>;
 
 /** Planilla o qué se paga: lista para elegir. En un mes cerrado, doble clic y la clave para cambiarlo. */
@@ -396,7 +412,7 @@ function SelectLista({ valor, etiqueta, opciones, conClave, guardar }: { valor: 
         onBlur={() => c.soltar()}
         onChange={(e) => {
           const clave = c.clave;
-          conBarra(guardar(e.target.value, clave)).then((r) => { if (!r.ok) avisar(r.error, "error"); c.soltar(); });
+          conBarra(guardar(e.target.value, clave), () => guardar(valor, clave)).then((r) => { if (!r.ok) avisar(r.error, "error"); c.soltar(); });
         }}
         className={cx("h-full w-full bg-transparent px-1 text-[11.5px] font-semibold uppercase outline-none", c.bloqueada ? "cursor-default" : "focus:shadow-[inset_0_0_0_2px_#1a7f43]")}>
         {opciones.map(([v, t]) => <option key={v} value={v}>{t}</option>)}
@@ -426,7 +442,7 @@ function CeldaTexto({ id, valor, lista, conClave, etiqueta, guardar }: { id: str
           cancelada.current = false;
           if (descartar || texto === null || texto.trim() === valor) { setTexto(null); return c.soltar(); }
           const clave = c.clave;
-          iniciar(async () => { const r = await conBarra(guardar(texto, clave)); if (!r.ok) avisar(r.error, "error"); setTexto(null); c.soltar(); });
+          iniciar(async () => { const r = await conBarra(guardar(texto, clave), () => guardar(valor, clave)); if (!r.ok) avisar(r.error, "error"); setTexto(null); c.soltar(); });
         }}
         onKeyDown={(e) => {
           if (c.bloqueada) return;
