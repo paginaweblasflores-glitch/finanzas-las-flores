@@ -62,6 +62,11 @@ interface Props {
 const COLOR_MAYOR: Record<ColumnaBanco, string> = {
   culqi: "bg-[#1a7f43] text-white", real: "bg-[#1a7f43] text-white", yape: "bg-[#b4530f] text-white", ingreso: "bg-[#2259aa] text-white", egreso: "bg-[#1f3864] text-white",
 };
+/** Un color por grupo de bancos, para saber de qué cuenta es cada columna. */
+const COLOR_GRUPO = [
+  "bg-[#c5dbf7] text-[#143763]", "bg-[#dccff5] text-[#42247a]", "bg-[#fbdf9f] text-[#5f3c00]",
+  "bg-[#b9e6e0] text-[#0a4a44]", "bg-[#f8ccd7] text-[#761c36]", "bg-[#dbe8a9] text-[#414f0c]",
+];
 const POR_DEFECTO: Record<string, { detalle1?: string; detalle2?: string }> = {
   Culqi: { detalle1: "Transferencias", detalle2: "TARJETA" },
   YAPE: { detalle1: "Ingresos", detalle2: "YAPE" },
@@ -76,6 +81,9 @@ export function Hoja({ variante, titulo, filas, inicio, ctx, hoy, periodo, anios
   const esDolares = hoja === "dolares";
   const moneda = esDolares ? "US$" : "S/";
   const bloques = useMemo(() => (mayor && !esDolares ? bloquesDeBancos(ctx.cuentas) : []), [mayor, esDolares, ctx.cuentas]);
+  /** El color va con el banco, no con el lugar: no cambia al elegir una empresa. */
+  const nombresGrupos = useMemo(() => [...new Set(bloques.map((b) => b.grupo))], [bloques]);
+  const colorGrupo = (grupo: string) => COLOR_GRUPO[Math.max(0, nombresGrupos.indexOf(grupo)) % COLOR_GRUPO.length];
   const conceptos = useMemo(() => conceptosDeHoja(ctx.categorias, variante), [ctx.categorias, variante]);
   const empresas = useMemo(() => ctx.negocios.filter((n) => n.activo), [ctx.negocios]);
   /** Gerencia financiera: agrega, renombra y quita columnas de bancos desde la hoja de soles. */
@@ -661,9 +669,17 @@ export function Hoja({ variante, titulo, filas, inicio, ctx, hoy, periodo, anios
             <thead className="sticky top-0 z-20">
               <tr>
                 <th className="sticky left-0 z-[3] border-b border-r border-[#b5b5b5] bg-[#f0f0f0]" aria-hidden />
-                <th colSpan={8} className="h-8 border-b border-r border-[#b5b5b5] bg-white text-center text-[14px] font-bold tracking-wide">{titulo}</th>
+                {fijas > 0 && bloquesVista.length > 0 ? (
+                  // Con bancos: el título queda fijo sobre las columnas fijas y el color de un banco nunca las tapa
+                  <>
+                    <th colSpan={fijas} style={{ left: estiloFijo(0)?.left }} className="fija-fin sticky z-[3] h-8 border-b border-[#b5b5b5] bg-white text-center text-[14px] font-bold tracking-wide">{titulo}</th>
+                    <th colSpan={8 - fijas} aria-hidden className="border-b border-r border-[#b5b5b5] bg-white" />
+                  </>
+                ) : (
+                  <th colSpan={8} className="h-8 border-b border-r border-[#b5b5b5] bg-white text-center text-[14px] font-bold tracking-wide">{titulo}</th>
+                )}
                 {gruposDeBancos(bloquesVista.map((x) => x.b)).map((g) => (
-                  <th key={g.clave} colSpan={g.columnas} className="border-b border-r border-[#b5b5b5] bg-white px-1 text-center text-[12px] font-bold">{g.titulo}</th>
+                  <th key={g.clave} colSpan={g.columnas} className={cx("border-b border-r border-[#b5b5b5] px-1 text-center text-[12px] font-bold", colorGrupo(g.titulo))}>{g.titulo}</th>
                 ))}
                 {columnas.some((c) => c.tipo === "general") && <th className="border-b border-r border-[#b5b5b5] bg-white text-center text-[12px] font-bold">TOTAL</th>}
               </tr>
