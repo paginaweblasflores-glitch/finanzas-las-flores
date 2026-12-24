@@ -5,6 +5,7 @@ import { avisar } from "@/components/avisos";
 import { DialogoClave } from "@/components/hoja/dialogo-clave";
 import type { ResultadoAccion } from "@/lib/tipos";
 import { cx, monto } from "@/lib/utils";
+import { conBarra, marcarEscritura } from "./barra-guardar";
 
 /** Texto del número tal como se muestra en la celda (vacío si es cero o no hay). */
 export const textoNumero = (v: number | null | undefined, decimales = 2) =>
@@ -59,15 +60,19 @@ export function CeldaNumero({ id, abajo, valor, decimales = 2, guardar, deshabil
   useEffect(() => {
     if (texto !== null && seleccionar.current) { seleccionar.current = false; ref.current?.select(); }
   }, [texto]);
+  const cancelada = useRef(false);
   const mostrado = texto ?? textoNumero(valor, decimales);
 
   function salir() {
+    marcarEscritura(false);
+    // Esc: se descarta lo escrito
+    if (cancelada.current) { cancelada.current = false; setTexto(null); return c.soltar(); }
     if (texto === null) return c.soltar();
     const antes = textoNumero(valor, decimales).replace(/,/g, "");
     if (texto.trim() === antes) { setTexto(null); return c.soltar(); }
     const clave = c.clave;
     iniciar(async () => {
-      const r = await guardar(texto.trim(), clave);
+      const r = await conBarra(guardar(texto.trim(), clave));
       if (!r.ok) avisar(r.error, "error");
       setTexto(null);
       c.soltar();
@@ -95,11 +100,14 @@ export function CeldaNumero({ id, abajo, valor, decimales = 2, guardar, deshabil
           setTexto(textoNumero(valor, decimales).replace(/,/g, ""));
           e.target.select();
         }}
-        onChange={(e) => setTexto(e.target.value)}
+        onChange={(e) => {
+          setTexto(e.target.value);
+          marcarEscritura(e.target.value.trim() !== textoNumero(valor, decimales).replace(/,/g, ""));
+        }}
         onBlur={salir}
         onKeyDown={(e) => {
           if (c.bloqueada) return;
-          if (e.key === "Escape") { setTexto(null); c.soltar(); (e.target as HTMLInputElement).blur(); }
+          if (e.key === "Escape") { cancelada.current = true; (e.target as HTMLInputElement).blur(); }
           if (e.key === "Enter") {
             e.preventDefault();
             // En un mes cerrado no se salta a la celda de abajo: esa pide su propia clave
@@ -109,7 +117,7 @@ export function CeldaNumero({ id, abajo, valor, decimales = 2, guardar, deshabil
           }
         }}
         className={cx(
-          "cifra h-full w-full bg-transparent px-1.5 text-right outline-none disabled:cursor-not-allowed disabled:bg-black/[0.03]",
+          "cifra h-full w-full scroll-mb-16 bg-transparent px-1.5 text-right outline-none disabled:cursor-not-allowed disabled:bg-black/[0.03]",
           c.bloqueada ? "cursor-default select-none caret-transparent" : "focus:bg-white focus:shadow-[inset_0_0_0_2px_#1a7f43]",
           guardando && "text-tinta-3",
           className,

@@ -552,7 +552,7 @@ export function Hoja({ variante, titulo, filas, inicio, ctx, hoy, periodo, anios
               <tfoot className="sticky bottom-0 z-20">
                 <tr className="bg-[#eaf5ee]">
                   <td className="sticky left-0 z-[3] border-b border-r border-t-2 border-b-[#b5b5b5] border-r-[#b5b5b5] border-t-[#1a7f43] bg-[#eaf5ee] p-0">
-                    <button type="button" id={corrigiendo ? undefined : "guardar-fila"} onClick={() => guardar()} disabled={guardando || Boolean(corrigiendo)} aria-label="Guardar la fila"
+                    <button type="button" onClick={() => guardar()} disabled={guardando || Boolean(corrigiendo)} aria-label="Guardar la fila"
                       className="grid h-[34px] w-full place-items-center bg-[#1a7f43] text-white hover:bg-[#14663a] disabled:opacity-60">
                       {guardando && !corrigiendo ? <LoaderCircle className="size-4 animate-spin" /> : <Plus className="size-4" />}
                     </button>
@@ -576,6 +576,15 @@ export function Hoja({ variante, titulo, filas, inicio, ctx, hoy, periodo, anios
         {/* Mensaje de la fila y barra de estado */}
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-[#b5b5b5] bg-[#f7f7f7] px-3 py-1.5 text-[12.5px]">
           <div className="flex min-h-8 min-w-0 flex-1 flex-wrap items-center gap-2" aria-live="polite">
+            {(corrigiendo || (!cerrado && !todoAnio)) && (
+              <span className="mr-1 flex items-center gap-2">
+                <button type="button" onClick={() => guardar()} disabled={guardando || !interpretacion.ok}
+                  className="flex h-8 items-center gap-1.5 rounded-md bg-[#1a7f43] px-4 font-semibold text-white hover:bg-[#14663a] disabled:cursor-not-allowed disabled:bg-[#d5d9de] disabled:text-tinta-3">
+                  {guardando && <LoaderCircle className="size-4 animate-spin" aria-hidden />}Guardar
+                </button>
+                {corrigiendo && <button type="button" onClick={cancelar} className="flex h-8 items-center gap-1 rounded-md px-2 font-medium text-tinta-2 hover:bg-borde/60"><X className="size-4" aria-hidden />Cancelar</button>}
+              </span>
+            )}
             {todoAnio ? (
               <span className="text-tinta-2">Solo consulta. Doble clic en una fila para ir a su mes.</span>
             ) : cerrado && !corrigiendo ? (
@@ -588,14 +597,6 @@ export function Hoja({ variante, titulo, filas, inicio, ctx, hoy, periodo, anios
                 : <span className="text-tinta-2">Para corregir, doble clic en la celda.</span>
             ) : (
               <span className="flex items-center gap-1.5 font-medium text-exito"><Check className="size-4 shrink-0" aria-hidden />{interpretacion.resumen}</span>
-            )}
-            {corrigiendo && (
-              <span className="flex items-center gap-2">
-                <button type="button" id="guardar-fila" onClick={() => guardar()} disabled={guardando} className="flex h-8 items-center gap-1.5 rounded-md bg-primario px-3 font-semibold text-white hover:bg-primario-oscuro disabled:opacity-60">
-                  {guardando && <LoaderCircle className="size-4 animate-spin" aria-hidden />}Guardar
-                </button>
-                <button type="button" onClick={cancelar} className="flex h-8 items-center gap-1 rounded-md px-2 font-medium text-tinta-2 hover:bg-borde/60"><X className="size-4" aria-hidden />Cancelar</button>
-              </span>
             )}
           </div>
           <dl className="flex items-center gap-4 text-tinta-2">

@@ -11,6 +11,7 @@ import type { ResultadoAccion } from "@/lib/tipos";
 import { cx, MESES, monto } from "@/lib/utils";
 import { marcarCorrido } from "@/lib/use-corrido";
 import { SeccionPlegable } from "@/components/plegable";
+import { BarraGuardar, conBarra, marcarEscritura } from "./barra-guardar";
 import { CeldaNumero, useClaveCelda } from "./celda-numero";
 import { PestanasMeses } from "./pestanas-meses";
 
@@ -326,6 +327,7 @@ export function HojaPlanilla({ filas, personal = [], periodo, anios, empresa, no
         </SeccionPlegable>
       </>
       )}
+      {registra && filas.length > 0 && <BarraGuardar />}
     </div>
   );
 }
@@ -394,7 +396,7 @@ function SelectLista({ valor, etiqueta, opciones, conClave, guardar }: { valor: 
         onBlur={() => c.soltar()}
         onChange={(e) => {
           const clave = c.clave;
-          guardar(e.target.value, clave).then((r) => { if (!r.ok) avisar(r.error, "error"); c.soltar(); });
+          conBarra(guardar(e.target.value, clave)).then((r) => { if (!r.ok) avisar(r.error, "error"); c.soltar(); });
         }}
         className={cx("h-full w-full bg-transparent px-1 text-[11.5px] font-semibold uppercase outline-none", c.bloqueada ? "cursor-default" : "focus:shadow-[inset_0_0_0_2px_#1a7f43]")}>
         {opciones.map(([v, t]) => <option key={v} value={v}>{t}</option>)}
@@ -407,6 +409,7 @@ function SelectLista({ valor, etiqueta, opciones, conClave, guardar }: { valor: 
 /** Celda de texto: se guarda en mayúsculas al salir de ella. En un mes cerrado, doble clic y la clave. */
 function CeldaTexto({ id, valor, lista, conClave, etiqueta, guardar }: { id: string; valor: string; lista?: string; conClave: boolean; etiqueta: string; guardar: Guardar }) {
   const ref = useRef<HTMLInputElement>(null);
+  const cancelada = useRef(false);
   const [texto, setTexto] = useState<string | null>(null);
   const [guardando, iniciar] = useTransition();
   const c = useClaveCelda(conClave, ref);
@@ -416,16 +419,19 @@ function CeldaTexto({ id, valor, lista, conClave, etiqueta, guardar }: { id: str
         tabIndex={c.bloqueada ? -1 : undefined}
         onMouseDown={(e) => { if (c.bloqueada) e.preventDefault(); }}
         onDoubleClick={c.pedir}
-        onChange={(e) => setTexto(e.target.value.toUpperCase())}
+        onChange={(e) => { const t = e.target.value.toUpperCase(); setTexto(t); marcarEscritura(t.trim() !== valor); }}
         onBlur={() => {
-          if (texto === null || texto.trim() === valor) { setTexto(null); return c.soltar(); }
+          marcarEscritura(false);
+          const descartar = cancelada.current;
+          cancelada.current = false;
+          if (descartar || texto === null || texto.trim() === valor) { setTexto(null); return c.soltar(); }
           const clave = c.clave;
-          iniciar(async () => { const r = await guardar(texto, clave); if (!r.ok) avisar(r.error, "error"); setTexto(null); c.soltar(); });
+          iniciar(async () => { const r = await conBarra(guardar(texto, clave)); if (!r.ok) avisar(r.error, "error"); setTexto(null); c.soltar(); });
         }}
         onKeyDown={(e) => {
           if (c.bloqueada) return;
           if (e.key === "Enter") (e.target as HTMLInputElement).blur();
-          if (e.key === "Escape") { setTexto(null); c.soltar(); (e.target as HTMLInputElement).blur(); }
+          if (e.key === "Escape") { cancelada.current = true; (e.target as HTMLInputElement).blur(); }
         }}
         className={cx("h-full w-full truncate bg-transparent px-1.5 uppercase outline-none", c.bloqueada ? "cursor-default select-none caret-transparent" : "focus:bg-white focus:shadow-[inset_0_0_0_2px_#1a7f43]", guardando && "text-tinta-3")} />
       {c.dialogo}

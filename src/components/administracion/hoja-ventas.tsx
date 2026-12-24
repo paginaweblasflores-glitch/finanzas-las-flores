@@ -4,6 +4,7 @@ import { guardarMeta, guardarVenta } from "@/app/(app)/administracion/actions";
 import type { MesVentas } from "@/lib/administracion";
 import { cx, MESES, monto, porcentaje } from "@/lib/utils";
 import { SeccionPlegable } from "@/components/plegable";
+import { BarraGuardar } from "./barra-guardar";
 import { CeldaNumero } from "./celda-numero";
 import { EncabezadoPunto, NuevoPunto } from "./columnas-ventas";
 import { PestanasMeses } from "./pestanas-meses";
@@ -184,6 +185,7 @@ export function HojaVentas({ datos, periodo, hoy, anios, empresa, nombreEmpresa,
       </div>
       {/* Control de metas: el cuadro que va debajo de cada mes en el Excel */}
       <div className={tarjeta}>{control}</div>
+      <BarraGuardar />
     </div>
   );
 }

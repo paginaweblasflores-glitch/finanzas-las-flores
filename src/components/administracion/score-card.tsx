@@ -8,6 +8,7 @@ import { GraficoBarras } from "@/components/graficos/barras";
 import { aniosConMeses, cambio, mesesTerminados, porAnio, puntosComparables, sumar, ventasDelAnio, type DatosScoreCard } from "@/lib/score-card";
 import { cx, MESES, MESES_CORTOS, monto, porcentaje, soles } from "@/lib/utils";
 import { descargar, libroExcel, type CeldaExcel } from "@/lib/xlsx";
+import { BarraGuardar } from "./barra-guardar";
 import { CeldaNumero } from "./celda-numero";
 
 const borde = "border-b border-r border-[#b5b5b5]";
@@ -227,6 +228,7 @@ export function ScoreCard({ datos, empresa, hoy, registra, cerrados }: {
             series={[{ nombre: "Clientes", color: AZUL, valores: conClientes.map((f) => f.clientes ?? 0) }]} />
         </Grafico>
       )}
+      {registra && hoja === "clientes" && !totalAnual && <BarraGuardar />}
     </div>
   );
 }
